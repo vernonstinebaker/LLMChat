@@ -1,0 +1,109 @@
+name: LLMChat
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    DEVELOPMENT_TEAM": ""
+  configs:
+    Debug:
+      SWIFT_ACTIVE_COMPILATION_CONDITIONS: "DEBUG"
+    Release: {}
+
+packages:
+  LLMChatKit:
+    path: LLMChatKit
+
+targets:
+  LLMChat:
+    type: application
+    platform: iOS
+    deploymentTarget: "26.0"
+    sources: [LLMChatApp]
+    dependencies:
+      - package: LLMChatKit
+        product: LLMChatKit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: plus.agility.llmchat
+        PRODUCT_NAME: LLMChat
+        INFOPLIST_FILE: LLMChatApp/Resources/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        GENERATE_INFOPLIST_FILE: "NO"
+        INFOPLIST_KEY_LSRequiresIPhoneOS: true
+        CURRENT_PROJECT_VERSION: "1"
+        MARKETING_VERSION: "0.1.0"
+        CODE_SIGN_STYLE: Automatic
+
+  LLMChatUnitTests:
+    type: bundle.unit-test
+    platform: iOS
+    deploymentTarget: "26.0"
+    sources:
+      - path: LLMChatApp
+        excludes:
+          - "LLMChatApp.swift"
+      - path: LLMChatTests/Helpers
+      - path: LLMChatTests/Unit
+    dependencies:
+      - target: LLMChat
+      - package: LLMChatKit
+        product: LLMChatKit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: plus.agility.llmchat.unittests
+        GENERATE_INFOPLIST_FILE: "YES"
+
+  LLMChatUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "26.0"
+    sources:
+      - path: LLMChatApp
+        excludes:
+          - "LLMChatApp.swift"
+      - path: LLMChatTests/Helpers
+      - path: LLMChatTests/UI
+    dependencies:
+      - target: LLMChat
+      - package: LLMChatKit
+        product: LLMChatKit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: plus.agility.llmchat.uitests
+        GENERATE_INFOPLIST_FILE: "YES"
+
+  LLMChatIntegrationTests:
+    type: bundle.unit-test
+    platform: iOS
+    deploymentTarget: "26.0"
+    sources:
+      - path: LLMChatApp
+        excludes:
+          - "LLMChatApp.swift"
+      - path: LLMChatTests/Helpers
+      - path: LLMChatTests/Integration
+    dependencies:
+      - target: LLMChat
+      - package: LLMChatKit
+        product: LLMChatKit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: plus.agility.llmchat.integrationtests
+        GENERATE_INFOPLIST_FILE: "YES"
+
+schemes:
+  LLMChat:
+    build:
+      targets:
+        LLMChat: all
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - name: LLMChatUnitTests
+        - name: LLMChatIntegrationTests
+        - name: LLMChatUITests
+      gatherCoverageData: true
+    archive:
+      config: Release

@@ -1,0 +1,359 @@
+import Foundation
+
+// MARK: - Token Count
+
+public struct TokenCount: Equatable, Sendable {
+    public var prompt: Int
+    public var completion: Int
+    public var total: Int
+
+    public init(prompt: Int, completion: Int, total: Int) {
+        self.prompt = prompt
+        self.completion = completion
+        self.total = total
+    }
+}
+
+// MARK: - Chat ViewModel
+
+/// Drives the chat UI.
+///
+/// `send(provider:)` accepts `any ChatProvider` — never a concrete type — so
+/// the ViewModel is decoupled from every backend implementation.
+@MainActor
+@Observable
+public final class ChatViewModel {
+    // MARK: - Published State
+
+    public var selectedModel: String = ""
+    public var systemPrompt: String = "You are a helpful assistant."
+    public var temperature: Double = 0.7
+    public var maxTokens: Int = 8192
+    public var includeReasoning: Bool = true
+    public var messages: [ChatMessage] = []
+    public var inputText: String = ""
+    public var isStreaming: Bool = false
+    /// The text currently being streamed in the live bubble.
+    public var streamingContent: String = ""
+    public var tokenCount: TokenCount?
+    public var lastError: String?
+    /// Structured streaming sub-state (reasoning mode detection).
+    public var streamState = AssistantStreamState()
+
+    // MARK: - Private
+
+    private var streamingTask: Task<Void, Never>?
+    private var activeStreamID = UUID()
+
+    public init() {}
+
+    // MARK: - Stream ID Guard
+
+    private func invalidateActiveStream() {
+        activeStreamID = UUID()
+    }
+
+    private func isActiveStream(_ streamID: UUID) -> Bool {
+        activeStreamID == streamID
+    }
+
+    // MARK: - Stop
+
+    public func stop() {
+        invalidateActiveStream()
+        streamingTask?.cancel()
+        streamingTask = nil
+        isStreaming = false
+
+        if streamState.isUsingStructuredReasoning {
+            finalizeStructuredMessage()
+        } else if !streamState.rawMergedContent.isEmpty {
+            finalizeCompatibilityMessage()
+        } else if !streamingContent.isEmpty {
+            let content = streamingContent
+            streamingContent = ""
+            messages.append(ChatMessage(role: "assistant", content: content))
+        }
+        streamingContent = ""
+        streamState.reset()
+    }
+
+    // MARK: - Send
+
+    /// Send the current `inputText` using `provider` and stream the reply.
+    public func send(provider: any ChatProvider) {
+        guard
+            !inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+            !selectedModel.isEmpty,
+            !isStreaming else { return }
+
+        let userMessage = ChatMessage(role: "user", content: inputText)
+        messages.append(userMessage)
+        inputText = ""
+        isStreaming = true
+        streamingContent = ""
+        tokenCount = nil
+        lastError = nil
+        streamState.reset()
+
+        var requestMessages: [ChatMessage] = []
+        if !systemPrompt.isEmpty {
+            requestMessages.append(ChatMessage(role: "system", content: systemPrompt))
+        }
+        requestMessages.append(contentsOf: messages.map {
+            ChatMessage(role: $0.role, content: $0.content)
+        })
+
+        let request = ChatCompletionRequest(
+            model: selectedModel,
+            messages: requestMessages,
+            maxTokens: maxTokens,
+            temperature: temperature,
+            stream: true,
+            includeReasoning: includeReasoning
+        )
+
+        let streamID = UUID()
+        activeStreamID = streamID
+
+        streamingTask = Task { @MainActor [weak self, streamID] in
+            guard let self else { return }
+
+            var accumulated = ""
+            let maxAccumulated = 100_000
+            var errorChunkReceived = false
+
+            do {
+                for try await chunk in provider.stream(request) {
+                    if Task.isCancelled || !isActiveStream(streamID) { break }
+
+                    // Server-reported error
+                    if let errMsg = chunk.errorMessage {
+                        guard isActiveStream(streamID) else { break }
+                        streamingContent = ""
+                        streamState.reset()
+                        messages.append(ChatMessage(role: "assistant", content: "⚠️ \(errMsg)"))
+                        lastError = errMsg
+                        errorChunkReceived = true
+                        break
+                    }
+
+                    guard isActiveStream(streamID) else { break }
+
+                    // Structured reasoning delta
+                    if let reasoning = chunk.deltaReasoning, !reasoning.isEmpty {
+                        streamState.isUsingStructuredReasoning = true
+                        streamState.reasoning += reasoning
+                        streamingContent = streamState.reasoning
+                    }
+
+                    // Content delta
+                    if let content = chunk.deltaContent, !content.isEmpty {
+                        if accumulated.count < maxAccumulated {
+                            accumulated += content
+                        }
+                        if streamState.rawMergedContent.count < maxAccumulated {
+                            streamState.rawMergedContent += content
+                        }
+                        if streamState.isUsingStructuredReasoning {
+                            streamState.content += content
+                            streamingContent = streamState.content
+                        } else {
+                            streamingContent = accumulated
+                        }
+                    }
+
+                    // Token usage
+                    if let usage = chunk.usage {
+                        tokenCount = TokenCount(
+                            prompt: usage.promptTokens,
+                            completion: usage.completionTokens,
+                            total: usage.totalTokens
+                        )
+                    }
+                }
+
+                guard isActiveStream(streamID) else { return }
+
+                // Finalise the message (skip if error chunk already appended a message)
+                if !errorChunkReceived {
+                    if streamState.isUsingStructuredReasoning {
+                        finalizeStructuredMessage()
+                    } else {
+                        streamingContent = accumulated
+                        if !streamState.rawMergedContent.isEmpty {
+                            finalizeCompatibilityMessage()
+                        } else if !Task.isCancelled {
+                            messages.append(ChatMessage(
+                                role: "assistant",
+                                content: "⚠️ No response received from server."
+                            ))
+                            lastError = "Empty stream"
+                        }
+                    }
+                }
+            } catch {
+                guard isActiveStream(streamID) else { return }
+                if !(error is CancellationError) {
+                    messages.append(ChatMessage(
+                        role: "assistant",
+                        content: "⚠️ \(error.localizedDescription)"
+                    ))
+                    lastError = error.localizedDescription
+                }
+            }
+
+            guard isActiveStream(streamID) else { return }
+            streamingContent = ""
+            isStreaming = false
+            streamingTask = nil
+            streamState.reset()
+        }
+    }
+
+    // MARK: - Finalisation
+
+    private func finalizeStructuredMessage() {
+        if !streamState.content.isEmpty {
+            // Normal case (e.g. Phi-4-mini-reasoning):
+            // reasoning_content chunks = thinking, content chunks = response.
+            messages.append(ChatMessage(
+                role: "assistant",
+                content: streamState.content,
+                reasoningContent: streamState.reasoning.isEmpty ? nil : streamState.reasoning
+            ))
+        } else if !streamState.rawMergedContent.isEmpty, streamState.hasReasoning {
+            // Inverted case (e.g. Qwen3.5):
+            // content chunks = thinking chain (arrive before the flag is set →
+            // land in rawMergedContent), single reasoning_content = actual answer.
+            let responseText = streamState.reasoning.trimmingCharacters(in: .whitespacesAndNewlines)
+            messages.append(ChatMessage(
+                role: "assistant",
+                content: responseText,
+                reasoningContent: streamState.rawMergedContent.isEmpty ? nil : streamState.rawMergedContent
+            ))
+        } else if streamState.hasReasoning {
+            // Reasoning-only case: only reasoning_content, zero content chunks.
+            let extracted = extractStructuredFallback(from: streamState.reasoning)
+            let thinkingToStore = extracted.hasThinking ? extracted.thinking : streamState.reasoning
+            let contentToStore = extracted.hasThinking ? extracted.mainContent : ""
+            messages.append(ChatMessage(
+                role: "assistant",
+                content: contentToStore,
+                reasoningContent: thinkingToStore.isEmpty ? nil : thinkingToStore
+            ))
+        } else if !Task.isCancelled {
+            messages.append(ChatMessage(
+                role: "assistant",
+                content: "⚠️ No response received from server."
+            ))
+            lastError = "Empty stream"
+        }
+    }
+
+    private func finalizeCompatibilityMessage() {
+        let extracted = ThinkingContentExtractor.extract(from: streamState.rawMergedContent)
+        let message = ChatMessage(
+            role: "assistant",
+            content: extracted.hasThinking ? extracted.mainContent : streamState.rawMergedContent,
+            reasoningContent: extracted.hasThinking ? extracted.thinking : nil
+        )
+        if !message.content.isEmpty || message.reasoningContent != nil {
+            messages.append(message)
+        } else if !Task.isCancelled {
+            messages.append(ChatMessage(
+                role: "assistant",
+                content: "⚠️ No response received from server."
+            ))
+            lastError = "Empty stream"
+        }
+    }
+
+    private func extractStructuredFallback(from reasoning: String) -> ThinkingContentExtractor.Result {
+        if let heuristic = heuristicThinkingExtract(from: reasoning) {
+            return heuristic
+        }
+        let extracted = ThinkingContentExtractor.extract(from: reasoning)
+        if extracted.hasThinking || !extracted.mainContent.isEmpty {
+            return extracted
+        }
+        return ThinkingContentExtractor.Result(thinking: "", mainContent: reasoning, hasThinking: false)
+    }
+
+    private func heuristicThinkingExtract(from content: String) -> ThinkingContentExtractor.Result? {
+        let lines = content.components(separatedBy: "\n")
+        guard lines.count > 3 else { return nil }
+
+        let firstLines = lines.prefix(5).joined(separator: "\n").lowercased()
+        let thinkingStarters = [
+            "thinking process:",
+            "let me think",
+            "step-by-step",
+            "1.  **analyze",
+            "1.  *analyze",
+            "1. analyze"
+        ]
+        guard thinkingStarters.contains(where: { firstLines.contains($0) }) else {
+            return nil
+        }
+
+        let strongAnswerMarkers = [
+            "the answer is ",
+            "the answer: ",
+            "the answer should be ",
+            "the result is ",
+            "so, the answer",
+            "therefore, the answer",
+            "in conclusion,",
+            "final answer",
+            "**answer:**",
+            "**answer is**"
+        ]
+
+        for i in stride(from: lines.count - 1, through: 0, by: -1) {
+            let line = lines[i].trimmingCharacters(in: .whitespaces)
+            let lower = line.lowercased()
+            if
+                lower.hasPrefix("1.") || lower.hasPrefix("2.") || lower.hasPrefix("3.") ||
+                lower.hasPrefix("4.") || lower.hasPrefix("5.")
+            {
+                continue
+            }
+            if strongAnswerMarkers.contains(where: { lower.contains($0) }) {
+                let thinking = lines[0 ..< i].joined(separator: "\n")
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                let main = lines[i...].joined(separator: "\n")
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                if !main.isEmpty {
+                    return ThinkingContentExtractor.Result(
+                        thinking: thinking,
+                        mainContent: main,
+                        hasThinking: true
+                    )
+                }
+            }
+        }
+        return nil
+    }
+
+    // MARK: - Conversation Management
+
+    public func clearConversation() {
+        invalidateActiveStream()
+        streamingTask?.cancel()
+        streamingTask = nil
+        messages.removeAll()
+        inputText = ""
+        streamingContent = ""
+        tokenCount = nil
+        lastError = nil
+        isStreaming = false
+        streamState.reset()
+    }
+
+    public func loadModels(from models: [ModelInfo]) {
+        if selectedModel.isEmpty, let first = models.first {
+            selectedModel = first.id
+        }
+    }
+}
