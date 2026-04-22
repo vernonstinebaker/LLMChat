@@ -12,7 +12,17 @@ struct SettingsView: View {
     @State private var geminiAPIKey: String = ""
 
     var body: some View {
-        NavigationStack {
+        #if os(macOS)
+            macSettingsBody
+        #else
+            iOSSettingsBody
+        #endif
+    }
+
+    // MARK: - Platform Bodies
+
+    #if os(macOS)
+        private var macSettingsBody: some View {
             Form {
                 providerSection
                 if providerType == .openAICompatible {
@@ -21,12 +31,36 @@ struct SettingsView: View {
                 if providerType != .openAICompatible {
                     apiKeySection
                 }
-                modelSection
             }
+            .formStyle(.grouped)
+            .frame(width: 420)
             .navigationTitle("Settings")
-            #if os(iOS)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") {
+                        applyAndDismiss()
+                    }
+                }
+            }
+            .onAppear {
+                loadFromAppState()
+            }
+        }
+    #else
+        private var iOSSettingsBody: some View {
+            NavigationStack {
+                Form {
+                    providerSection
+                    if providerType == .openAICompatible {
+                        serverSection
+                    }
+                    if providerType != .openAICompatible {
+                        apiKeySection
+                    }
+                    modelSection
+                }
+                .navigationTitle("Settings")
                 .navigationBarTitleDisplayMode(.inline)
-            #endif
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Done") {
@@ -35,14 +69,50 @@ struct SettingsView: View {
                     }
                 }
                 .onAppear {
-                    providerType = appState.config.providerType
-                    serverURL = appState.config.serverURL
-                    authToken = appState.config.authToken ?? ""
-                    anthropicAPIKey = appState.anthropicAPIKey
-                    geminiAPIKey = appState.geminiAPIKey
+                    loadFromAppState()
                 }
+            }
         }
-    }
+
+        private var modelSection: some View {
+            Section("Models") {
+                if appState.isLoadingModels {
+                    HStack {
+                        ProgressView()
+                        Text("Loading…")
+                            .foregroundStyle(.secondary)
+                    }
+                } else if let error = appState.modelsError {
+                    Label(error, systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(.secondary)
+                        .font(.caption)
+                } else if appState.availableModels.isEmpty {
+                    Text("No models available")
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(appState.availableModels) { model in
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(model.displayName)
+                                    .font(.subheadline)
+                                Text(model.id)
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                            }
+                            Spacer()
+                        }
+                    }
+                }
+
+                Button {
+                    Task { await appState.loadModels() }
+                } label: {
+                    Label("Refresh Models", systemImage: "arrow.clockwise")
+                }
+            }
+        }
+    #endif
 
     // MARK: - Sections
 
@@ -106,46 +176,15 @@ struct SettingsView: View {
         }
     }
 
-    private var modelSection: some View {
-        Section("Models") {
-            if appState.isLoadingModels {
-                HStack {
-                    ProgressView()
-                    Text("Loading…")
-                        .foregroundStyle(.secondary)
-                }
-            } else if let error = appState.modelsError {
-                Label(error, systemImage: "exclamationmark.triangle")
-                    .foregroundStyle(.secondary)
-                    .font(.caption)
-            } else if appState.availableModels.isEmpty {
-                Text("No models available")
-                    .foregroundStyle(.secondary)
-            } else {
-                ForEach(appState.availableModels) { model in
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(model.displayName)
-                                .font(.subheadline)
-                            Text(model.id)
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
-                        }
-                        Spacer()
-                    }
-                }
-            }
+    // MARK: - Helpers
 
-            Button {
-                Task { await appState.loadModels() }
-            } label: {
-                Label("Refresh Models", systemImage: "arrow.clockwise")
-            }
-        }
+    private func loadFromAppState() {
+        providerType = appState.config.providerType
+        serverURL = appState.config.serverURL
+        authToken = appState.config.authToken ?? ""
+        anthropicAPIKey = appState.anthropicAPIKey
+        geminiAPIKey = appState.geminiAPIKey
     }
-
-    // MARK: - Apply
 
     private func applyAndDismiss() {
         let trimmedURL = serverURL.trimmingCharacters(in: .whitespacesAndNewlines)
