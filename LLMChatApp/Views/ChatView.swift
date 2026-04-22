@@ -215,7 +215,7 @@ struct ChatView: View {
                     .textFieldStyle(.plain)
                     .lineLimit(1 ... 5)
                     .padding(10)
-                    .background(.regularMaterial, in: .rect(cornerRadius: 12))
+                    .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 12))
                     .onSubmit { sendOrStop() }
                     .accessibilityIdentifier("chat.input")
 
@@ -269,7 +269,7 @@ private struct StreamingBubble: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
-            .background(.regularMaterial, in: .rect(cornerRadius: 16))
+            .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 16))
             .foregroundStyle(.primary)
             .accessibilityIdentifier("chat.streamingBubble")
     }
@@ -293,7 +293,7 @@ private struct LiveStructuredBubble: View {
                         .textSelection(.enabled)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 10)
-                        .background(.regularMaterial, in: .rect(cornerRadius: 16))
+                        .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 16))
                         .foregroundStyle(.primary)
                 }
             }
@@ -325,11 +325,11 @@ private struct LiveThinkingBubble: View {
                 .textSelection(.enabled)
                 .padding(8)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(.ultraThinMaterial, in: .rect(cornerRadius: 8))
+                .glassEffect(.regular, in: .rect(cornerRadius: 8))
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
-        .background(.regularMaterial.opacity(0.5), in: .rect(cornerRadius: 16))
+        .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 16))
     }
 }
 
@@ -377,7 +377,7 @@ private struct FinalMessageBubble: View {
                         }
                         .padding(.horizontal, 14)
                         .padding(.vertical, 10)
-                        .background(.regularMaterial, in: .rect(cornerRadius: 16))
+                        .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 16))
                         .foregroundStyle(.primary)
                     }
                 } else {
@@ -410,7 +410,7 @@ private struct ThinkingBubble: View {
     /// When `true` the bubble is collapsed by default and the user taps to expand.
     /// When `false` (reasoning-only model), the content is always visible.
     var collapsible: Bool = true
-    @State private var isExpanded = false
+    @State private var isExpanded = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -458,13 +458,13 @@ private struct ThinkingBubble: View {
                     .textSelection(.enabled)
                     .padding(8)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(.ultraThinMaterial, in: .rect(cornerRadius: 8))
+                    .glassEffect(.regular, in: .rect(cornerRadius: 8))
                     .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
-        .background(.regularMaterial.opacity(0.5), in: .rect(cornerRadius: 16))
+        .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 16))
         .accessibilityIdentifier("chat.thinkingBubble")
     }
 }

@@ -100,7 +100,7 @@ struct ContentView: View {
         @Environment(\.openSettings) private var openSettings
 
         @State private var showModelPicker = false
-        @State private var showChatSettings = false
+        @State private var showInspector = false
         @State private var showMCPSettings = false
 
         var body: some View {
@@ -110,6 +110,9 @@ struct ContentView: View {
                 MacSidebarView()
             } detail: {
                 ChatView(viewModel: appState.chatViewModel)
+            }
+            .inspector(isPresented: $showInspector) {
+                MacInspectorView(viewModel: appState.chatViewModel)
             }
             .toolbar {
                 // Centre: current model — click to change
@@ -149,18 +152,15 @@ struct ContentView: View {
                     }
                 }
 
-                // Trailing: chat settings · new conversation · settings
+                // Trailing: inspector toggle · MCP · new conversation · settings
                 ToolbarItem(placement: .primaryAction) {
                     HStack(spacing: 4) {
                         Button {
-                            showChatSettings.toggle()
+                            showInspector.toggle()
                         } label: {
-                            Image(systemName: "slider.horizontal.3")
+                            Image(systemName: "sidebar.right")
                         }
                         .help("Chat Settings")
-                        .popover(isPresented: $showChatSettings, arrowEdge: .bottom) {
-                            MacChatSettingsPopover(viewModel: appState.chatViewModel)
-                        }
 
                         Button {
                             showMCPSettings.toggle()
@@ -197,9 +197,9 @@ struct ContentView: View {
         }
     }
 
-    // MARK: - macOS Chat Settings Popover
+    // MARK: - macOS Inspector Panel (Chat Settings)
 
-    private struct MacChatSettingsPopover: View {
+    private struct MacInspectorView: View {
         @Bindable var viewModel: ChatViewModel
 
         var body: some View {
@@ -210,7 +210,7 @@ struct ContentView: View {
                         text: $viewModel.systemPrompt,
                         axis: .vertical
                     )
-                    .lineLimit(3 ... 5)
+                    .lineLimit(3 ... 8)
                 }
 
                 Section("Parameters") {
@@ -249,7 +249,8 @@ struct ContentView: View {
                 }
             }
             .formStyle(.grouped)
-            .frame(width: 300)
+            .navigationTitle("Chat Settings")
+            .inspectorColumnWidth(min: 220, ideal: 260, max: 360)
         }
     }
 #endif
