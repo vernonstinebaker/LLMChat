@@ -5,13 +5,22 @@ struct SettingsView: View {
     @Environment(AppState.self) private var appState
     @Environment(\.dismiss) private var dismiss
 
+    @State private var providerType: ProviderType = .openAICompatible
     @State private var serverURL: String = ""
     @State private var authToken: String = ""
+    @State private var anthropicAPIKey: String = ""
+    @State private var geminiAPIKey: String = ""
 
     var body: some View {
         NavigationStack {
             Form {
-                serverSection
+                providerSection
+                if providerType == .openAICompatible {
+                    serverSection
+                }
+                if providerType != .openAICompatible {
+                    apiKeySection
+                }
                 modelSection
             }
             .navigationTitle("Settings")
@@ -26,13 +35,26 @@ struct SettingsView: View {
                     }
                 }
                 .onAppear {
+                    providerType = appState.config.providerType
                     serverURL = appState.config.serverURL
                     authToken = appState.config.authToken ?? ""
+                    anthropicAPIKey = appState.anthropicAPIKey
+                    geminiAPIKey = appState.geminiAPIKey
                 }
         }
     }
 
     // MARK: - Sections
+
+    private var providerSection: some View {
+        Section("Provider") {
+            Picker("Type", selection: $providerType) {
+                ForEach(ProviderType.allCases, id: \.self) { type in
+                    Text(type.displayName).tag(type)
+                }
+            }
+        }
+    }
 
     private var serverSection: some View {
         Section {
@@ -55,6 +77,32 @@ struct SettingsView: View {
             Text("Server")
         } footer: {
             Text("The base URL of your OpenAI-compatible server (e.g. http://192.168.1.100:5801)")
+        }
+    }
+
+    @ViewBuilder
+    private var apiKeySection: some View {
+        switch providerType {
+        case .anthropic:
+            Section {
+                LabeledContent("API Key") {
+                    SecureField("sk-ant-…", text: $anthropicAPIKey)
+                        .multilineTextAlignment(.trailing)
+                }
+            } header: {
+                Text("Anthropic")
+            }
+        case .gemini:
+            Section {
+                LabeledContent("API Key") {
+                    SecureField("AI…", text: $geminiAPIKey)
+                        .multilineTextAlignment(.trailing)
+                }
+            } header: {
+                Text("Google Gemini")
+            }
+        case .openAICompatible:
+            EmptyView()
         }
     }
 
@@ -104,8 +152,11 @@ struct SettingsView: View {
         let trimmedToken = authToken.trimmingCharacters(in: .whitespacesAndNewlines)
         appState.config = ServerConnectionConfig(
             serverURL: trimmedURL.isEmpty ? ServerConnectionConfig.defaultServerURL : trimmedURL,
-            authToken: trimmedToken.isEmpty ? nil : trimmedToken
+            authToken: trimmedToken.isEmpty ? nil : trimmedToken,
+            providerType: providerType
         )
+        appState.anthropicAPIKey = anthropicAPIKey
+        appState.geminiAPIKey = geminiAPIKey
         appState.rebuildProvider()
         dismiss()
     }

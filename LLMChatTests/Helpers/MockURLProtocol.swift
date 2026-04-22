@@ -1,76 +1,64 @@
 import Foundation
-import LLMChatKit
 
-// MARK: - Mock URL Protocol (for unit tests — no real network)
+// MARK: - Mock URL Protocol
 
+/// Intercepts all `URLSession` requests during testing.
+///
+/// Set `requestHandler` in `setUp` and reset it in `tearDownWithError`.
+/// `nonisolated(unsafe)` is intentional: tests run serially and assign the
+/// handler before any URLSession task fires.
 final class MockURLProtocol: URLProtocol, @unchecked Sendable {
-    typealias Handler = (URLRequest) -> (Int, Data?)
-
-    nonisolated(unsafe) static var handler: Handler?
-    nonisolated(unsafe) static var requestLog: [URLRequest] = []
-
-    static func reset() {
-        handler = nil
-        requestLog = []
-    }
+    nonisolated(unsafe) static var requestHandler: (@Sendable (URLRequest) throws -> (HTTPURLResponse, Data?))?
 
     override class func canInit(with request: URLRequest) -> Bool { true }
-
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
 
     override func startLoading() {
-        Self.requestLog.append(request)
-
-        guard let handler = Self.handler else {
-            let err = NSError(
-                domain: "MockURLProtocol",
-                code: -1,
-                userInfo: [NSLocalizedDescriptionKey: "No handler configured"]
-            )
-            client?.urlProtocol(self, didFailWithError: err)
+        guard let handler = MockURLProtocol.requestHandler else {
+            client?.urlProtocol(self, didFailWithError: URLError(.unknown))
             return
         }
-
-        let (statusCode, data) = handler(request)
-        let response = HTTPURLResponse(
-            url: request.url!, // swiftlint:disable:this force_unwrapping
-            statusCode: statusCode,
-            httpVersion: "HTTP/1.1",
-            headerFields: ["Content-Type": "application/json"]
-        )! // swiftlint:disable:this force_unwrapping
-
-        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        if let data { client?.urlProtocol(self, didLoad: data) }
-        client?.urlProtocolDidFinishLoading(self)
+        do {
+            let (response, data) = try handler(request)
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            if let data { client?.urlProtocol(self, didLoad: data) }
+            client?.urlProtocolDidFinishLoading(self)
+        } catch {
+            client?.urlProtocol(self, didFailWithError: error)
+        }
     }
 
     override func stopLoading() {}
-}
 
-// MARK: - URL Session Configuration
+    // MARK: - Factory
 
-extension URLSessionConfiguration {
-    static var mock: URLSessionConfiguration {
+    static func makeSessionConfig() -> URLSessionConfiguration {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [MockURLProtocol.self]
         return config
     }
-}
 
-// MARK: - Mock Provider (wraps MockURLProtocol)
+    // MARK: - Helpers
 
-/// A `ChatProvider` that routes through `MockURLProtocol` — no real network.
-///
-/// Use for unit tests only.  For integration tests use `MockLLMServer` directly.
-func makeMockProvider(
-    url: String = "http://127.0.0.1:19999",
-    token: String? = nil
-) -> OpenAICompatibleProvider {
-    assert(!url.contains(":5801"), "Tests must not target production server on port 5801")
-    let baseURL = URL(string: url)! // swiftlint:disable:this force_unwrapping
-    return OpenAICompatibleProvider(
-        baseURL: baseURL,
-        authToken: token,
-        sessionConfiguration: .mock
-    )
+    /// A reference-type box for capturing a `URLRequest` inside a `@Sendable` closure.
+    ///
+    /// Swift 6 forbids mutating a captured `var` in a `@Sendable` closure.
+    /// Capture a `let RequestCapture` instead and mutate its property.
+    final class RequestCapture: @unchecked Sendable {
+        var request: URLRequest?
+    }
+
+    /// Build a minimal `HTTPURLResponse` for a given status code and URL string.
+    static func makeResponse(
+        urlString: String,
+        status: Int
+    ) -> HTTPURLResponse {
+        let url = URL(string: urlString)! // swiftlint:disable:this force_unwrapping
+        return HTTPURLResponse( // swiftlint:disable:this explicit_init
+            url: url,
+            statusCode: status,
+            httpVersion: nil,
+            headerFields: nil
+        )! // swiftlint:disable:this force_unwrapping
+    }
 }

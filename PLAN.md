@@ -1,6 +1,6 @@
 # LLMChat — Implementation Plan
 
-## Phase 1 — LLMChatKit Library
+## Phase 1 — LLMChatKit Library ✅ (commit dad1022)
 
 **Goal**: Standalone Swift package containing all chat logic. Zero UIKit/SwiftUI dependency.
 
@@ -15,14 +15,14 @@
 - `OpenAICompatibleProvider` — HTTP SSE client implementing `ChatProvider`
 - `ChatViewModel` — `@MainActor @Observable` ViewModel; takes `any ChatProvider` to send
 
-### Test coverage (Phase 1)
+### Test coverage
 - Unit: ThinkingContentExtractor, AssistantStreamState, ChatViewModel (with MockChatProvider)
 - Unit: OpenAICompatibleProvider (MockURLProtocol)
 - Integration: ChatStreamIntegrationTests (MockLLMServer / NWListener)
 
 ---
 
-## Phase 2 — App Shell
+## Phase 2 — App Shell ✅ (commit 43675e1)
 
 **Goal**: Minimal but usable standalone iOS app.
 
@@ -32,28 +32,48 @@
 - `ChatView` — full chat UI adapted from llmservercontrol's ChatPlaygroundView
 - `SettingsView` — configure endpoint URL and auth token
 
-### Test coverage (Phase 2)
+### Test coverage
 - UI tests: send flow, new-conversation button, settings sheet
 
 ---
 
-## Phase 3 — History Persistence (Planned)
+## Phase 3 — Native macOS Support ✅ (commit a0b19c6)
 
-- SwiftData-backed conversation history
-- `ConversationStore` in LLMChatKit
-- History list view in the app
+**Goal**: Run as a native macOS app (not Mac Catalyst) alongside iOS/iPadOS.
 
----
-
-## Phase 4 — Direct Cloud Providers (Planned)
-
-- `AnthropicProvider` implementing `ChatProvider`
-- `GeminiProvider` implementing `ChatProvider`
-- KeychainStore for API keys
+### Deliverables
+- XcodeGen `project.yml` updated with macOS destination and platform conditionals
+- `#if os(iOS)` guards for iOS-only APIs throughout views
+- `NSPasteboard` support alongside `UIPasteboard`
 
 ---
 
-## Phase 5 — Client-side MCP (Planned)
+## Phase 4 — History Persistence ✅ (commit 38b17b9)
+
+**Goal**: SwiftData-backed conversation history.
+
+### Deliverables
+- `ConversationRecord` + `MessageRecord` SwiftData models
+- `ConversationStore` — CRUD operations on conversations
+- `ConversationHistoryView` — browse, load, and delete past conversations
+- `AppState` integration — auto-save on stream end, auto-title from first message
+
+---
+
+## Phase 5 — Direct Cloud Providers 🔄 (in progress)
+
+**Goal**: Chat directly with Anthropic and Google Gemini without a proxy server.
+
+### Deliverables
+- `AnthropicProvider` — SSE streaming against `api.anthropic.com`
+- `GeminiProvider` — SSE streaming against `generativelanguage.googleapis.com`
+- `KeychainStore` — secure API key storage
+- `ProviderType` enum in `AppState` with backward-compatible `ServerConnectionConfig` decoding
+- `SettingsView` — provider picker, conditional API key fields
+
+---
+
+## Phase 6 — Client-side MCP (Planned)
 
 - Only needed when direct cloud providers are used (no llmserverplus proxy)
 - `MCPClientProvider` wrapper around `OpenAICompatibleProvider` with tool loop

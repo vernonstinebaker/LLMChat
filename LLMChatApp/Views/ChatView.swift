@@ -199,7 +199,7 @@ struct ChatView: View {
             viewModel.stop()
         } else {
             guard canSend else { return }
-            viewModel.send(provider: appState.provider)
+            viewModel.send(provider: appState.activeProvider)
         }
     }
 }

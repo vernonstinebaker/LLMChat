@@ -2,11 +2,28 @@ import Foundation
 import LLMChatKit
 import SwiftData
 
+// MARK: - Provider Type
+
+enum ProviderType: String, Codable, CaseIterable, Equatable {
+    case openAICompatible = "openai"
+    case anthropic
+    case gemini
+
+    var displayName: String {
+        switch self {
+        case .openAICompatible: "OpenAI-Compatible"
+        case .anthropic: "Anthropic"
+        case .gemini: "Google Gemini"
+        }
+    }
+}
+
 // MARK: - Server Connection Config
 
-struct ServerConnectionConfig: Codable, Equatable {
+struct ServerConnectionConfig: Equatable {
     var serverURL: String
     var authToken: String?
+    var providerType: ProviderType
 
     var baseURL: URL? {
         var urlString = serverURL.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -17,6 +34,33 @@ struct ServerConnectionConfig: Codable, Equatable {
     }
 
     static let defaultServerURL = "http://127.0.0.1:5801"
+
+    init(
+        serverURL: String = defaultServerURL,
+        authToken: String? = nil,
+        providerType: ProviderType = .openAICompatible
+    ) {
+        self.serverURL = serverURL
+        self.authToken = authToken
+        self.providerType = providerType
+    }
+}
+
+// MARK: - ServerConnectionConfig Codable
+
+extension ServerConnectionConfig: Codable {
+    enum CodingKeys: String, CodingKey {
+        case serverURL, authToken, providerType
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        serverURL = try container.decode(String.self, forKey: .serverURL)
+        authToken = try container.decodeIfPresent(String.self, forKey: .authToken)
+        // Older stored data won't have providerType — default to .openAICompatible.
+        providerType = try container.decodeIfPresent(ProviderType.self, forKey: .providerType)
+            ?? .openAICompatible
+    }
 }
 
 // MARK: - App State
@@ -38,23 +82,48 @@ final class AppState {
     var isLoadingModels: Bool = false
     var modelsError: String?
 
-    // MARK: - Provider
+    // MARK: - Keychain-backed API Keys
 
-    private(set) var provider: OpenAICompatibleProvider
+    var anthropicAPIKey: String = "" {
+        didSet { keychain.store(anthropicAPIKey, for: .anthropicAPIKey) }
+    }
+
+    var geminiAPIKey: String = "" {
+        didSet { keychain.store(geminiAPIKey, for: .geminiAPIKey) }
+    }
+
+    // MARK: - Active Provider
+
+    var activeProvider: any ChatProvider {
+        switch config.providerType {
+        case .openAICompatible:
+            openAIProvider
+        case .anthropic:
+            AnthropicProvider(apiKey: anthropicAPIKey)
+        case .gemini:
+            GeminiProvider(apiKey: geminiAPIKey)
+        }
+    }
 
     // MARK: - Persistence
 
     private var modelContainer: ModelContainer
     let conversationStore: ConversationStore
     let chatViewModel: ChatViewModel
+
     private(set) var currentConversationID: UUID?
+
+    // MARK: - Private
+
+    private var openAIProvider: OpenAICompatibleProvider
+    private let keychain = KeychainStore()
 
     // MARK: - Init
 
     init() {
         let cfg = AppState.loadConfig()
         config = cfg
-        provider = AppState.makeProvider(from: cfg)
+        openAIProvider = AppState.makeOpenAIProvider(from: cfg)
 
         let isUITesting = CommandLine.arguments.contains("--uitesting")
         let container = AppState.makeModelContainer(inMemory: isUITesting)
@@ -79,6 +148,10 @@ final class AppState {
             let conv = store.createConversation(selectedModel: "")
             currentConversationID = conv.id
         }
+
+        // Load keychain-backed keys after init properties are set.
+        anthropicAPIKey = keychain.retrieve(for: .anthropicAPIKey) ?? ""
+        geminiAPIKey = keychain.retrieve(for: .geminiAPIKey) ?? ""
     }
 
     // MARK: - Conversation Management
@@ -125,11 +198,12 @@ final class AppState {
     // MARK: - Provider Factory
 
     func rebuildProvider() {
-        provider = AppState.makeProvider(from: config)
+        openAIProvider = AppState.makeOpenAIProvider(from: config)
+        availableModels = []
     }
 
-    private static func makeProvider(from config: ServerConnectionConfig) -> OpenAICompatibleProvider {
-        let url = config.baseURL ?? URL(string: "http://127.0.0.1:5801")!
+    private static func makeOpenAIProvider(from config: ServerConnectionConfig) -> OpenAICompatibleProvider {
+        let url = config.baseURL ?? URL(string: "http://127.0.0.1:5801")! // swiftlint:disable:this force_unwrapping
         return OpenAICompatibleProvider(baseURL: url, authToken: config.authToken)
     }
 
@@ -164,11 +238,7 @@ final class AppState {
         {
             return cfg
         }
-        return ServerConnectionConfig(serverURL: defaultServerURL)
-    }
-
-    private static var defaultServerURL: String {
-        ServerConnectionConfig.defaultServerURL
+        return ServerConnectionConfig()
     }
 
     // MARK: - Model Loading
@@ -178,6 +248,17 @@ final class AppState {
         modelsError = nil
         defer { isLoadingModels = false }
 
+        switch config.providerType {
+        case .anthropic:
+            availableModels = AnthropicProvider.knownModels
+        case .gemini:
+            availableModels = GeminiProvider.knownModels
+        case .openAICompatible:
+            await loadModelsFromServer()
+        }
+    }
+
+    private func loadModelsFromServer() async {
         guard let baseURL = config.baseURL else {
             modelsError = "Invalid server URL"
             return

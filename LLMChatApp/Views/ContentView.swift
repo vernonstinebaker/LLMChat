@@ -43,7 +43,7 @@ struct ContentView: View {
                         .environment(appState)
                 }
         }
-        .task {
+        .task(id: appState.config.providerType) {
             await appState.loadModels()
             appState.chatViewModel.loadModels(from: appState.availableModels)
         }
