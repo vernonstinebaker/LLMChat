@@ -7,7 +7,6 @@ struct SettingsView: View {
 
     @State private var serverURL: String = ""
     @State private var authToken: String = ""
-    @State private var selectedModel: String = ""
 
     var body: some View {
         NavigationStack {
@@ -27,7 +26,6 @@ struct SettingsView: View {
             .onAppear {
                 serverURL = appState.config.serverURL
                 authToken = appState.config.authToken ?? ""
-                selectedModel = ""
             }
         }
     }
@@ -35,7 +33,7 @@ struct SettingsView: View {
     // MARK: - Sections
 
     private var serverSection: some View {
-        Section("Server") {
+        Section {
             LabeledContent("URL") {
                 TextField("http://127.0.0.1:5801", text: $serverURL)
                     .textInputAutocapitalization(.never)
@@ -47,6 +45,10 @@ struct SettingsView: View {
                 SecureField("Optional", text: $authToken)
                     .multilineTextAlignment(.trailing)
             }
+        } header: {
+            Text("Server")
+        } footer: {
+            Text("The base URL of your OpenAI-compatible server (e.g. http://192.168.1.100:5801)")
         }
     }
 
@@ -58,20 +60,33 @@ struct SettingsView: View {
                     Text("Loading…")
                         .foregroundStyle(.secondary)
                 }
+            } else if let error = appState.modelsError {
+                Label(error, systemImage: "exclamationmark.triangle")
+                    .foregroundStyle(.secondary)
+                    .font(.caption)
             } else if appState.availableModels.isEmpty {
-                Text(appState.modelsError ?? "No models available")
+                Text("No models available")
                     .foregroundStyle(.secondary)
             } else {
                 ForEach(appState.availableModels) { model in
-                    Text(model.displayName)
-                        .font(.footnote)
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(model.displayName)
+                                .font(.subheadline)
+                            Text(model.id)
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
+                        Spacer()
+                    }
                 }
             }
 
-            Button("Refresh") {
-                Task {
-                    await appState.loadModels()
-                }
+            Button {
+                Task { await appState.loadModels() }
+            } label: {
+                Label("Refresh Models", systemImage: "arrow.clockwise")
             }
         }
     }
@@ -79,9 +94,11 @@ struct SettingsView: View {
     // MARK: - Apply
 
     private func applyAndDismiss() {
+        let trimmedURL = serverURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedToken = authToken.trimmingCharacters(in: .whitespacesAndNewlines)
         appState.config = ServerConnectionConfig(
-            serverURL: serverURL,
-            authToken: authToken.isEmpty ? nil : authToken
+            serverURL: trimmedURL.isEmpty ? ServerConnectionConfig.defaultServerURL : trimmedURL,
+            authToken: trimmedToken.isEmpty ? nil : trimmedToken
         )
         appState.rebuildProvider()
         dismiss()

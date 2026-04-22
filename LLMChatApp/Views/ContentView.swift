@@ -5,6 +5,7 @@ struct ContentView: View {
     @Environment(AppState.self) private var appState
     @State private var viewModel = ChatViewModel()
     @State private var showSettings = false
+    @State private var showChatSettings = false
 
     var body: some View {
         NavigationStack {
@@ -12,25 +13,37 @@ struct ContentView: View {
                 .navigationTitle("LLMChat")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    ToolbarItem(placement: .navigationBarTrailing) {
-                        Button {
-                            showSettings = true
-                        } label: {
-                            Image(systemName: "gear")
-                        }
-                    }
                     ToolbarItem(placement: .navigationBarLeading) {
                         Button {
-                            viewModel.clearConversation()
+                            showChatSettings = true
                         } label: {
-                            Image(systemName: "square.and.pencil")
+                            Image(systemName: "slider.horizontal.3")
                         }
-                        .disabled(viewModel.isStreaming)
+                    }
+                    ToolbarItem(placement: .navigationBarTrailing) {
+                        HStack(spacing: 4) {
+                            Button {
+                                viewModel.clearConversation()
+                            } label: {
+                                Image(systemName: "square.and.pencil")
+                                    .foregroundStyle(.secondary)
+                            }
+                            .disabled(viewModel.messages.isEmpty || viewModel.isStreaming)
+
+                            Button {
+                                showSettings = true
+                            } label: {
+                                Image(systemName: "gear")
+                            }
+                        }
                     }
                 }
                 .sheet(isPresented: $showSettings) {
                     SettingsView()
                         .environment(appState)
+                }
+                .sheet(isPresented: $showChatSettings) {
+                    ChatSettingsSheet(viewModel: viewModel)
                 }
         }
         .task {
