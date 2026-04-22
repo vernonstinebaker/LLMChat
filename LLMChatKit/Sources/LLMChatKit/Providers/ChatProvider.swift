@@ -15,17 +15,29 @@ public struct ChatStreamChunk: Sendable {
     public let usage: ChatUsage?
     /// A server-reported error message that should be surfaced to the user.
     public let errorMessage: String?
+    /// Completed tool calls requested by the model.
+    ///
+    /// Providers accumulate partial deltas internally and emit a single chunk
+    /// with the full list when all arguments are finalised.  `MCPClientProvider`
+    /// watches for this field to trigger the agentic tool-call loop.
+    public let toolCalls: [ToolCall]?
+    /// The reason the model stopped generating tokens (e.g. `"stop"`, `"tool_calls"`).
+    public let finishReason: String?
 
     public init(
         deltaReasoning: String? = nil,
         deltaContent: String? = nil,
         usage: ChatUsage? = nil,
-        errorMessage: String? = nil
+        errorMessage: String? = nil,
+        toolCalls: [ToolCall]? = nil,
+        finishReason: String? = nil
     ) {
         self.deltaReasoning = deltaReasoning
         self.deltaContent = deltaContent
         self.usage = usage
         self.errorMessage = errorMessage
+        self.toolCalls = toolCalls
+        self.finishReason = finishReason
     }
 }
 

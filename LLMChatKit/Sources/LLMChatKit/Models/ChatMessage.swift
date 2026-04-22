@@ -1,33 +1,97 @@
 import Foundation
 
-/// A single chat message with optional reasoning content.
+/// A single chat message with optional reasoning content and tool-call data.
 ///
 /// Used both as an in-memory model (with `id` for `Identifiable`) and
 /// as the wire format for the `/chat/completions` API.  The `id` field
 /// is excluded from encoding/decoding via custom `CodingKeys`.
+///
+/// Encoding follows the OpenAI wire format:
+/// - Normal message: `{"role":"user","content":"…"}`
+/// - Assistant with tool calls: `{"role":"assistant","content":null,"tool_calls":[…]}`
+/// - Tool result: `{"role":"tool","content":"…","tool_call_id":"…"}`
 public struct ChatMessage: Codable, Hashable, Identifiable, Sendable {
     public var id = UUID()
     public var role: String
     public var content: String
     public var reasoningContent: String?
+    /// Completed tool calls requested by the assistant (role == "assistant").
+    public var toolCalls: [ToolCall]?
+    /// The tool call this result message belongs to (role == "tool").
+    public var toolCallId: String?
 
     enum CodingKeys: String, CodingKey {
         case role, content
         case reasoningContent = "reasoning_content"
+        case toolCalls = "tool_calls"
+        case toolCallId = "tool_call_id"
     }
 
-    public init(id: UUID = UUID(), role: String, content: String, reasoningContent: String? = nil) {
+    public init(
+        id: UUID = UUID(),
+        role: String,
+        content: String,
+        reasoningContent: String? = nil,
+        toolCalls: [ToolCall]? = nil,
+        toolCallId: String? = nil
+    ) {
         self.id = id
         self.role = role
         self.content = content
         self.reasoningContent = reasoningContent
+        self.toolCalls = toolCalls
+        self.toolCallId = toolCallId
     }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         id = UUID()
         role = try container.decode(String.self, forKey: .role)
-        content = try container.decode(String.self, forKey: .content)
+        content = (try? container.decode(String.self, forKey: .content)) ?? ""
         reasoningContent = try container.decodeIfPresent(String.self, forKey: .reasoningContent)
+        toolCalls = try container.decodeIfPresent([ToolCall].self, forKey: .toolCalls)
+        toolCallId = try container.decodeIfPresent(String.self, forKey: .toolCallId)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(role, forKey: .role)
+        if let toolCallId {
+            // Tool result message
+            try container.encode(content, forKey: .content)
+            try container.encode(toolCallId, forKey: .toolCallId)
+        } else if let toolCalls, !toolCalls.isEmpty {
+            // Assistant message with pending tool calls — content may be nil
+            if content.isEmpty {
+                try container.encodeNil(forKey: .content)
+            } else {
+                try container.encode(content, forKey: .content)
+            }
+            let wire = toolCalls.map(OpenAIWireToolCall.init)
+            try container.encode(wire, forKey: .toolCalls)
+        } else {
+            // Normal message
+            try container.encode(content, forKey: .content)
+            try container.encodeIfPresent(reasoningContent, forKey: .reasoningContent)
+        }
+    }
+}
+
+// MARK: - OpenAI Wire Tool Call
+
+/// Internal helper for encoding `ToolCall` in OpenAI's `tool_calls` format.
+private struct OpenAIWireToolCall: Encodable {
+    let id: String
+    let type = "function"
+    let function: OpenAIWireFunction
+
+    struct OpenAIWireFunction: Encodable {
+        let name: String
+        let arguments: String
+    }
+
+    init(_ tc: ToolCall) {
+        id = tc.id
+        function = OpenAIWireFunction(name: tc.name, arguments: tc.argumentsJSON)
     }
 }

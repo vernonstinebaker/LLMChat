@@ -95,7 +95,7 @@ final class AppState {
     // MARK: - Active Provider
 
     var activeProvider: any ChatProvider {
-        switch config.providerType {
+        let baseProvider: any ChatProvider = switch config.providerType {
         case .openAICompatible:
             openAIProvider
         case .anthropic:
@@ -103,6 +103,28 @@ final class AppState {
         case .gemini:
             GeminiProvider(apiKey: geminiAPIKey)
         }
+        let clients = currentConversationMCPServers.compactMap { $0.makeClient() }
+        guard !clients.isEmpty else { return baseProvider }
+        return MCPClientProvider(base: baseProvider, clients: clients)
+    }
+
+    // MARK: - MCP Server Management
+
+    var currentConversationMCPServers: [MCPServerConfig] {
+        guard
+            let id = currentConversationID,
+            let conv = conversationStore.conversations.first(where: { $0.id == id }) else { return [] }
+        let data = Data(conv.mcpServersJSON.utf8)
+        return (try? JSONDecoder().decode([MCPServerConfig].self, from: data)) ?? []
+    }
+
+    func updateMCPServers(_ servers: [MCPServerConfig]) {
+        guard
+            let id = currentConversationID,
+            let conv = conversationStore.conversations.first(where: { $0.id == id }),
+            let data = try? JSONEncoder().encode(servers),
+            let json = String(data: data, encoding: .utf8) else { return }
+        conv.mcpServersJSON = json
     }
 
     // MARK: - Persistence

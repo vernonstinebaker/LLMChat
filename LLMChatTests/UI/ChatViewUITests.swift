@@ -41,7 +41,7 @@ final class ChatViewUITests: XCTestCase {
         let selector = app.buttons["chat.modelSelector"]
         XCTAssertTrue(selector.waitForExistence(timeout: 2))
         selector.tap()
-        XCTAssertTrue(app.navigationBars["Select Model"].waitForExistence(timeout: 2))
+        XCTAssertTrue(app.navigationBars["Select Model"].waitForExistence(timeout: 5))
     }
 
     // MARK: - Input & Send

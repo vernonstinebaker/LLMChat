@@ -5,8 +5,8 @@ import Foundation
 /// A `ChatProvider` that speaks the Google Gemini `streamGenerateContent` API over SSE.
 ///
 /// Model name is embedded in the URL path; the API key is appended as a
-/// query parameter.  Supports both plain text and extended-thinking (`thought`)
-/// parts from the response.
+/// query parameter.  Supports both plain text, extended-thinking (`thought`)
+/// parts, and function calls (`functionCall`) from the response.
 public final class GeminiProvider: ChatProvider, @unchecked Sendable {
     // MARK: - Public API
 
@@ -129,14 +129,36 @@ public final class GeminiProvider: ChatProvider, @unchecked Sendable {
             let response = try? JSONDecoder().decode(GeminiStreamResponse.self, from: raw) else { return [] }
 
         var chunks: [ChatStreamChunk] = []
+        let candidate = response.candidates?.first
+        let finishReason = candidate?.finishReason
 
-        if let parts = response.candidates?.first?.content?.parts {
+        if let parts = candidate?.content?.parts {
+            var functionCalls: [ToolCall] = []
+            var callIndex = 0
+
             for part in parts {
-                if part.thought == true, let text = part.text, !text.isEmpty {
+                if let fc = part.functionCall {
+                    // Encode args back to JSON string
+                    let argsJSON = (try? JSONEncoder().encode(fc.args)).flatMap {
+                        String(data: $0, encoding: .utf8)
+                    } ?? "{}"
+                    functionCalls.append(ToolCall(
+                        id: "gemini_call_\(callIndex)",
+                        name: fc.name,
+                        argumentsJSON: argsJSON
+                    ))
+                    callIndex += 1
+                } else if part.thought == true, let text = part.text, !text.isEmpty {
                     chunks.append(ChatStreamChunk(deltaReasoning: text))
                 } else if let text = part.text, !text.isEmpty {
                     chunks.append(ChatStreamChunk(deltaContent: text))
                 }
+            }
+
+            if !functionCalls.isEmpty {
+                chunks.append(ChatStreamChunk(toolCalls: functionCalls, finishReason: finishReason))
+            } else if finishReason == "STOP" {
+                chunks.append(ChatStreamChunk(finishReason: "stop"))
             }
         }
 
@@ -160,6 +182,7 @@ private struct GeminiRequestBody: Encodable {
     let contents: [GeminiContent]
     let generationConfig: GeminiGenerationConfig
     let thinkingConfig: GeminiThinkingConfig?
+    let tools: [GeminiToolContainer]?
 
     init(from request: ChatCompletionRequest) {
         let systemPrompt = request.messages.first { $0.role == "system" }?.content
@@ -168,10 +191,7 @@ private struct GeminiRequestBody: Encodable {
         }
         contents = request.messages
             .filter { $0.role != "system" }
-            .map { msg in
-                let role = msg.role == "assistant" ? "model" : msg.role
-                return GeminiContent(role: role, parts: [GeminiPart(text: msg.content)])
-            }
+            .map(GeminiContent.init)
         generationConfig = GeminiGenerationConfig(
             maxOutputTokens: request.maxTokens,
             temperature: request.temperature
@@ -179,16 +199,76 @@ private struct GeminiRequestBody: Encodable {
         thinkingConfig = request.includeReasoning == true
             ? GeminiThinkingConfig(thinkingBudget: 10000)
             : nil
+        if let t = request.tools, !t.isEmpty {
+            tools = [GeminiToolContainer(functionDeclarations: t.map(GeminiFunctionDeclaration.init))]
+        } else {
+            tools = nil
+        }
     }
 }
 
 private struct GeminiContent: Encodable {
     let role: String?
     let parts: [GeminiPart]
+
+    init(role: String?, parts: [GeminiPart]) {
+        self.role = role
+        self.parts = parts
+    }
+
+    init(_ msg: ChatMessage) {
+        let geminiRole = msg.role == "assistant" ? "model" : msg.role
+        role = geminiRole
+        if msg.role == "tool", let toolCallId = msg.toolCallId {
+            // Tool result → functionResponse part
+            let resultValue: [String: JSONValue] = ["result": .string(msg.content)]
+            // Extract tool name from toolCallId (Gemini IDs are "gemini_call_N")
+            let callName = msg.toolCallId.map { _ in msg.content }
+            _ = callName
+            parts = [GeminiPart(
+                functionResponse: GeminiFunctionResponse(
+                    name: toolCallId,
+                    response: .object(resultValue)
+                )
+            )]
+        } else if msg.role == "assistant", let tcs = msg.toolCalls, !tcs.isEmpty {
+            // Assistant function call echo (needed for multi-turn)
+            parts = tcs.map { tc in
+                let argsValue = JSONValue.parseObject(from: tc.argumentsJSON)
+                return GeminiPart(functionCall: GeminiFunctionCallPart(name: tc.name, args: argsValue))
+            }
+        } else {
+            parts = [GeminiPart(text: msg.content)]
+        }
+    }
 }
 
 private struct GeminiPart: Encodable {
-    let text: String
+    var text: String?
+    var functionCall: GeminiFunctionCallPart?
+    var functionResponse: GeminiFunctionResponse?
+
+    init(text: String) {
+        self.text = text
+    }
+
+    init(functionCall: GeminiFunctionCallPart) {
+        self.functionCall = functionCall
+    }
+
+    init(functionResponse: GeminiFunctionResponse) {
+        self.functionResponse = functionResponse
+    }
+}
+
+private struct GeminiFunctionCallPart: Encodable {
+    let name: String
+    let args: [String: JSONValue]
+}
+
+private struct GeminiFunctionResponse: Encodable {
+    let name: String
+    let response: JSONValue
 }
 
 private struct GeminiGenerationConfig: Encodable {
@@ -198,6 +278,22 @@ private struct GeminiGenerationConfig: Encodable {
 
 private struct GeminiThinkingConfig: Encodable {
     let thinkingBudget: Int
+}
+
+private struct GeminiToolContainer: Encodable {
+    let functionDeclarations: [GeminiFunctionDeclaration]
+}
+
+private struct GeminiFunctionDeclaration: Encodable {
+    let name: String
+    let description: String
+    let parameters: [String: JSONValue]
+
+    init(_ def: ToolDefinition) {
+        name = def.name
+        description = def.description
+        parameters = def.inputSchema
+    }
 }
 
 // MARK: - Wire Types (Response)
@@ -220,10 +316,28 @@ private struct GeminiResponseContent: Decodable {
 private struct GeminiResponsePart: Decodable {
     let text: String?
     let thought: Bool?
+    let functionCall: GeminiResponseFunctionCall?
+}
+
+private struct GeminiResponseFunctionCall: Decodable {
+    let name: String
+    let args: [String: JSONValue]
 }
 
 private struct GeminiUsageMetadata: Decodable {
     let promptTokenCount: Int
     let candidatesTokenCount: Int
     let totalTokenCount: Int
+}
+
+// MARK: - JSONValue Helper
+
+private extension JSONValue {
+    static func parseObject(from jsonString: String) -> [String: JSONValue] {
+        guard
+            let data = jsonString.data(using: .utf8),
+            let decoded = try? JSONDecoder().decode(JSONValue.self, from: data),
+            case let .object(obj) = decoded else { return [:] }
+        return obj
+    }
 }

@@ -13,6 +13,8 @@ final class ConversationRecord {
     var createdAt: Date
     var updatedAt: Date
     var selectedModel: String
+    /// JSON-encoded `[MCPServerConfig]` for this conversation's MCP servers.
+    var mcpServersJSON: String = "[]"
 
     @Relationship(deleteRule: .cascade) var messages: [MessageRecord] = []
 

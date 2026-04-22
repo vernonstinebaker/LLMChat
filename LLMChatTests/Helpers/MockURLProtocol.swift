@@ -10,8 +10,13 @@ import Foundation
 final class MockURLProtocol: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var requestHandler: (@Sendable (URLRequest) throws -> (HTTPURLResponse, Data?))?
 
-    override class func canInit(with request: URLRequest) -> Bool { true }
-    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override class func canInit(with request: URLRequest) -> Bool {
+        true
+    }
+
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest {
+        request
+    }
 
     override func startLoading() {
         guard let handler = MockURLProtocol.requestHandler else {
@@ -19,7 +24,22 @@ final class MockURLProtocol: URLProtocol, @unchecked Sendable {
             return
         }
         do {
-            let (response, data) = try handler(request)
+            // URLSession moves httpBody → httpBodyStream before handing off to URLProtocol.
+            // Reconstruct a copy with httpBody populated so that test handlers can read it.
+            var captured = request
+            if captured.httpBody == nil, let stream = captured.httpBodyStream {
+                stream.open()
+                var bodyData = Data()
+                let bufSize = 4096
+                var buf = [UInt8](repeating: 0, count: bufSize)
+                while stream.hasBytesAvailable {
+                    let n = stream.read(&buf, maxLength: bufSize)
+                    if n > 0 { bodyData.append(contentsOf: buf[..<n]) }
+                }
+                stream.close()
+                captured.httpBody = bodyData
+            }
+            let (response, data) = try handler(captured)
             client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
             if let data { client?.urlProtocol(self, didLoad: data) }
             client?.urlProtocolDidFinishLoading(self)

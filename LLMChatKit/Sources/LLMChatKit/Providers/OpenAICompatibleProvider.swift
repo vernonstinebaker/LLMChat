@@ -17,7 +17,6 @@ public final class OpenAICompatibleProvider: ChatProvider, @unchecked Sendable {
     public let authToken: String?
 
     private let session: URLSession
-    private let encoder: JSONEncoder
 
     public init(
         baseURL: URL,
@@ -34,8 +33,6 @@ public final class OpenAICompatibleProvider: ChatProvider, @unchecked Sendable {
             return c
         }()
         session = URLSession(configuration: config)
-
-        encoder = JSONEncoder()
     }
 
     // MARK: - ChatProvider
@@ -70,6 +67,7 @@ public final class OpenAICompatibleProvider: ChatProvider, @unchecked Sendable {
                     var byteBuffer: [UInt8] = []
                     var lineBuffer = ""
                     var sseBuffer = ""
+                    var accumulator = ToolCallAccumulator()
 
                     for try await byte in bytes {
                         if Task.isCancelled { break }
@@ -89,13 +87,11 @@ public final class OpenAICompatibleProvider: ChatProvider, @unchecked Sendable {
                                         continuation.finish()
                                         return
                                     }
-                                    if let chunk = Self.parse(data: data) {
-                                        continuation.yield(chunk)
-                                        if chunk.errorMessage != nil {
-                                            continuation.finish()
-                                            return
-                                        }
-                                    }
+                                    Self.process(
+                                        data: data,
+                                        accumulator: &accumulator,
+                                        continuation: continuation
+                                    )
                                 }
                                 sseBuffer = ""
                             } else {
@@ -113,8 +109,12 @@ public final class OpenAICompatibleProvider: ChatProvider, @unchecked Sendable {
                     }
                     if sseBuffer.hasPrefix("data: ") {
                         let data = String(sseBuffer.dropFirst(6))
-                        if data != "[DONE]", let chunk = Self.parse(data: data) {
-                            continuation.yield(chunk)
+                        if data != "[DONE]" {
+                            Self.process(
+                                data: data,
+                                accumulator: &accumulator,
+                                continuation: continuation
+                            )
                         }
                     }
                     continuation.finish()
@@ -142,8 +142,9 @@ public final class OpenAICompatibleProvider: ChatProvider, @unchecked Sendable {
             urlRequest.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }
 
+        let body = OpenAIRequestBody(from: request)
         do {
-            urlRequest.httpBody = try encoder.encode(request)
+            urlRequest.httpBody = try JSONEncoder().encode(body)
         } catch {
             throw ProviderError.encodingError(error)
         }
@@ -151,35 +152,102 @@ public final class OpenAICompatibleProvider: ChatProvider, @unchecked Sendable {
         return urlRequest
     }
 
-    // MARK: - SSE Chunk Parsing
+    // MARK: - SSE Chunk Processing
 
-    private static func parse(data: String) -> ChatStreamChunk? {
-        guard let raw = data.data(using: .utf8) else { return nil }
+    private static func process(
+        data: String,
+        accumulator: inout ToolCallAccumulator,
+        continuation: AsyncThrowingStream<ChatStreamChunk, Error>.Continuation
+    ) {
+        guard let raw = data.data(using: .utf8) else { return }
 
         // Check for a server-level error object first
         if let errorResp = try? JSONDecoder().decode(StreamErrorResponse.self, from: raw) {
-            return ChatStreamChunk(errorMessage: errorResp.error.message)
+            continuation.yield(ChatStreamChunk(errorMessage: errorResp.error.message))
+            continuation.finish()
+            return
         }
 
-        // Regular completion chunk
-        if let chunk = try? JSONDecoder().decode(CompletionChunk.self, from: raw) {
-            let delta = chunk.choices?.first?.delta
-            var usage: ChatUsage?
-            if let raw = chunk.usage {
-                usage = ChatUsage(
-                    promptTokens: raw.promptTokens,
-                    completionTokens: raw.completionTokens,
-                    totalTokens: raw.totalTokens
-                )
+        guard let chunk = try? JSONDecoder().decode(CompletionChunk.self, from: raw) else { return }
+        let choice = chunk.choices?.first
+
+        // Accumulate tool call deltas
+        if let toolCallDeltas = choice?.delta?.toolCalls {
+            for delta in toolCallDeltas {
+                accumulator.update(from: delta)
             }
-            return ChatStreamChunk(
-                deltaReasoning: delta?.reasoning,
-                deltaContent: delta?.content,
-                usage: usage
+        }
+
+        let finishReason = choice?.finishReason
+
+        // When finish_reason == "tool_calls" emit the completed tool calls
+        if finishReason == "tool_calls" {
+            let calls = accumulator.finalize()
+            if !calls.isEmpty {
+                continuation.yield(ChatStreamChunk(toolCalls: calls, finishReason: "tool_calls"))
+            }
+            return
+        }
+
+        // Normal text/reasoning delta
+        let delta = choice?.delta
+        var usage: ChatUsage?
+        if let raw = chunk.usage {
+            usage = ChatUsage(
+                promptTokens: raw.promptTokens,
+                completionTokens: raw.completionTokens,
+                totalTokens: raw.totalTokens
             )
         }
 
-        return nil
+        let hasContent = delta?.content != nil || delta?.reasoning != nil || usage != nil
+        let fr = finishReason == "stop" ? "stop" : finishReason
+        if hasContent || fr != nil {
+            continuation.yield(ChatStreamChunk(
+                deltaReasoning: delta?.reasoning,
+                deltaContent: delta?.content,
+                usage: usage,
+                finishReason: fr
+            ))
+        }
+    }
+}
+
+// MARK: - Tool Call Accumulator
+
+private struct ToolCallAccumulator {
+    private struct Partial {
+        var id: String
+        var name: String
+        var arguments: String
+    }
+
+    private var partials: [Int: Partial] = [:]
+
+    mutating func update(from delta: ToolCallDelta) {
+        let index = delta.index
+        if var existing = partials[index] {
+            existing.arguments += delta.function?.arguments ?? ""
+            if let name = delta.function?.name, !name.isEmpty, existing.name.isEmpty {
+                existing.name = name
+            }
+            if let id = delta.id, !id.isEmpty, existing.id.isEmpty {
+                existing.id = id
+            }
+            partials[index] = existing
+        } else {
+            partials[index] = Partial(
+                id: delta.id ?? "",
+                name: delta.function?.name ?? "",
+                arguments: delta.function?.arguments ?? ""
+            )
+        }
+    }
+
+    func finalize() -> [ToolCall] {
+        partials
+            .sorted { $0.key < $1.key }
+            .map { _, v in ToolCall(id: v.id, name: v.name, argumentsJSON: v.arguments) }
     }
 }
 
@@ -191,6 +259,7 @@ public enum ProviderError: LocalizedError, Sendable {
     case httpError(statusCode: Int, message: String)
     case encodingError(Error)
     case networkError(Error)
+    case mcpError(String)
 
     public var errorDescription: String? {
         switch self {
@@ -199,7 +268,60 @@ public enum ProviderError: LocalizedError, Sendable {
         case let .httpError(code, msg): "HTTP \(code): \(msg)"
         case let .encodingError(err): "Encoding error: \(err.localizedDescription)"
         case let .networkError(err): "Network error: \(err.localizedDescription)"
+        case let .mcpError(msg): "MCP error: \(msg)"
         }
+    }
+}
+
+// MARK: - Private: OpenAI Request Body
+
+private struct OpenAIRequestBody: Encodable {
+    let model: String
+    let messages: [ChatMessage]
+    let maxTokens: Int?
+    let temperature: Double?
+    let stream: Bool
+    let tools: [OpenAITool]?
+    let toolChoice: String?
+
+    enum CodingKeys: String, CodingKey {
+        case model, messages, stream, temperature, tools
+        case maxTokens = "max_tokens"
+        case toolChoice = "tool_choice"
+    }
+
+    init(from request: ChatCompletionRequest) {
+        model = request.model
+        messages = request.messages
+        maxTokens = request.maxTokens
+        temperature = request.temperature
+        stream = true
+        if let t = request.tools, !t.isEmpty {
+            tools = t.map(OpenAITool.init)
+            toolChoice = request.toolChoice ?? "auto"
+        } else {
+            tools = nil
+            toolChoice = nil
+        }
+    }
+}
+
+private struct OpenAITool: Encodable {
+    let type = "function"
+    let function: OpenAIFunction
+
+    struct OpenAIFunction: Encodable {
+        let name: String
+        let description: String
+        let parameters: [String: JSONValue]
+    }
+
+    init(_ def: ToolDefinition) {
+        function = OpenAIFunction(
+            name: def.name,
+            description: def.description,
+            parameters: def.inputSchema
+        )
     }
 }
 
@@ -212,16 +334,35 @@ private struct CompletionChunk: Decodable {
 
 private struct ChunkChoice: Decodable {
     let delta: ChunkDelta?
+    let finishReason: String?
+
+    enum CodingKeys: String, CodingKey {
+        case delta
+        case finishReason = "finish_reason"
+    }
 }
 
 private struct ChunkDelta: Decodable {
     let content: String?
     let reasoning: String?
+    let toolCalls: [ToolCallDelta]?
 
     enum CodingKeys: String, CodingKey {
         case content
         case reasoning = "reasoning_content"
+        case toolCalls = "tool_calls"
     }
+}
+
+private struct ToolCallDelta: Decodable {
+    let index: Int
+    let id: String?
+    let function: ToolCallFunctionDelta?
+}
+
+private struct ToolCallFunctionDelta: Decodable {
+    let name: String?
+    let arguments: String?
 }
 
 private struct RawUsage: Decodable {
