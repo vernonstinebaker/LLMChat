@@ -10,10 +10,6 @@ struct ContentView: View {
         @State private var showHistory = false
     #endif
 
-    #if os(macOS)
-        @Environment(\.openSettings) private var openSettings
-    #endif
-
     var body: some View {
         platformContent
             .task(id: appState.config.providerType) {
@@ -31,20 +27,7 @@ struct ContentView: View {
 
     #if os(macOS)
         private var platformContent: some View {
-            NavigationSplitView {
-                MacSidebarView()
-            } detail: {
-                ChatView(viewModel: appState.chatViewModel)
-            }
-            .toolbar {
-                ToolbarItem(placement: .primaryAction) {
-                    Button {
-                        openSettings()
-                    } label: {
-                        Image(systemName: "gear")
-                    }
-                }
-            }
+            MacContentView()
         }
     #else
         private var platformContent: some View {
@@ -108,3 +91,165 @@ struct ContentView: View {
         }
     #endif
 }
+
+// MARK: - macOS Root View
+
+#if os(macOS)
+    private struct MacContentView: View {
+        @Environment(AppState.self) private var appState
+        @Environment(\.openSettings) private var openSettings
+
+        @State private var showModelPicker = false
+        @State private var showChatSettings = false
+        @State private var showMCPSettings = false
+
+        var body: some View {
+            @Bindable var vm = appState.chatViewModel
+
+            NavigationSplitView {
+                MacSidebarView()
+            } detail: {
+                ChatView(viewModel: appState.chatViewModel)
+            }
+            .toolbar {
+                // Centre: current model — click to change
+                ToolbarItem(placement: .principal) {
+                    Button {
+                        showModelPicker.toggle()
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: "cpu")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            Text(
+                                vm.selectedModel.isEmpty
+                                    ? "Select Model"
+                                    : shortModelName(vm.selectedModel)
+                            )
+                            .font(.subheadline)
+                            .foregroundStyle(vm.selectedModel.isEmpty ? .secondary : .primary)
+                            .lineLimit(1)
+                            .frame(maxWidth: 220, alignment: .leading)
+                            Image(systemName: "chevron.up.chevron.down")
+                                .font(.caption2)
+                                .foregroundStyle(.tertiary)
+                        }
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(.quaternary, in: .capsule)
+                    }
+                    .buttonStyle(.plain)
+                    .help("Select Model")
+                    .popover(isPresented: $showModelPicker, arrowEdge: .bottom) {
+                        ModelPickerSheet(
+                            models: appState.availableModels,
+                            selectedModel: $vm.selectedModel
+                        )
+                        .frame(width: 380, height: 500)
+                    }
+                }
+
+                // Trailing: chat settings · new conversation · settings
+                ToolbarItem(placement: .primaryAction) {
+                    HStack(spacing: 4) {
+                        Button {
+                            showChatSettings.toggle()
+                        } label: {
+                            Image(systemName: "slider.horizontal.3")
+                        }
+                        .help("Chat Settings")
+                        .popover(isPresented: $showChatSettings, arrowEdge: .bottom) {
+                            MacChatSettingsPopover(viewModel: appState.chatViewModel)
+                        }
+
+                        Button {
+                            showMCPSettings.toggle()
+                        } label: {
+                            Image(systemName: "wrench.and.screwdriver")
+                        }
+                        .help("MCP Tools")
+
+                        Button {
+                            appState.newConversation()
+                        } label: {
+                            Image(systemName: "square.and.pencil")
+                        }
+                        .disabled(vm.messages.isEmpty || vm.isStreaming)
+                        .help("New Conversation")
+
+                        Button {
+                            openSettings()
+                        } label: {
+                            Image(systemName: "gear")
+                        }
+                        .help("Settings")
+                    }
+                }
+            }
+            .sheet(isPresented: $showMCPSettings) {
+                MCPSettingsView()
+                    .environment(appState)
+            }
+        }
+
+        private func shortModelName(_ id: String) -> String {
+            id.components(separatedBy: "/").last ?? id
+        }
+    }
+
+    // MARK: - macOS Chat Settings Popover
+
+    private struct MacChatSettingsPopover: View {
+        @Bindable var viewModel: ChatViewModel
+
+        var body: some View {
+            Form {
+                Section("System Prompt") {
+                    TextField(
+                        "Optional system prompt…",
+                        text: $viewModel.systemPrompt,
+                        axis: .vertical
+                    )
+                    .lineLimit(3 ... 5)
+                }
+
+                Section("Parameters") {
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack {
+                            Text("Temperature")
+                            Spacer()
+                            Text(String(format: "%.1f", viewModel.temperature))
+                                .foregroundStyle(.secondary)
+                                .monospacedDigit()
+                        }
+                        Slider(value: $viewModel.temperature, in: 0 ... 2, step: 0.1)
+                    }
+                    .padding(.vertical, 2)
+
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack {
+                            Text("Max Tokens")
+                            Spacer()
+                            Text("\(viewModel.maxTokens)")
+                                .foregroundStyle(.secondary)
+                                .monospacedDigit()
+                        }
+                        Slider(
+                            value: Binding(
+                                get: { Double(viewModel.maxTokens) },
+                                set: { viewModel.maxTokens = Int($0) }
+                            ),
+                            in: 512 ... 32768,
+                            step: 512
+                        )
+                    }
+                    .padding(.vertical, 2)
+
+                    Toggle("Include Reasoning", isOn: $viewModel.includeReasoning)
+                }
+            }
+            .formStyle(.grouped)
+            .frame(width: 300)
+        }
+    }
+#endif

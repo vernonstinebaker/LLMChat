@@ -22,6 +22,10 @@ struct SettingsView: View {
     // MARK: - Platform Bodies
 
     #if os(macOS)
+        /// On macOS this view lives inside the Settings scene (a persistent window).
+        /// • Provider type is applied immediately so the form sections update in real-time.
+        /// • URL / token / API key fields are applied when the window closes (.onDisappear).
+        /// There is no Done button — that is not standard macOS Settings behaviour.
         private var macSettingsBody: some View {
             Form {
                 providerSection
@@ -35,15 +39,14 @@ struct SettingsView: View {
             .formStyle(.grouped)
             .frame(width: 420)
             .navigationTitle("Settings")
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") {
-                        applyAndDismiss()
-                    }
-                }
-            }
             .onAppear {
                 loadFromAppState()
+            }
+            .onDisappear {
+                applySettings()
+            }
+            .onChange(of: providerType) { _, _ in
+                applySettings()
             }
         }
     #else
@@ -186,7 +189,7 @@ struct SettingsView: View {
         geminiAPIKey = appState.geminiAPIKey
     }
 
-    private func applyAndDismiss() {
+    private func applySettings() {
         let trimmedURL = serverURL.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedToken = authToken.trimmingCharacters(in: .whitespacesAndNewlines)
         appState.config = ServerConnectionConfig(
@@ -197,6 +200,10 @@ struct SettingsView: View {
         appState.anthropicAPIKey = anthropicAPIKey
         appState.geminiAPIKey = geminiAPIKey
         appState.rebuildProvider()
+    }
+
+    private func applyAndDismiss() {
+        applySettings()
         dismiss()
     }
 }

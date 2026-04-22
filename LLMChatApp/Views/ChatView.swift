@@ -563,72 +563,92 @@ struct ModelPickerSheet: View {
     @State private var searchText = ""
 
     var body: some View {
-        NavigationStack {
-            List {
-                let filtered = searchText.isEmpty
-                    ? models
-                    : models.filter {
-                        $0.id.localizedCaseInsensitiveContains(searchText)
-                            || $0.displayName.localizedCaseInsensitiveContains(searchText)
+        #if os(macOS)
+            macBody
+        #else
+            NavigationStack {
+                pickerList
+                    .listStyle(.insetGrouped)
+                    .navigationTitle("Select Model")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .searchable(text: $searchText, placement: .automatic, prompt: "Search models…")
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Cancel") { dismiss() }
+                        }
                     }
+            }
+        #endif
+    }
 
-                if filtered.isEmpty {
-                    if models.isEmpty {
-                        ContentUnavailableView(
-                            "No Models",
-                            systemImage: "cpu",
-                            description: Text("Connect to a server in Settings to load models.")
-                        )
-                    } else {
-                        ContentUnavailableView.search(text: searchText)
+    #if os(macOS)
+        /// Plain VStack: NavigationStack + .searchable does not render in macOS popovers.
+        private var macBody: some View {
+            VStack(spacing: 0) {
+                Text("Select Model")
+                    .font(.headline)
+                    .padding(.vertical, 12)
+                Divider()
+                HStack(spacing: 6) {
+                    Image(systemName: "magnifyingglass")
+                        .foregroundStyle(.secondary)
+                        .font(.subheadline)
+                    TextField("Search models…", text: $searchText)
+                        .textFieldStyle(.plain)
+                    if !searchText.isEmpty {
+                        Button { searchText = "" } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .foregroundStyle(.secondary)
+                        }
+                        .buttonStyle(.plain)
                     }
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                Divider()
+                pickerList
+                    .listStyle(.inset)
+            }
+        }
+    #endif
+
+    private var pickerList: some View {
+        let filtered = models.filter {
+            searchText.isEmpty
+                || $0.id.localizedCaseInsensitiveContains(searchText)
+                || $0.displayName.localizedCaseInsensitiveContains(searchText)
+        }
+        let grouped = Dictionary(grouping: filtered) { $0.id.components(separatedBy: "/").first ?? "Other" }
+            .sorted { $0.key < $1.key }
+            .map { (provider: $0.key, models: $0.value) }
+        return List {
+            if filtered.isEmpty {
+                if models.isEmpty {
+                    ContentUnavailableView(
+                        "No Models",
+                        systemImage: "cpu",
+                        description: Text("Connect to a server in Settings to load models.")
+                    )
                 } else {
-                    let grouped = groupModels(filtered)
-                    ForEach(grouped, id: \.provider) { group in
-                        Section(group.provider) {
-                            ForEach(group.models) { model in
-                                ModelPickerRow(
-                                    model: model,
-                                    isSelected: model.id == selectedModel,
-                                    onSelect: {
-                                        selectedModel = model.id
-                                        dismiss()
-                                    }
-                                )
-                            }
+                    ContentUnavailableView.search(text: searchText)
+                }
+            } else {
+                ForEach(grouped, id: \.provider) { group in
+                    Section(group.provider) {
+                        ForEach(group.models) { model in
+                            ModelPickerRow(
+                                model: model,
+                                isSelected: model.id == selectedModel,
+                                onSelect: {
+                                    selectedModel = model.id
+                                    dismiss()
+                                }
+                            )
                         }
                     }
                 }
             }
-            #if os(iOS)
-            .listStyle(.insetGrouped)
-            #else
-            .listStyle(.inset)
-            #endif
-            .navigationTitle("Select Model")
-            #if os(iOS)
-                .navigationBarTitleDisplayMode(.inline)
-            #endif
-                .searchable(
-                    text: $searchText,
-                    placement: .automatic,
-                    prompt: "Search models…"
-                )
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Cancel") { dismiss() }
-                    }
-                }
         }
-    }
-
-    private func groupModels(_ models: [ModelInfo]) -> [(provider: String, models: [ModelInfo])] {
-        var groups: [String: [ModelInfo]] = [:]
-        for model in models {
-            let provider = model.id.components(separatedBy: "/").first ?? "Other"
-            groups[provider, default: []].append(model)
-        }
-        return groups.keys.sorted().map { key in (provider: key, models: groups[key] ?? []) }
     }
 }
 
@@ -659,62 +679,62 @@ private struct ModelPickerRow: View {
     }
 }
 
-// MARK: - Chat Settings Sheet
+// MARK: - Chat Settings Sheet (iOS / iPadOS)
 
-struct ChatSettingsSheet: View {
-    @Bindable var viewModel: ChatViewModel
-    @Environment(\.dismiss) private var dismiss
+#if !os(macOS)
+    struct ChatSettingsSheet: View {
+        @Bindable var viewModel: ChatViewModel
+        @Environment(\.dismiss) private var dismiss
 
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section("System Prompt") {
-                    TextField("System prompt…", text: $viewModel.systemPrompt, axis: .vertical)
-                        .lineLimit(3 ... 6)
-                }
-
-                Section("Parameters") {
-                    VStack(alignment: .leading) {
-                        HStack {
-                            Text("Temperature")
-                            Spacer()
-                            Text(String(format: "%.1f", viewModel.temperature))
-                                .foregroundStyle(.secondary)
-                                .monospacedDigit()
-                        }
-                        Slider(value: $viewModel.temperature, in: 0 ... 2, step: 0.1)
+        var body: some View {
+            NavigationStack {
+                Form {
+                    Section("System Prompt") {
+                        TextField("System prompt…", text: $viewModel.systemPrompt, axis: .vertical)
+                            .lineLimit(3 ... 6)
                     }
 
-                    VStack(alignment: .leading) {
-                        HStack {
-                            Text("Max Tokens")
-                            Spacer()
-                            Text("\(viewModel.maxTokens)")
-                                .foregroundStyle(.secondary)
-                                .monospacedDigit()
+                    Section("Parameters") {
+                        VStack(alignment: .leading) {
+                            HStack {
+                                Text("Temperature")
+                                Spacer()
+                                Text(String(format: "%.1f", viewModel.temperature))
+                                    .foregroundStyle(.secondary)
+                                    .monospacedDigit()
+                            }
+                            Slider(value: $viewModel.temperature, in: 0 ... 2, step: 0.1)
                         }
-                        Slider(
-                            value: Binding(
-                                get: { Double(viewModel.maxTokens) },
-                                set: { viewModel.maxTokens = Int($0) }
-                            ),
-                            in: 512 ... 32768,
-                            step: 512
-                        )
-                    }
 
-                    Toggle("Include Reasoning", isOn: $viewModel.includeReasoning)
+                        VStack(alignment: .leading) {
+                            HStack {
+                                Text("Max Tokens")
+                                Spacer()
+                                Text("\(viewModel.maxTokens)")
+                                    .foregroundStyle(.secondary)
+                                    .monospacedDigit()
+                            }
+                            Slider(
+                                value: Binding(
+                                    get: { Double(viewModel.maxTokens) },
+                                    set: { viewModel.maxTokens = Int($0) }
+                                ),
+                                in: 512 ... 32768,
+                                step: 512
+                            )
+                        }
+
+                        Toggle("Include Reasoning", isOn: $viewModel.includeReasoning)
+                    }
                 }
-            }
-            .navigationTitle("Chat Settings")
-            #if os(iOS)
+                .navigationTitle("Chat Settings")
                 .navigationBarTitleDisplayMode(.inline)
-            #endif
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Done") { dismiss() }
                     }
                 }
+            }
         }
     }
-}
+#endif
