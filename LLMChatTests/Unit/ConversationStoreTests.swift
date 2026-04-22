@@ -1,0 +1,151 @@
+import LLMChatKit
+import SwiftData
+import XCTest
+
+@testable import LLMChat
+
+// MARK: - ConversationStore Unit Tests
+
+@MainActor
+final class ConversationStoreTests: XCTestCase {
+    // MARK: - Fixtures
+
+    private var container: ModelContainer!
+    private var store: ConversationStore!
+
+    override func setUpWithError() throws {
+        let config = ModelConfiguration(isStoredInMemoryOnly: true)
+        container = try ModelContainer(
+            for: ConversationRecord.self, MessageRecord.self,
+            configurations: config
+        )
+        store = ConversationStore(modelContext: container.mainContext)
+    }
+
+    override func tearDownWithError() throws {
+        store = nil
+        container = nil
+    }
+
+    // MARK: - Create
+
+    func testCreateConversationAddsToList() {
+        let conv = store.createConversation(selectedModel: "gpt-4")
+        XCTAssertEqual(store.conversations.count, 1)
+        XCTAssertEqual(conv.selectedModel, "gpt-4")
+        XCTAssertFalse(conv.title.isEmpty)
+    }
+
+    func testCreateTwoConversationsNewestFirst() {
+        store.createConversation(selectedModel: "a")
+        Thread.sleep(forTimeInterval: 0.01)
+        store.createConversation(selectedModel: "b")
+        XCTAssertEqual(store.conversations.count, 2)
+        XCTAssertEqual(store.conversations.first?.selectedModel, "b")
+    }
+
+    // MARK: - Delete
+
+    func testDeleteConversationRemovesFromList() {
+        let conv = store.createConversation(selectedModel: "gpt-4")
+        store.delete(conv)
+        XCTAssertTrue(store.conversations.isEmpty)
+    }
+
+    // MARK: - Set Title
+
+    func testSetTitleUpdatesConversation() {
+        let conv = store.createConversation(selectedModel: "gpt-4")
+        store.setTitle("My Chat", for: conv)
+        XCTAssertEqual(conv.title, "My Chat")
+    }
+
+    // MARK: - Auto Title
+
+    func testAutoTitleUsesFirstUserMessage() {
+        let conv = store.createConversation(selectedModel: "gpt-4")
+        let msgs = [ChatMessage(role: "user", content: "Tell me about Swift concurrency")]
+        store.autoTitle(for: conv, from: msgs)
+        XCTAssertTrue(conv.title.contains("Tell me about"))
+    }
+
+    func testAutoTitleTruncatesLongMessages() {
+        let conv = store.createConversation(selectedModel: "gpt-4")
+        let longContent = String(repeating: "a", count: 200)
+        let msgs = [ChatMessage(role: "user", content: longContent)]
+        store.autoTitle(for: conv, from: msgs)
+        XCTAssertLessThanOrEqual(conv.title.count, 60)
+    }
+
+    func testAutoTitleIgnoresSystemMessages() {
+        let conv = store.createConversation(selectedModel: "gpt-4")
+        let msgs = [
+            ChatMessage(role: "system", content: "System prompt"),
+            ChatMessage(role: "user", content: "Hello!"),
+        ]
+        store.autoTitle(for: conv, from: msgs)
+        XCTAssertTrue(conv.title.contains("Hello"))
+    }
+
+    func testAutoTitleNoopsWhenNoUserMessage() {
+        let conv = store.createConversation(selectedModel: "gpt-4")
+        let originalTitle = conv.title
+        store.autoTitle(for: conv, from: [ChatMessage(role: "system", content: "sys")])
+        XCTAssertEqual(conv.title, originalTitle)
+    }
+
+    // MARK: - Sync Messages
+
+    func testSyncMessagesStoresMessages() {
+        let conv = store.createConversation(selectedModel: "gpt-4")
+        let msgs = [
+            ChatMessage(role: "user", content: "Hi"),
+            ChatMessage(role: "assistant", content: "Hello!"),
+        ]
+        let tokens = TokenCount(prompt: 10, completion: 5, total: 15)
+        store.syncMessages(msgs, tokenCount: tokens, to: conv)
+        XCTAssertEqual(conv.messages.count, 2)
+    }
+
+    func testSyncMessagesReplacesExistingMessages() {
+        let conv = store.createConversation(selectedModel: "gpt-4")
+        store.syncMessages([ChatMessage(role: "user", content: "First")], tokenCount: nil, to: conv)
+        store.syncMessages(
+            [
+                ChatMessage(role: "user", content: "First"),
+                ChatMessage(role: "assistant", content: "Second reply"),
+            ],
+            tokenCount: nil,
+            to: conv
+        )
+        XCTAssertEqual(conv.messages.count, 2)
+    }
+
+    func testSyncMessagesUpdatesTimestamp() {
+        let conv = store.createConversation(selectedModel: "gpt-4")
+        let before = conv.updatedAt
+        Thread.sleep(forTimeInterval: 0.01)
+        store.syncMessages([ChatMessage(role: "user", content: "Hi")], tokenCount: nil, to: conv)
+        XCTAssertGreaterThan(conv.updatedAt, before)
+    }
+
+    // MARK: - Round Trip
+
+    func testMessageRoundTripPreservesContent() {
+        let conv = store.createConversation(selectedModel: "gpt-4")
+        let originalMsg = ChatMessage(role: "assistant", content: "42", reasoningContent: "thinking…")
+        store.syncMessages([originalMsg], tokenCount: nil, to: conv)
+        let restored = conv.messages.sorted { $0.order < $1.order }.map(\.asChatMessage)
+        XCTAssertEqual(restored.first?.content, "42")
+        XCTAssertEqual(restored.first?.reasoningContent, "thinking…")
+    }
+
+    func testMessageRoundTripPreservesID() {
+        let conv = store.createConversation(selectedModel: "gpt-4")
+        let customID = UUID()
+        let msg = ChatMessage(id: customID, role: "user", content: "Hi")
+        store.syncMessages([msg], tokenCount: nil, to: conv)
+        let restored = conv.messages.sorted { $0.order < $1.order }.map(\.asChatMessage)
+        XCTAssertEqual(restored.first?.id, customID)
+    }
+}

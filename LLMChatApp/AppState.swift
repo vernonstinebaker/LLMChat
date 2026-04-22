@@ -1,5 +1,6 @@
 import Foundation
 import LLMChatKit
+import SwiftData
 
 // MARK: - Server Connection Config
 
@@ -41,12 +42,84 @@ final class AppState {
 
     private(set) var provider: OpenAICompatibleProvider
 
+    // MARK: - Persistence
+
+    private var modelContainer: ModelContainer
+    let conversationStore: ConversationStore
+    let chatViewModel: ChatViewModel
+    private(set) var currentConversationID: UUID?
+
     // MARK: - Init
 
     init() {
         let cfg = AppState.loadConfig()
         config = cfg
         provider = AppState.makeProvider(from: cfg)
+
+        let isUITesting = CommandLine.arguments.contains("--uitesting")
+        let container = AppState.makeModelContainer(inMemory: isUITesting)
+        modelContainer = container
+
+        let store = ConversationStore(modelContext: container.mainContext)
+        conversationStore = store
+
+        let vm = ChatViewModel()
+        chatViewModel = vm
+
+        if let first = store.conversations.first {
+            currentConversationID = first.id
+            let msgs = first.messages
+                .sorted { $0.order < $1.order }
+                .map(\.asChatMessage)
+            vm.loadMessages(
+                msgs,
+                selectedModel: first.selectedModel.isEmpty ? nil : first.selectedModel
+            )
+        } else {
+            let conv = store.createConversation(selectedModel: "")
+            currentConversationID = conv.id
+        }
+    }
+
+    // MARK: - Conversation Management
+
+    func newConversation() {
+        chatViewModel.clearConversation()
+        let conv = conversationStore.createConversation(selectedModel: chatViewModel.selectedModel)
+        currentConversationID = conv.id
+    }
+
+    func loadConversation(_ conversation: ConversationRecord) {
+        currentConversationID = conversation.id
+        let msgs = conversation.messages
+            .sorted { $0.order < $1.order }
+            .map(\.asChatMessage)
+        chatViewModel.loadMessages(
+            msgs,
+            selectedModel: conversation.selectedModel.isEmpty ? nil : conversation.selectedModel
+        )
+    }
+
+    func saveCurrentConversation() {
+        guard
+            let id = currentConversationID,
+            let conv = conversationStore.conversations.first(where: { $0.id == id }) else { return }
+
+        conversationStore.syncMessages(
+            chatViewModel.messages,
+            tokenCount: chatViewModel.tokenCount,
+            to: conv
+        )
+        if conv.title == "New Conversation" {
+            conversationStore.autoTitle(for: conv, from: chatViewModel.messages)
+        }
+    }
+
+    func deleteConversation(_ conversation: ConversationRecord) {
+        if conversation.id == currentConversationID {
+            newConversation()
+        }
+        conversationStore.delete(conversation)
     }
 
     // MARK: - Provider Factory
@@ -58,6 +131,20 @@ final class AppState {
     private static func makeProvider(from config: ServerConnectionConfig) -> OpenAICompatibleProvider {
         let url = config.baseURL ?? URL(string: "http://127.0.0.1:5801")!
         return OpenAICompatibleProvider(baseURL: url, authToken: config.authToken)
+    }
+
+    // MARK: - Model Container Factory
+
+    private static func makeModelContainer(inMemory: Bool) -> ModelContainer {
+        let configuration = ModelConfiguration(isStoredInMemoryOnly: inMemory)
+        do {
+            return try ModelContainer(
+                for: ConversationRecord.self, MessageRecord.self,
+                configurations: configuration
+            )
+        } catch {
+            fatalError("Failed to create SwiftData ModelContainer: \(error)")
+        }
     }
 
     // MARK: - Config Persistence

@@ -356,4 +356,15 @@ public final class ChatViewModel {
             selectedModel = first.id
         }
     }
+
+    /// Replace the current conversation with `messages`, optionally switching `selectedModel`.
+    ///
+    /// Calls `clearConversation()` internally so any in-flight stream is cancelled first.
+    public func loadMessages(_ messages: [ChatMessage], selectedModel: String? = nil) {
+        clearConversation()
+        self.messages = messages
+        if let model = selectedModel, !model.isEmpty {
+            self.selectedModel = model
+        }
+    }
 }

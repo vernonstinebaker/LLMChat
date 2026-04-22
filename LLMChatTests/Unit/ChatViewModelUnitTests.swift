@@ -142,6 +142,35 @@ final class ChatViewModelUnitTests: XCTestCase {
         XCTAssertFalse(vm.isStreaming)
     }
 
+    // MARK: - Load Messages
+
+    func testLoadMessagesRestoresConversation() {
+        let vm = ChatViewModel()
+        let msgs = [
+            ChatMessage(role: "user", content: "What is 2+2?"),
+            ChatMessage(role: "assistant", content: "4"),
+        ]
+        vm.loadMessages(msgs, selectedModel: "gpt-4")
+        XCTAssertEqual(vm.messages.count, 2)
+        XCTAssertEqual(vm.messages.first?.content, "What is 2+2?")
+        XCTAssertEqual(vm.messages.last?.content, "4")
+        XCTAssertEqual(vm.selectedModel, "gpt-4")
+    }
+
+    func testLoadMessagesKeepsModelWhenNilPassed() {
+        let vm = makeVM(model: "existing-model")
+        vm.loadMessages([ChatMessage(role: "user", content: "Hi")])
+        XCTAssertEqual(vm.selectedModel, "existing-model")
+    }
+
+    // MARK: - ChatMessage Custom ID
+
+    func testChatMessageInitWithCustomID() {
+        let customID = UUID()
+        let msg = ChatMessage(id: customID, role: "user", content: "Hello")
+        XCTAssertEqual(msg.id, customID)
+    }
+
     // MARK: - Private Helpers
 
     private func waitForNotStreaming(_ vm: ChatViewModel, timeout: TimeInterval = 5) async throws {

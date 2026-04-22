@@ -1,0 +1,26 @@
+import Foundation
+import SwiftData
+
+/// Persistent record of a single conversation.
+///
+/// SwiftData manages the schema from these `@Model` annotations; no `.xcdatamodel`
+/// file is required.  The cascade delete rule ensures that deleting a conversation
+/// automatically removes all of its child `MessageRecord` rows.
+@Model
+final class ConversationRecord {
+    var id: UUID
+    var title: String
+    var createdAt: Date
+    var updatedAt: Date
+    var selectedModel: String
+
+    @Relationship(deleteRule: .cascade) var messages: [MessageRecord] = []
+
+    init(id: UUID = UUID(), title: String, selectedModel: String) {
+        self.id = id
+        self.title = title
+        createdAt = Date()
+        updatedAt = Date()
+        self.selectedModel = selectedModel
+    }
+}

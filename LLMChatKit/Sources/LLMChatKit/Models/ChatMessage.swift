@@ -16,7 +16,8 @@ public struct ChatMessage: Codable, Hashable, Identifiable, Sendable {
         case reasoningContent = "reasoning_content"
     }
 
-    public init(role: String, content: String, reasoningContent: String? = nil) {
+    public init(id: UUID = UUID(), role: String, content: String, reasoningContent: String? = nil) {
+        self.id = id
         self.role = role
         self.content = content
         self.reasoningContent = reasoningContent

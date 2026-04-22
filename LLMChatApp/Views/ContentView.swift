@@ -3,13 +3,13 @@ import SwiftUI
 
 struct ContentView: View {
     @Environment(AppState.self) private var appState
-    @State private var viewModel = ChatViewModel()
     @State private var showSettings = false
     @State private var showChatSettings = false
+    @State private var showHistory = false
 
     var body: some View {
         NavigationStack {
-            ChatView(viewModel: viewModel)
+            ChatView(viewModel: appState.chatViewModel)
                 .navigationTitle("LLMChat")
             #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)
@@ -36,12 +36,21 @@ struct ContentView: View {
                         .environment(appState)
                 }
                 .sheet(isPresented: $showChatSettings) {
-                    ChatSettingsSheet(viewModel: viewModel)
+                    ChatSettingsSheet(viewModel: appState.chatViewModel)
+                }
+                .sheet(isPresented: $showHistory) {
+                    ConversationHistoryView()
+                        .environment(appState)
                 }
         }
         .task {
             await appState.loadModels()
-            viewModel.loadModels(from: appState.availableModels)
+            appState.chatViewModel.loadModels(from: appState.availableModels)
+        }
+        .onChange(of: appState.chatViewModel.isStreaming) { old, new in
+            if old, !new {
+                appState.saveCurrentConversation()
+            }
         }
     }
 
@@ -56,12 +65,21 @@ struct ContentView: View {
     private var trailingButtons: some View {
         HStack(spacing: 4) {
             Button {
-                viewModel.clearConversation()
+                showHistory = true
+            } label: {
+                Image(systemName: "clock")
+                    .foregroundStyle(.secondary)
+            }
+
+            Button {
+                appState.newConversation()
             } label: {
                 Image(systemName: "square.and.pencil")
                     .foregroundStyle(.secondary)
             }
-            .disabled(viewModel.messages.isEmpty || viewModel.isStreaming)
+            .disabled(
+                appState.chatViewModel.messages.isEmpty || appState.chatViewModel.isStreaming
+            )
 
             Button {
                 showSettings = true
