@@ -11,32 +11,25 @@ struct ContentView: View {
         NavigationStack {
             ChatView(viewModel: viewModel)
                 .navigationTitle("LLMChat")
+            #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)
+            #endif
                 .toolbar {
-                    ToolbarItem(placement: .navigationBarLeading) {
-                        Button {
-                            showChatSettings = true
-                        } label: {
-                            Image(systemName: "slider.horizontal.3")
+                    #if os(iOS)
+                        ToolbarItem(placement: .navigationBarLeading) {
+                            chatSettingsButton
                         }
-                    }
-                    ToolbarItem(placement: .navigationBarTrailing) {
-                        HStack(spacing: 4) {
-                            Button {
-                                viewModel.clearConversation()
-                            } label: {
-                                Image(systemName: "square.and.pencil")
-                                    .foregroundStyle(.secondary)
-                            }
-                            .disabled(viewModel.messages.isEmpty || viewModel.isStreaming)
-
-                            Button {
-                                showSettings = true
-                            } label: {
-                                Image(systemName: "gear")
-                            }
+                        ToolbarItem(placement: .navigationBarTrailing) {
+                            trailingButtons
                         }
-                    }
+                    #else
+                        ToolbarItem(placement: .automatic) {
+                            chatSettingsButton
+                        }
+                        ToolbarItem(placement: .primaryAction) {
+                            trailingButtons
+                        }
+                    #endif
                 }
                 .sheet(isPresented: $showSettings) {
                     SettingsView()
@@ -49,6 +42,32 @@ struct ContentView: View {
         .task {
             await appState.loadModels()
             viewModel.loadModels(from: appState.availableModels)
+        }
+    }
+
+    // MARK: - Toolbar Items
+
+    private var chatSettingsButton: some View {
+        Button { showChatSettings = true } label: {
+            Image(systemName: "slider.horizontal.3")
+        }
+    }
+
+    private var trailingButtons: some View {
+        HStack(spacing: 4) {
+            Button {
+                viewModel.clearConversation()
+            } label: {
+                Image(systemName: "square.and.pencil")
+                    .foregroundStyle(.secondary)
+            }
+            .disabled(viewModel.messages.isEmpty || viewModel.isStreaming)
+
+            Button {
+                showSettings = true
+            } label: {
+                Image(systemName: "gear")
+            }
         }
     }
 }

@@ -15,18 +15,20 @@ struct SettingsView: View {
                 modelSection
             }
             .navigationTitle("Settings")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") {
-                        applyAndDismiss()
+            #if os(iOS)
+                .navigationBarTitleDisplayMode(.inline)
+            #endif
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") {
+                            applyAndDismiss()
+                        }
                     }
                 }
-            }
-            .onAppear {
-                serverURL = appState.config.serverURL
-                authToken = appState.config.authToken ?? ""
-            }
+                .onAppear {
+                    serverURL = appState.config.serverURL
+                    authToken = appState.config.authToken ?? ""
+                }
         }
     }
 
@@ -36,10 +38,14 @@ struct SettingsView: View {
         Section {
             LabeledContent("URL") {
                 TextField("http://127.0.0.1:5801", text: $serverURL)
+                #if os(iOS)
                     .textInputAutocapitalization(.never)
+                #endif
                     .autocorrectionDisabled()
                     .multilineTextAlignment(.trailing)
+                #if os(iOS)
                     .keyboardType(.URL)
+                #endif
             }
             LabeledContent("Auth Token") {
                 SecureField("Optional", text: $authToken)

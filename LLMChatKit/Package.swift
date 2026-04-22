@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "LLMChatKit",
-    platforms: [.iOS(.v18)],
+    platforms: [.iOS(.v18), .macOS("26.0")],
     products: [
         .library(name: "LLMChatKit", targets: ["LLMChatKit"]),
     ],

@@ -16,8 +16,6 @@
     <string>0.1.0</string>
     <key>CFBundleVersion</key>
     <string>1</string>
-    <key>LSRequiresIPhoneOS</key>
-    <true/>
     <key>NSLocalNetworkUsageDescription</key>
     <string>LLMChat connects to your local LLM server.</string>
     <key>UILaunchScreen</key>
