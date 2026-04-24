@@ -16,21 +16,25 @@
             guard !searchText.isEmpty else { return appState.conversationStore.conversations }
             return appState.conversationStore.conversations.filter {
                 $0.title.localizedCaseInsensitiveContains(searchText)
+                    || $0.selectedModel.localizedCaseInsensitiveContains(searchText)
             }
         }
 
         var body: some View {
             List(selection: $selectedConversationID) {
                 if filteredConversations.isEmpty {
-                    Text(
+                    ContentUnavailableView(
                         appState.conversationStore.conversations.isEmpty
-                            ? "No conversations yet"
-                            : "No results"
+                            ? "No Conversations"
+                            : "No Matches",
+                        systemImage: appState.conversationStore.conversations
+                            .isEmpty ? "bubble.left" : "magnifyingglass",
+                        description: Text(
+                            appState.conversationStore.conversations.isEmpty
+                                ? "Your conversations will appear here."
+                                : "Try a different title or model search."
+                        )
                     )
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .center)
-                    .padding(.top, 20)
                     .listRowSeparator(.hidden)
                 } else {
                     ForEach(filteredConversations, id: \.id) { conv in
@@ -128,7 +132,7 @@
                     if !conversation.selectedModel.isEmpty {
                         Text(shortModelName(conversation.selectedModel))
                             .font(.caption2)
-                            .foregroundStyle(isSelected ? Color.primary.opacity(0.9) : Color.secondary)
+                            .foregroundStyle(.secondary)
                             .lineLimit(1)
                     }
 
@@ -144,9 +148,9 @@
                 }
             }
             .padding(.horizontal, 10)
-            .padding(.vertical, 10)
+            .padding(.vertical, 8)
             .background(
-                isSelected ? Color.accentColor.opacity(0.14) : Color.clear,
+                isSelected ? Color.accentColor.opacity(0.10) : Color.clear,
                 in: RoundedRectangle(cornerRadius: 12, style: .continuous)
             )
         }

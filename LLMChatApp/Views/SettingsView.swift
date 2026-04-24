@@ -10,7 +10,8 @@ struct SettingsView: View {
     @State private var authToken: String = ""
     @State private var anthropicAPIKey: String = ""
     @State private var geminiAPIKey: String = ""
-    @State private var showMCPSettings = false
+    @State private var configuredMCPServers: [MCPServerConfig] = []
+    @State private var editingMCPServer: MCPServerConfig?
 
     var body: some View {
         #if os(macOS)
@@ -30,13 +31,13 @@ struct SettingsView: View {
         private var macSettingsBody: some View {
             Form {
                 providerSection
-                mcpSection
                 if providerType == .openAICompatible {
                     serverSection
                 }
                 if providerType != .openAICompatible {
                     apiKeySection
                 }
+                mcpSection
             }
             .formStyle(.grouped)
             .frame(width: 420)
@@ -50,9 +51,10 @@ struct SettingsView: View {
             .onChange(of: providerType) { _, _ in
                 applySettings()
             }
-            .sheet(isPresented: $showMCPSettings) {
-                MCPSettingsView(storesGlobally: true)
-                    .environment(appState)
+            .sheet(item: $editingMCPServer) { server in
+                MCPServerEditView(server: server) { saved in
+                    upsertConfiguredMCPServer(saved)
+                }
             }
         }
     #else
@@ -158,15 +160,40 @@ struct SettingsView: View {
                 }
                 .accessibilityIdentifier("settings.configuredMCPServers")
             #else
+                if configuredMCPServers.isEmpty {
+                    Text("No configured MCP servers yet.")
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(configuredMCPServers) { server in
+                        HStack(spacing: 12) {
+                            Button {
+                                editingMCPServer = server
+                            } label: {
+                                settingsServerRow(server)
+                            }
+                            .buttonStyle(.plain)
+
+                            Button(role: .destructive) {
+                                removeConfiguredMCPServer(server)
+                            } label: {
+                                Image(systemName: "minus.circle.fill")
+                                    .foregroundStyle(.secondary)
+                            }
+                            .buttonStyle(.plain)
+                            .help("Remove Server")
+                        }
+                    }
+                }
+
                 Button {
-                    showMCPSettings = true
+                    editingMCPServer = MCPServerConfig()
                 } label: {
-                    Label("Configured MCP Servers", systemImage: "wrench.and.screwdriver")
+                    Label("Add MCP Server", systemImage: "plus")
                 }
                 .accessibilityIdentifier("settings.configuredMCPServers")
             #endif
         } header: {
-            Text("MCP")
+            Text("MCP Servers")
         } footer: {
             Text("Configure reusable MCP servers here. Activate them per conversation from the inspector.")
         }
@@ -180,6 +207,7 @@ struct SettingsView: View {
         authToken = appState.config.authToken ?? ""
         anthropicAPIKey = appState.anthropicAPIKey
         geminiAPIKey = appState.geminiAPIKey
+        configuredMCPServers = appState.configuredMCPServers
     }
 
     private func applySettings() {
@@ -193,6 +221,48 @@ struct SettingsView: View {
         appState.anthropicAPIKey = anthropicAPIKey
         appState.geminiAPIKey = geminiAPIKey
         appState.rebuildProvider()
+    }
+
+    private func upsertConfiguredMCPServer(_ server: MCPServerConfig) {
+        if let index = configuredMCPServers.firstIndex(where: { $0.id == server.id }) {
+            configuredMCPServers[index] = server
+        } else {
+            configuredMCPServers.append(server)
+        }
+        appState.updateConfiguredMCPServers(configuredMCPServers)
+    }
+
+    private func removeConfiguredMCPServer(_ server: MCPServerConfig) {
+        configuredMCPServers.removeAll { $0.id == server.id }
+        appState.updateConfiguredMCPServers(configuredMCPServers)
+    }
+
+    private func settingsServerRow(_ server: MCPServerConfig) -> some View {
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(server.label.isEmpty ? "Untitled" : server.label)
+                    .font(.subheadline)
+                    .foregroundStyle(.primary)
+                Text(server.transportType == .http ? server.url : server.command)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+
+            Spacer(minLength: 8)
+
+            Text(server.transportType.displayName)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 6)
+                .padding(.vertical, 2)
+                .background(Color.secondary.opacity(0.08), in: Capsule())
+
+            Image(systemName: "chevron.right")
+                .font(.caption2)
+                .foregroundStyle(.tertiary)
+        }
+        .padding(.vertical, 4)
     }
 
     private func applyAndDismiss() {

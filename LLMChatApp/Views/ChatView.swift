@@ -22,12 +22,12 @@ struct ChatView: View {
 
     #if os(macOS)
         private var macChatBody: some View {
-            VStack(spacing: 0) {
-                messagesArea
-                Divider()
-                inputArea
-            }
-            .navigationTitle(conversationTitle)
+            messagesArea
+                .safeAreaInset(edge: .bottom) {
+                    inputArea
+                }
+                .background(Color(nsColor: .textBackgroundColor))
+                .navigationTitle(conversationTitle)
         }
 
         private var conversationTitle: String {
@@ -232,6 +232,7 @@ struct ChatView: View {
 
             #if os(macOS)
                 composerStatusRow
+                    .padding(.horizontal, 18)
             #endif
 
             HStack(alignment: .bottom, spacing: 8) {
@@ -255,7 +256,7 @@ struct ChatView: View {
                         .background(
                             viewModel.isStreaming
                                 ? Color.red.opacity(0.85)
-                                : (canSend ? Color.accentColor : Color.secondary.opacity(0.2)),
+                                : (canSend ? Color.accentColor : Color.secondary.opacity(0.16)),
                             in: Circle()
                         )
                         .foregroundStyle(viewModel.isStreaming || canSend ? .white : .secondary)
@@ -265,20 +266,31 @@ struct ChatView: View {
                 .accessibilityIdentifier("chat.sendButton")
             }
             #if os(macOS)
-            .padding(8)
-            .background(.regularMaterial, in: .rect(cornerRadius: 18))
+            .padding(10)
+            .background(.thinMaterial, in: .rect(cornerRadius: 22))
             .overlay {
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
                     .strokeBorder(.white.opacity(0.08))
             }
-            .shadow(color: .black.opacity(0.18), radius: 12, y: 6)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
+            .shadow(color: .black.opacity(0.10), radius: 10, y: 3)
+            .padding(.horizontal, 18)
+            .padding(.bottom, 14)
             #else
             .padding()
             #endif
         }
+        #if os(macOS)
+        .padding(.top, 10)
+        .background {
+            Rectangle()
+                .fill(.ultraThinMaterial)
+                .overlay(alignment: .top) {
+                    Divider()
+                }
+        }
+        #else
         .background(.bar)
+        #endif
     }
 
     private var canSend: Bool {
@@ -289,47 +301,40 @@ struct ChatView: View {
 
     #if os(macOS)
         private var composerStatusRow: some View {
-            HStack(spacing: 8) {
-                composerStatusBadge(
-                    title: viewModel.selectedModel.isEmpty
+            HStack(spacing: 10) {
+                Label(
+                    viewModel.selectedModel.isEmpty
                         ? "No model selected"
                         : shortModelName(viewModel.selectedModel),
-                    systemImage: "cpu",
-                    emphasized: !viewModel.selectedModel.isEmpty
+                    systemImage: "cpu"
                 )
+                .foregroundStyle(viewModel.selectedModel.isEmpty ? .secondary : .primary)
 
                 if !appState.currentConversationMCPServers.isEmpty {
-                    composerStatusBadge(
-                        title: "\(appState.currentConversationMCPServers.count) MCP tool\(appState.currentConversationMCPServers.count == 1 ? "" : "s")",
+                    statusSeparator
+                    Label(
+                        "\(appState.currentConversationMCPServers.count) MCP tool\(appState.currentConversationMCPServers.count == 1 ? "" : "s")",
                         systemImage: "wrench.and.screwdriver"
                     )
+                    .foregroundStyle(.secondary)
                 }
 
-                Spacer()
+                Spacer(minLength: 12)
 
-                composerStatusBadge(
-                    title: viewModel.isStreaming ? "Streaming" : "Cmd-Return sends",
+                Label(
+                    viewModel.isStreaming ? "Generating" : "Cmd-Return sends",
                     systemImage: viewModel.isStreaming ? "ellipsis.message" : "command"
                 )
+                .foregroundStyle(.secondary)
             }
             .font(.caption)
-            .padding(.horizontal, 4)
+            .padding(.horizontal, 2)
         }
 
-        private func composerStatusBadge(
-            title: String,
-            systemImage: String,
-            emphasized: Bool = false
-        ) -> some View {
-            Label(title, systemImage: systemImage)
-                .lineLimit(1)
-                .foregroundStyle(emphasized ? .primary : .secondary)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
-                .background(
-                    emphasized ? Color.accentColor.opacity(0.14) : Color.secondary.opacity(0.08),
-                    in: Capsule()
-                )
+        private var statusSeparator: some View {
+            Circle()
+                .fill(.tertiary)
+                .frame(width: 3, height: 3)
         }
 
         private func shortModelName(_ id: String) -> String {
@@ -406,7 +411,7 @@ private struct LiveStructuredBubble: View {
                     .padding(.vertical, 10)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 #if os(macOS)
-                    .background(.quaternary, in: .rect(cornerRadius: 16))
+                    .background(Color.secondary.opacity(0.06), in: .rect(cornerRadius: 16))
                 #else
                     .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 16))
                 #endif
@@ -440,7 +445,7 @@ private struct LiveThinkingBubble: View {
                 .padding(8)
                 .frame(maxWidth: .infinity, alignment: .leading)
             #if os(macOS)
-                .background(.quaternary, in: .rect(cornerRadius: 8))
+                .background(Color.secondary.opacity(0.05), in: .rect(cornerRadius: 8))
             #else
                 .glassEffect(.regular, in: .rect(cornerRadius: 8))
             #endif
@@ -448,7 +453,7 @@ private struct LiveThinkingBubble: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
         #if os(macOS)
-            .background(.quaternary, in: .rect(cornerRadius: 16))
+            .background(Color.secondary.opacity(0.07), in: .rect(cornerRadius: 16))
         #else
             .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 16))
         #endif
@@ -495,7 +500,7 @@ private struct FinalMessageBubble: View {
                     .padding(.horizontal, 14)
                     .padding(.vertical, 10)
                     #if os(macOS)
-                        .background(.quaternary, in: .rect(cornerRadius: 16))
+                        .background(Color.secondary.opacity(0.06), in: .rect(cornerRadius: 16))
                     #else
                         .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 16))
                     #endif
@@ -607,7 +612,7 @@ private struct ThinkingBubble: View {
                     .padding(8)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 #if os(macOS)
-                    .background(.quaternary, in: .rect(cornerRadius: 8))
+                    .background(Color.secondary.opacity(0.05), in: .rect(cornerRadius: 8))
                 #else
                     .glassEffect(.regular, in: .rect(cornerRadius: 8))
                 #endif
@@ -617,7 +622,7 @@ private struct ThinkingBubble: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
         #if os(macOS)
-            .background(.quaternary, in: .rect(cornerRadius: 16))
+            .background(Color.secondary.opacity(0.07), in: .rect(cornerRadius: 16))
         #else
             .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 16))
         #endif

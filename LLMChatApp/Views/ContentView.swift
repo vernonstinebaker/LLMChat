@@ -115,6 +115,7 @@ struct ContentView: View {
             } detail: {
                 ChatView(viewModel: appState.chatViewModel)
             }
+            .navigationSplitViewStyle(.balanced)
             .inspector(isPresented: $showInspector) {
                 MacInspectorView(
                     viewModel: appState.chatViewModel,
@@ -122,84 +123,92 @@ struct ContentView: View {
                 )
             }
             .toolbar {
-                // Centre: current model — click to change
                 ToolbarItem(placement: .principal) {
-                    HStack(spacing: 8) {
-                        Button {
-                            showModelPicker.toggle()
-                        } label: {
-                            HStack(spacing: 6) {
-                                Image(systemName: "cpu")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                Text(
-                                    vm.selectedModel.isEmpty
-                                        ? "Select Model"
-                                        : shortModelName(vm.selectedModel)
-                                )
-                                .font(.subheadline)
-                                .foregroundStyle(vm.selectedModel.isEmpty ? .secondary : .primary)
-                                .lineLimit(1)
-                                .frame(maxWidth: 220, alignment: .leading)
-                                Image(systemName: "chevron.up.chevron.down")
-                                    .font(.caption2)
-                                    .foregroundStyle(.tertiary)
-                            }
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 7)
-                            .background(.regularMaterial, in: .capsule)
-                        }
-                        .buttonStyle(.plain)
-                        .help(vm.selectedModel.isEmpty ? "Select Model" : vm.selectedModel)
-                        .popover(isPresented: $showModelPicker, arrowEdge: .bottom) {
-                            ModelPickerSheet(
-                                models: appState.availableModels,
-                                modelPreferences: appState.modelPreferences,
-                                isLoading: appState.isLoadingModels,
-                                errorMessage: appState.modelsError,
-                                onRefresh: {
-                                    Task {
-                                        await appState.loadModels()
-                                        appState.chatViewModel.loadModels(from: appState.availableModels)
-                                    }
-                                },
-                                selectedModel: $vm.selectedModel
-                            )
-                            .frame(width: 380, height: 500)
-                        }
-
-                        if vm.isStreaming {
-                            ToolbarTypingIndicatorBadge()
-                        }
-                    }
+                    modelToolbarMenu(viewModel: vm)
                 }
 
-                // Trailing: new conversation · inspector · settings
+                ToolbarSpacer(.flexible, placement: .primaryAction)
+
                 ToolbarItem(placement: .primaryAction) {
-                    ControlGroup {
-                        Button {
-                            appState.newConversation()
-                        } label: {
-                            Image(systemName: "square.and.pencil")
-                        }
-                        .disabled(vm.messages.isEmpty || vm.isStreaming)
-                        .help("New Conversation")
-
-                        Button {
-                            showInspector.toggle()
-                        } label: {
-                            Image(systemName: "sidebar.right")
-                        }
-                        .help("Chat Settings")
-
-                        Button {
-                            openSettings()
-                        } label: {
-                            Image(systemName: "gear")
-                        }
-                        .help("Settings")
+                    Button {
+                        appState.newConversation()
+                    } label: {
+                        Image(systemName: "square.and.pencil")
                     }
-                    .controlSize(.large)
+                    .disabled(vm.messages.isEmpty || vm.isStreaming)
+                    .help("New Conversation")
+                }
+
+                ToolbarItem(placement: .primaryAction) {
+                    Toggle(isOn: $showInspector) {
+                        Image(systemName: showInspector ? "sidebar.right" : "sidebar.right")
+                    }
+                    .toggleStyle(.button)
+                    .help("Toggle Chat Settings")
+                }
+
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        openSettings()
+                    } label: {
+                        Image(systemName: "gearshape")
+                    }
+                    .help("Settings")
+                }
+            }
+        }
+
+        private func modelToolbarMenu(viewModel vm: ChatViewModel) -> some View {
+            HStack(spacing: 10) {
+                Button {
+                    showModelPicker.toggle()
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "cpu")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("Model")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                            Text(
+                                vm.selectedModel.isEmpty
+                                    ? "Select Model"
+                                    : shortModelName(vm.selectedModel)
+                            )
+                            .font(.subheadline)
+                            .foregroundStyle(vm.selectedModel.isEmpty ? .secondary : .primary)
+                            .lineLimit(1)
+                        }
+                        Image(systemName: "chevron.down")
+                            .font(.caption2)
+                            .foregroundStyle(.tertiary)
+                    }
+                }
+                .buttonStyle(.plain)
+                .help(vm.selectedModel.isEmpty ? "Select Model" : vm.selectedModel)
+                .popover(isPresented: $showModelPicker, arrowEdge: .bottom) {
+                    ModelPickerSheet(
+                        models: appState.availableModels,
+                        modelPreferences: appState.modelPreferences,
+                        isLoading: appState.isLoadingModels,
+                        errorMessage: appState.modelsError,
+                        onRefresh: {
+                            Task {
+                                await appState.loadModels()
+                                appState.chatViewModel.loadModels(from: appState.availableModels)
+                            }
+                        },
+                        selectedModel: Binding(
+                            get: { vm.selectedModel },
+                            set: { vm.selectedModel = $0 }
+                        )
+                    )
+                    .frame(width: 380, height: 500)
+                }
+
+                if vm.isStreaming {
+                    ToolbarTypingIndicatorBadge()
                 }
             }
         }
@@ -227,7 +236,7 @@ struct ContentView: View {
                         axis: .vertical
                     )
                     .lineLimit(3 ... 8)
-                    .padding(.vertical, 4)
+                    .padding(.vertical, 2)
                 }
 
                 Section("MCP Tools") {
@@ -247,7 +256,7 @@ struct ContentView: View {
                     } else {
                         Section("Active") {
                             ForEach(activeServers) { server in
-                                HStack(spacing: 10) {
+                                HStack(spacing: 8) {
                                     inspectorServerRow(server)
                                     Button {
                                         activeServerIDs.removeAll(where: { $0 == server.id })
@@ -274,7 +283,7 @@ struct ContentView: View {
                     } else {
                         Section("Available") {
                             ForEach(availableServers) { server in
-                                HStack(spacing: 10) {
+                                HStack(spacing: 8) {
                                     inspectorServerRow(server)
                                     Button {
                                         activeServerIDs.append(server.id)
@@ -291,7 +300,7 @@ struct ContentView: View {
                 }
 
                 Section("Parameters") {
-                    parameterCard(title: "Temperature") {
+                    VStack(alignment: .leading, spacing: 6) {
                         HStack {
                             Text("Response creativity")
                                 .foregroundStyle(.secondary)
@@ -303,7 +312,7 @@ struct ContentView: View {
                         Slider(value: $viewModel.temperature, in: 0 ... 2, step: 0.1)
                     }
 
-                    parameterCard(title: "Max Tokens") {
+                    VStack(alignment: .leading, spacing: 6) {
                         HStack {
                             Text("Response budget")
                                 .foregroundStyle(.secondary)
@@ -322,14 +331,14 @@ struct ContentView: View {
                         ) {}
                     }
 
-                    parameterCard(title: "Reasoning") {
+                    VStack(alignment: .leading, spacing: 6) {
                         Toggle("Include Reasoning", isOn: $viewModel.includeReasoning)
                     }
                 }
             }
             .formStyle(.grouped)
             .navigationTitle("Chat Settings")
-            .inspectorColumnWidth(min: 220, ideal: 260, max: 360)
+            .inspectorColumnWidth(min: 240, ideal: 280, max: 340)
             .onAppear {
                 activeServerIDs = appState.currentConversationMCPServers.map(\.id)
             }
@@ -366,21 +375,6 @@ struct ContentView: View {
                     .lineLimit(1)
             }
         }
-
-        private func parameterCard(
-            title: String,
-            @ViewBuilder content: () -> some View
-        ) -> some View {
-            VStack(alignment: .leading, spacing: 8) {
-                Text(title)
-                    .font(.caption)
-                    .fontWeight(.semibold)
-                    .foregroundStyle(.secondary)
-                content()
-            }
-            .padding(10)
-            .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
-        }
     }
 #endif
 
@@ -404,9 +398,6 @@ struct ContentView: View {
                         )
                 }
             }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 8)
-            .background(.regularMaterial, in: Capsule())
             .onAppear { animating = true }
             .onDisappear { animating = false }
             .help("Generating response")
