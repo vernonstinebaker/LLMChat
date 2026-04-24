@@ -1,8 +1,11 @@
 import SwiftUI
 
+@MainActor
 struct ConversationHistoryView: View {
     @Environment(AppState.self) private var appState
     @Environment(\.dismiss) private var dismiss
+    @State private var renamingConversation: ConversationRecord?
+    @State private var renameText = ""
 
     var body: some View {
         NavigationStack {
@@ -27,6 +30,38 @@ struct ConversationHistoryView: View {
                     }
                 }
         }
+        .sheet(item: $renamingConversation) { conv in
+            NavigationStack {
+                Form {
+                    TextField("Title", text: $renameText)
+                    #if os(iOS)
+                        .textInputAutocapitalization(.sentences)
+                    #endif
+                }
+                .navigationTitle("Rename")
+                #if os(iOS)
+                    .navigationBarTitleDisplayMode(.inline)
+                #endif
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Cancel") {
+                                renamingConversation = nil
+                            }
+                        }
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Save") {
+                                let trimmed = renameText.trimmingCharacters(in: .whitespacesAndNewlines)
+                                if !trimmed.isEmpty {
+                                    appState.renameConversation(conv, to: trimmed)
+                                }
+                                renamingConversation = nil
+                            }
+                            .disabled(renameText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        }
+                    }
+            }
+            .onAppear { renameText = conv.title }
+        }
     }
 
     // MARK: - List
@@ -44,12 +79,18 @@ struct ConversationHistoryView: View {
                     )
                 }
                 .buttonStyle(.plain)
-            }
-            .onDelete { indexSet in
-                for index in indexSet {
-                    appState.deleteConversation(
-                        appState.conversationStore.conversations[index]
-                    )
+                .swipeActions(edge: .trailing) {
+                    Button(role: .destructive) {
+                        appState.deleteConversation(conv)
+                    } label: {
+                        Label("Delete", systemImage: "trash")
+                    }
+                    Button {
+                        renamingConversation = conv
+                    } label: {
+                        Label("Rename", systemImage: "pencil")
+                    }
+                    .tint(.indigo)
                 }
             }
         }

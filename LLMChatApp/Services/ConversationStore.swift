@@ -66,23 +66,51 @@ final class ConversationStore {
     /// Replace the stored messages for `conversation` with the current `messages` array.
     ///
     /// The `tokenCount` is attached to the last assistant message if present.
+    /// Uses a diff approach to avoid deleting and recreating unchanged messages.
     func syncMessages(
         _ messages: [ChatMessage],
         tokenCount: TokenCount?,
         to conversation: ConversationRecord
     ) {
-        for existing in conversation.messages {
-            modelContext.delete(existing)
-        }
-        conversation.messages = []
-
         let lastAssistantIndex = messages.indices.last(where: { messages[$0].role == "assistant" })
 
-        for (index, message) in messages.enumerated() {
+        // Diff: update existing, insert new, remove excess
+        let existing = conversation.messages.sorted { $0.order < $1.order }
+        let targetCount = messages.count
+        let commonCount = min(existing.count, targetCount)
+
+        // Update existing records in place where possible
+        for index in 0 ..< commonCount {
+            let msg = messages[index]
+            let record = existing[index]
             let msgTokens = index == lastAssistantIndex ? tokenCount : nil
-            let record = MessageRecord.from(message, order: index, tokens: msgTokens)
+
+            record.role = msg.role
+            record.content = msg.content
+            record.reasoningContent = msg.reasoningContent
+            record.promptTokens = msgTokens?.prompt ?? 0
+            record.completionTokens = msgTokens?.completion ?? 0
+            record.totalTokens = msgTokens?.total ?? 0
+            record.order = index
+            record.toolCallId = msg.toolCallId
+            record.toolName = msg.toolName
+        }
+
+        // Insert new messages if the array grew
+        for index in commonCount ..< targetCount {
+            let msg = messages[index]
+            let msgTokens = index == lastAssistantIndex ? tokenCount : nil
+            let record = MessageRecord.from(msg, order: index, tokens: msgTokens)
             modelContext.insert(record)
             conversation.messages.append(record)
+        }
+
+        // Remove excess messages if the array shrank
+        if existing.count > targetCount {
+            for index in targetCount ..< existing.count {
+                modelContext.delete(existing[index])
+            }
+            conversation.messages.removeSubrange(targetCount...)
         }
 
         conversation.updatedAt = Date()

@@ -1,6 +1,7 @@
 import LLMChatKit
 import SwiftUI
 
+@MainActor
 struct ContentView: View {
     @Environment(AppState.self) private var appState
 
@@ -12,7 +13,7 @@ struct ContentView: View {
 
     var body: some View {
         platformContent
-            .task(id: appState.config.providerType) {
+            .task(id: appState.config) {
                 await appState.loadModels()
                 appState.chatViewModel.loadModels(from: appState.availableModels)
             }
@@ -95,6 +96,7 @@ struct ContentView: View {
 // MARK: - macOS Root View
 
 #if os(macOS)
+    @MainActor
     private struct MacContentView: View {
         @Environment(AppState.self) private var appState
         @Environment(\.openSettings) private var openSettings
@@ -117,58 +119,59 @@ struct ContentView: View {
             .toolbar {
                 // Centre: current model — click to change
                 ToolbarItem(placement: .principal) {
-                    Button {
-                        showModelPicker.toggle()
-                    } label: {
-                        HStack(spacing: 5) {
-                            Image(systemName: "cpu")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                            Text(
-                                vm.selectedModel.isEmpty
-                                    ? "Select Model"
-                                    : shortModelName(vm.selectedModel)
-                            )
-                            .font(.subheadline)
-                            .foregroundStyle(vm.selectedModel.isEmpty ? .secondary : .primary)
-                            .lineLimit(1)
-                            .frame(maxWidth: 220, alignment: .leading)
-                            Image(systemName: "chevron.up.chevron.down")
-                                .font(.caption2)
-                                .foregroundStyle(.tertiary)
+                    HStack(spacing: 8) {
+                        Button {
+                            showModelPicker.toggle()
+                        } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: "cpu")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                Text(
+                                    vm.selectedModel.isEmpty
+                                        ? "Select Model"
+                                        : shortModelName(vm.selectedModel)
+                                )
+                                .font(.subheadline)
+                                .foregroundStyle(vm.selectedModel.isEmpty ? .secondary : .primary)
+                                .lineLimit(1)
+                                .frame(maxWidth: 220, alignment: .leading)
+                                Image(systemName: "chevron.up.chevron.down")
+                                    .font(.caption2)
+                                    .foregroundStyle(.tertiary)
+                            }
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 7)
+                            .background(.regularMaterial, in: .capsule)
                         }
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
-                        .background(.quaternary, in: .capsule)
-                    }
-                    .buttonStyle(.plain)
-                    .help("Select Model")
-                    .popover(isPresented: $showModelPicker, arrowEdge: .bottom) {
-                        ModelPickerSheet(
-                            models: appState.availableModels,
-                            selectedModel: $vm.selectedModel
-                        )
-                        .frame(width: 380, height: 500)
+                        .buttonStyle(.plain)
+                        .help(vm.selectedModel.isEmpty ? "Select Model" : vm.selectedModel)
+                        .popover(isPresented: $showModelPicker, arrowEdge: .bottom) {
+                            ModelPickerSheet(
+                                models: appState.availableModels,
+                                modelPreferences: appState.modelPreferences,
+                                isLoading: appState.isLoadingModels,
+                                errorMessage: appState.modelsError,
+                                onRefresh: {
+                                    Task {
+                                        await appState.loadModels()
+                                        appState.chatViewModel.loadModels(from: appState.availableModels)
+                                    }
+                                },
+                                selectedModel: $vm.selectedModel
+                            )
+                            .frame(width: 380, height: 500)
+                        }
+
+                        if vm.isStreaming {
+                            ToolbarTypingIndicatorBadge()
+                        }
                     }
                 }
 
                 // Trailing: inspector toggle · MCP · new conversation · settings
                 ToolbarItem(placement: .primaryAction) {
-                    HStack(spacing: 4) {
-                        Button {
-                            showInspector.toggle()
-                        } label: {
-                            Image(systemName: "sidebar.right")
-                        }
-                        .help("Chat Settings")
-
-                        Button {
-                            showMCPSettings.toggle()
-                        } label: {
-                            Image(systemName: "wrench.and.screwdriver")
-                        }
-                        .help("MCP Tools")
-
+                    ControlGroup {
                         Button {
                             appState.newConversation()
                         } label: {
@@ -178,12 +181,27 @@ struct ContentView: View {
                         .help("New Conversation")
 
                         Button {
+                            showMCPSettings.toggle()
+                        } label: {
+                            Image(systemName: "wrench.and.screwdriver")
+                        }
+                        .help("MCP Tools")
+
+                        Button {
+                            showInspector.toggle()
+                        } label: {
+                            Image(systemName: "sidebar.right")
+                        }
+                        .help("Chat Settings")
+
+                        Button {
                             openSettings()
                         } label: {
                             Image(systemName: "gear")
                         }
                         .help("Settings")
                     }
+                    .controlSize(.large)
                 }
             }
             .sheet(isPresented: $showMCPSettings) {
@@ -199,6 +217,7 @@ struct ContentView: View {
 
     // MARK: - macOS Inspector Panel (Chat Settings)
 
+    @MainActor
     private struct MacInspectorView: View {
         @Bindable var viewModel: ChatViewModel
 
@@ -234,14 +253,14 @@ struct ContentView: View {
                                 .foregroundStyle(.secondary)
                                 .monospacedDigit()
                         }
-                        Slider(
+                        Stepper(
                             value: Binding(
-                                get: { Double(viewModel.maxTokens) },
-                                set: { viewModel.maxTokens = Int($0) }
+                                get: { viewModel.maxTokens },
+                                set: { viewModel.maxTokens = $0 }
                             ),
                             in: 512 ... 32768,
                             step: 512
-                        )
+                        ) {}
                     }
                     .padding(.vertical, 2)
 
@@ -251,6 +270,36 @@ struct ContentView: View {
             .formStyle(.grouped)
             .navigationTitle("Chat Settings")
             .inspectorColumnWidth(min: 220, ideal: 260, max: 360)
+        }
+    }
+#endif
+
+#if os(macOS)
+    private struct ToolbarTypingIndicatorBadge: View {
+        @State private var animating = false
+
+        var body: some View {
+            HStack(spacing: 4) {
+                ForEach(0 ..< 3, id: \.self) { index in
+                    Circle()
+                        .fill(.secondary)
+                        .frame(width: 5, height: 5)
+                        .scaleEffect(animating ? 1.0 : 0.55)
+                        .opacity(animating ? 0.85 : 0.3)
+                        .animation(
+                            .easeInOut(duration: 0.6)
+                                .repeatForever()
+                                .delay(Double(index) * 0.15),
+                            value: animating
+                        )
+                }
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+            .background(.regularMaterial, in: Capsule())
+            .onAppear { animating = true }
+            .onDisappear { animating = false }
+            .help("Generating response")
         }
     }
 #endif

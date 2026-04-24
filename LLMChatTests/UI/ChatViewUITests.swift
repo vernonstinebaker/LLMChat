@@ -77,15 +77,13 @@ final class ChatViewUITests: XCTestCase {
         }
     }
 
-    // MARK: - Chat Settings
+    // MARK: - Chat Settings (left sidebar)
 
     func testChatSettingsSheetOpens() {
-        // The slider button opens the chat settings sheet
         let sliderButton = app.navigationBars["LLMChat"].buttons["slider.horizontal.3"]
         if sliderButton.exists {
             sliderButton.tap()
         } else {
-            // Fallback: first nav-bar button is leading (slider)
             app.navigationBars["LLMChat"].buttons.element(boundBy: 0).tap()
         }
         XCTAssertTrue(app.navigationBars["Chat Settings"].waitForExistence(timeout: 2))
@@ -110,7 +108,6 @@ final class ChatViewUITests: XCTestCase {
         if gearButton.exists {
             gearButton.tap()
         } else {
-            // Gear is the trailing (last) button
             app.navigationBars["LLMChat"].buttons.element(boundBy: 1).tap()
         }
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 2))

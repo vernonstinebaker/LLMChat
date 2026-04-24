@@ -222,12 +222,11 @@ private struct GeminiContent: Encodable {
         if msg.role == "tool", let toolCallId = msg.toolCallId {
             // Tool result → functionResponse part
             let resultValue: [String: JSONValue] = ["result": .string(msg.content)]
-            // Extract tool name from toolCallId (Gemini IDs are "gemini_call_N")
-            let callName = msg.toolCallId.map { _ in msg.content }
-            _ = callName
+            // Use toolName if available, fall back to toolCallId for Gemini compatibility
+            let responseName = msg.toolName ?? toolCallId
             parts = [GeminiPart(
                 functionResponse: GeminiFunctionResponse(
-                    name: toolCallId,
+                    name: responseName,
                     response: .object(resultValue)
                 )
             )]

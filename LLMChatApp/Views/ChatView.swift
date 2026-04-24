@@ -3,6 +3,7 @@ import SwiftUI
 
 // MARK: - Chat View
 
+@MainActor
 struct ChatView: View {
     @Environment(AppState.self) private var appState
     @Bindable var viewModel: ChatViewModel
@@ -47,6 +48,10 @@ struct ChatView: View {
             .sheet(isPresented: $showModelPicker) {
                 ModelPickerSheet(
                     models: appState.availableModels,
+                    modelPreferences: appState.modelPreferences,
+                    isLoading: appState.isLoadingModels,
+                    errorMessage: appState.modelsError,
+                    onRefresh: refreshModels,
                     selectedModel: $viewModel.selectedModel
                 )
             }
@@ -124,9 +129,12 @@ struct ChatView: View {
                     }
 
                     ForEach(viewModel.messages) { message in
-                        FinalMessageBubble(message: message)
-                            .id(message.id)
-                            .transition(.identity)
+                        FinalMessageBubble(
+                            message: message,
+                            onRetry: message.role == "assistant" ? { retryMessage(message) } : nil
+                        )
+                        .id(message.id)
+                        .transition(.identity)
                     }
 
                     if viewModel.isStreaming {
@@ -158,33 +166,25 @@ struct ChatView: View {
                 .padding()
             }
             .onChange(of: viewModel.messages.count) { _, _ in
-                withAnimation {
-                    if let last = viewModel.messages.last {
-                        proxy.scrollTo(last.id, anchor: shouldAnchorToTop(last) ? .top : .bottom)
-                    }
-                }
+                scrollToLastMessage(proxy: proxy)
             }
             .onChange(of: viewModel.streamingContent) { _, _ in
-                withAnimation { proxy.scrollTo("streaming", anchor: .bottom) }
+                scrollToStreaming(proxy: proxy)
+            }
+            .onChange(of: viewModel.lastError) { _, _ in
+                scrollToLastMessage(proxy: proxy)
             }
         }
     }
 
     private var emptyChatView: some View {
-        VStack(spacing: 12) {
-            Image(systemName: "bubble.left.and.bubble.right")
-                .font(.system(size: 48))
-                .foregroundStyle(.tertiary)
-            Text("Start a Conversation")
-                .font(.headline)
-                .accessibilityIdentifier("chat.emptyState")
-            Text("Select a model and send a message")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-        }
-        .frame(maxWidth: .infinity)
+        ContentUnavailableView(
+            "Start a Conversation",
+            systemImage: "bubble.left.and.bubble.right",
+            description: Text("Select a model and send a message")
+        )
         .padding(.vertical, 60)
+        .accessibilityIdentifier("chat.emptyState")
     }
 
     private func shouldAnchorToTop(_ message: ChatMessage) -> Bool {
@@ -193,10 +193,50 @@ struct ChatView: View {
         return ThinkingContentExtractor.extract(from: message.content).hasThinking
     }
 
+    // MARK: - Auto-scroll
+
+    private func scrollToLastMessage(proxy: ScrollViewProxy) {
+        withAnimation {
+            if let last = viewModel.messages.last {
+                proxy.scrollTo(
+                    last.id,
+                    anchor: shouldAnchorToTop(last) ? .top : .bottom
+                )
+            }
+        }
+    }
+
+    private func scrollToStreaming(proxy: ScrollViewProxy) {
+        withAnimation { proxy.scrollTo("streaming", anchor: .bottom) }
+    }
+
     // MARK: - Input Area
 
     private var inputArea: some View {
         VStack(spacing: 8) {
+            if let error = viewModel.lastError, !error.isEmpty {
+                HStack(spacing: 6) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.orange)
+                        .font(.caption)
+                    Text(error)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                    Spacer()
+                    Button {
+                        viewModel.lastError = nil
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(.tertiary)
+                            .font(.caption)
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(.horizontal)
+                .padding(.top, 4)
+            }
+
             if let tokens = viewModel.tokenCount {
                 HStack {
                     Text(
@@ -214,8 +254,11 @@ struct ChatView: View {
                 TextField("Message…", text: $viewModel.inputText, axis: .vertical)
                     .textFieldStyle(.plain)
                     .lineLimit(1 ... 5)
-                    .padding(10)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                #if !os(macOS)
                     .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 12))
+                #endif
                     .onSubmit { sendOrStop() }
                     .accessibilityIdentifier("chat.input")
 
@@ -234,9 +277,22 @@ struct ChatView: View {
                         .foregroundStyle(viewModel.isStreaming || canSend ? .white : .secondary)
                 }
                 .disabled(!canSend && !viewModel.isStreaming)
+                .keyboardShortcut(.return, modifiers: [.command])
                 .accessibilityIdentifier("chat.sendButton")
             }
+            #if os(macOS)
+            .padding(8)
+            .background(.regularMaterial, in: .rect(cornerRadius: 18))
+            .overlay {
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .strokeBorder(.white.opacity(0.08))
+            }
+            .shadow(color: .black.opacity(0.18), radius: 12, y: 6)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            #else
             .padding()
+            #endif
         }
         .background(.bar)
     }
@@ -255,6 +311,24 @@ struct ChatView: View {
             viewModel.send(provider: appState.activeProvider)
         }
     }
+
+    private func retryMessage(_ message: ChatMessage) {
+        guard let index = viewModel.messages.firstIndex(where: { $0.id == message.id }) else { return }
+        // Remove the assistant message and all subsequent messages
+        viewModel.messages.removeSubrange(index...)
+        // Re-send using the last user message as input
+        if let lastUser = viewModel.messages.last(where: { $0.role == "user" }) {
+            viewModel.inputText = lastUser.content
+            viewModel.send(provider: appState.activeProvider)
+        }
+    }
+
+    private func refreshModels() {
+        Task {
+            await appState.loadModels()
+            viewModel.loadModels(from: appState.availableModels)
+        }
+    }
 }
 
 // MARK: - Streaming Bubble
@@ -269,7 +343,11 @@ private struct StreamingBubble: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
+        #if os(macOS)
+            .background(.quaternary, in: .rect(cornerRadius: 16))
+        #else
             .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 16))
+        #endif
             .foregroundStyle(.primary)
             .accessibilityIdentifier("chat.streamingBubble")
     }
@@ -282,22 +360,24 @@ private struct LiveStructuredBubble: View {
     let content: String
 
     var body: some View {
-        HStack(alignment: .top) {
-            VStack(alignment: .leading, spacing: 4) {
-                if !reasoning.isEmpty {
-                    LiveThinkingBubble(content: reasoning)
-                }
-                if !content.isEmpty {
-                    MarkdownText(content)
-                        .font(.subheadline)
-                        .textSelection(.enabled)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 10)
-                        .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 16))
-                        .foregroundStyle(.primary)
-                }
+        VStack(alignment: .leading, spacing: 4) {
+            if !reasoning.isEmpty {
+                LiveThinkingBubble(content: reasoning)
             }
-            Spacer(minLength: 40)
+            if !content.isEmpty {
+                MarkdownText(content)
+                    .font(.subheadline)
+                    .textSelection(.enabled)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                #if os(macOS)
+                    .background(.quaternary, in: .rect(cornerRadius: 16))
+                #else
+                    .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 16))
+                #endif
+                    .foregroundStyle(.primary)
+            }
         }
     }
 }
@@ -325,11 +405,19 @@ private struct LiveThinkingBubble: View {
                 .textSelection(.enabled)
                 .padding(8)
                 .frame(maxWidth: .infinity, alignment: .leading)
+            #if os(macOS)
+                .background(.quaternary, in: .rect(cornerRadius: 8))
+            #else
                 .glassEffect(.regular, in: .rect(cornerRadius: 8))
+            #endif
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
-        .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 16))
+        #if os(macOS)
+            .background(.quaternary, in: .rect(cornerRadius: 16))
+        #else
+            .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 16))
+        #endif
     }
 }
 
@@ -337,6 +425,7 @@ private struct LiveThinkingBubble: View {
 
 private struct FinalMessageBubble: View {
     let message: ChatMessage
+    var onRetry: (() -> Void)?
 
     private var assistantDisplay: (reasoning: String?, response: String) {
         if let reasoning = message.reasoningContent {
@@ -350,51 +439,76 @@ private struct FinalMessageBubble: View {
     }
 
     var body: some View {
-        HStack(alignment: .top) {
-            if message.role == "user" { Spacer(minLength: 40) }
+        VStack(alignment: message.role == "user" ? .trailing : .leading, spacing: 4) {
+            if message.role == "assistant" {
+                let display = assistantDisplay
 
-            VStack(
-                alignment: message.role == "user" ? .trailing : .leading,
-                spacing: 4
-            ) {
-                if message.role == "assistant" {
-                    let display = assistantDisplay
+                if let reasoningText = display.reasoning {
+                    ThinkingBubble(
+                        content: reasoningText,
+                        copyText: reasoningText,
+                        collapsible: !display.response.isEmpty
+                    )
+                }
 
-                    if let reasoningText = display.reasoning {
-                        ThinkingBubble(
-                            content: reasoningText,
-                            copyText: reasoningText,
-                            collapsible: !display.response.isEmpty
-                        )
-                    }
-
-                    if !display.response.isEmpty {
-                        HStack(alignment: .top, spacing: 8) {
-                            MarkdownText(display.response)
-                                .font(.subheadline)
-                                .textSelection(.enabled)
-                            CopyButton(text: display.response)
-                        }
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 10)
-                        .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 16))
-                        .foregroundStyle(.primary)
-                    }
-                } else {
+                if !display.response.isEmpty {
                     HStack(alignment: .top, spacing: 8) {
-                        Text(message.content)
+                        MarkdownText(display.response)
                             .font(.subheadline)
                             .textSelection(.enabled)
-                        CopyButton(text: message.content, tint: .white.opacity(0.7))
+                        CopyButton(text: display.response)
                     }
                     .padding(.horizontal, 14)
                     .padding(.vertical, 10)
-                    .background(Color.accentColor, in: .rect(cornerRadius: 16))
-                    .foregroundStyle(.white)
+                    #if os(macOS)
+                        .background(.quaternary, in: .rect(cornerRadius: 16))
+                    #else
+                        .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 16))
+                    #endif
+                        .foregroundStyle(.primary)
+                }
+            } else {
+                HStack(alignment: .top, spacing: 8) {
+                    Text(message.content)
+                        .font(.subheadline)
+                        .textSelection(.enabled)
+                    CopyButton(text: message.content, tint: .white.opacity(0.7))
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+                .background(Color.accentColor, in: .rect(cornerRadius: 16))
+                .foregroundStyle(.white)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: message.role == "user" ? .trailing : .leading)
+        .contextMenu {
+            if message.role == "assistant" {
+                Button {
+                    copyToClipboard(message.content)
+                } label: {
+                    Label("Copy Response", systemImage: "doc.on.doc")
+                }
+                if let reasoning = message.reasoningContent, !reasoning.isEmpty {
+                    Button {
+                        copyToClipboard(reasoning)
+                    } label: {
+                        Label("Copy Reasoning", systemImage: "brain")
+                    }
+                }
+                if let retry = onRetry {
+                    Button {
+                        retry()
+                    } label: {
+                        Label("Regenerate", systemImage: "arrow.clockwise")
+                    }
+                }
+            } else {
+                Button {
+                    copyToClipboard(message.content)
+                } label: {
+                    Label("Copy", systemImage: "doc.on.doc")
                 }
             }
-
-            if message.role != "user" { Spacer(minLength: 40) }
         }
         .accessibilityIdentifier(
             message.role == "assistant" ? "chat.assistantMessage" : "chat.userMessage"
@@ -458,14 +572,22 @@ private struct ThinkingBubble: View {
                     .textSelection(.enabled)
                     .padding(8)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                #if os(macOS)
+                    .background(.quaternary, in: .rect(cornerRadius: 8))
+                #else
                     .glassEffect(.regular, in: .rect(cornerRadius: 8))
+                #endif
                     .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
-        .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 16))
-        .accessibilityIdentifier("chat.thinkingBubble")
+        #if os(macOS)
+            .background(.quaternary, in: .rect(cornerRadius: 16))
+        #else
+            .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 16))
+        #endif
+            .accessibilityIdentifier("chat.thinkingBubble")
     }
 }
 
@@ -515,18 +637,24 @@ private struct CopyButton: View {
     }
 
     private func copy() {
-        #if os(iOS)
-            UIPasteboard.general.string = text
-        #else
-            NSPasteboard.general.clearContents()
-            NSPasteboard.general.setString(text, forType: .string)
-        #endif
+        copyToClipboard(text)
         copied = true
         Task {
             try? await Task.sleep(for: .seconds(2))
             copied = false
         }
     }
+}
+
+// MARK: - Cross-Platform Clipboard
+
+private func copyToClipboard(_ text: String) {
+    #if os(iOS)
+        UIPasteboard.general.string = text
+    #else
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+    #endif
 }
 
 // MARK: - Markdown Text
@@ -553,188 +681,3 @@ private struct MarkdownText: View {
         Text(attributedString)
     }
 }
-
-// MARK: - Model Picker Sheet
-
-struct ModelPickerSheet: View {
-    let models: [ModelInfo]
-    @Binding var selectedModel: String
-    @Environment(\.dismiss) private var dismiss
-    @State private var searchText = ""
-
-    var body: some View {
-        #if os(macOS)
-            macBody
-        #else
-            NavigationStack {
-                pickerList
-                    .listStyle(.insetGrouped)
-                    .navigationTitle("Select Model")
-                    .navigationBarTitleDisplayMode(.inline)
-                    .searchable(text: $searchText, placement: .automatic, prompt: "Search models…")
-                    .toolbar {
-                        ToolbarItem(placement: .cancellationAction) {
-                            Button("Cancel") { dismiss() }
-                        }
-                    }
-            }
-        #endif
-    }
-
-    #if os(macOS)
-        /// Plain VStack: NavigationStack + .searchable does not render in macOS popovers.
-        private var macBody: some View {
-            VStack(spacing: 0) {
-                Text("Select Model")
-                    .font(.headline)
-                    .padding(.vertical, 12)
-                Divider()
-                HStack(spacing: 6) {
-                    Image(systemName: "magnifyingglass")
-                        .foregroundStyle(.secondary)
-                        .font(.subheadline)
-                    TextField("Search models…", text: $searchText)
-                        .textFieldStyle(.plain)
-                    if !searchText.isEmpty {
-                        Button { searchText = "" } label: {
-                            Image(systemName: "xmark.circle.fill")
-                                .foregroundStyle(.secondary)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-                Divider()
-                pickerList
-                    .listStyle(.inset)
-            }
-        }
-    #endif
-
-    private var pickerList: some View {
-        let filtered = models.filter {
-            searchText.isEmpty
-                || $0.id.localizedCaseInsensitiveContains(searchText)
-                || $0.displayName.localizedCaseInsensitiveContains(searchText)
-        }
-        let grouped = Dictionary(grouping: filtered) { $0.id.components(separatedBy: "/").first ?? "Other" }
-            .sorted { $0.key < $1.key }
-            .map { (provider: $0.key, models: $0.value) }
-        return List {
-            if filtered.isEmpty {
-                if models.isEmpty {
-                    ContentUnavailableView(
-                        "No Models",
-                        systemImage: "cpu",
-                        description: Text("Connect to a server in Settings to load models.")
-                    )
-                } else {
-                    ContentUnavailableView.search(text: searchText)
-                }
-            } else {
-                ForEach(grouped, id: \.provider) { group in
-                    Section(group.provider) {
-                        ForEach(group.models) { model in
-                            ModelPickerRow(
-                                model: model,
-                                isSelected: model.id == selectedModel,
-                                onSelect: {
-                                    selectedModel = model.id
-                                    dismiss()
-                                }
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-private struct ModelPickerRow: View {
-    let model: ModelInfo
-    let isSelected: Bool
-    let onSelect: () -> Void
-
-    var body: some View {
-        Button(action: onSelect) {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(model.displayName)
-                        .font(.subheadline)
-                        .foregroundStyle(.primary)
-                    Text(model.id)
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-                Spacer()
-                if isSelected {
-                    Image(systemName: "checkmark")
-                        .foregroundStyle(Color.accentColor)
-                }
-            }
-        }
-    }
-}
-
-// MARK: - Chat Settings Sheet (iOS / iPadOS)
-
-#if !os(macOS)
-    struct ChatSettingsSheet: View {
-        @Bindable var viewModel: ChatViewModel
-        @Environment(\.dismiss) private var dismiss
-
-        var body: some View {
-            NavigationStack {
-                Form {
-                    Section("System Prompt") {
-                        TextField("System prompt…", text: $viewModel.systemPrompt, axis: .vertical)
-                            .lineLimit(3 ... 6)
-                    }
-
-                    Section("Parameters") {
-                        VStack(alignment: .leading) {
-                            HStack {
-                                Text("Temperature")
-                                Spacer()
-                                Text(String(format: "%.1f", viewModel.temperature))
-                                    .foregroundStyle(.secondary)
-                                    .monospacedDigit()
-                            }
-                            Slider(value: $viewModel.temperature, in: 0 ... 2, step: 0.1)
-                        }
-
-                        VStack(alignment: .leading) {
-                            HStack {
-                                Text("Max Tokens")
-                                Spacer()
-                                Text("\(viewModel.maxTokens)")
-                                    .foregroundStyle(.secondary)
-                                    .monospacedDigit()
-                            }
-                            Slider(
-                                value: Binding(
-                                    get: { Double(viewModel.maxTokens) },
-                                    set: { viewModel.maxTokens = Int($0) }
-                                ),
-                                in: 512 ... 32768,
-                                step: 512
-                            )
-                        }
-
-                        Toggle("Include Reasoning", isOn: $viewModel.includeReasoning)
-                    }
-                }
-                .navigationTitle("Chat Settings")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Done") { dismiss() }
-                    }
-                }
-            }
-        }
-    }
-#endif

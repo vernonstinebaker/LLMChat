@@ -17,6 +17,8 @@ final class MessageRecord {
     var totalTokens: Int
     /// Explicit insertion order so sorted restores reproduce the original sequence.
     var order: Int
+    var toolCallId: String?
+    var toolName: String?
 
     init(
         id: UUID = UUID(),
@@ -26,7 +28,9 @@ final class MessageRecord {
         promptTokens: Int = 0,
         completionTokens: Int = 0,
         totalTokens: Int = 0,
-        order: Int
+        order: Int,
+        toolCallId: String? = nil,
+        toolName: String? = nil
     ) {
         self.id = id
         self.role = role
@@ -36,6 +40,8 @@ final class MessageRecord {
         self.completionTokens = completionTokens
         self.totalTokens = totalTokens
         self.order = order
+        self.toolCallId = toolCallId
+        self.toolName = toolName
     }
 
     // MARK: - Factory
@@ -49,13 +55,22 @@ final class MessageRecord {
             promptTokens: tokens?.prompt ?? 0,
             completionTokens: tokens?.completion ?? 0,
             totalTokens: tokens?.total ?? 0,
-            order: order
+            order: order,
+            toolCallId: message.toolCallId,
+            toolName: message.toolName
         )
     }
 
     // MARK: - Conversion
 
     var asChatMessage: ChatMessage {
-        ChatMessage(id: id, role: role, content: content, reasoningContent: reasoningContent)
+        ChatMessage(
+            id: id,
+            role: role,
+            content: content,
+            reasoningContent: reasoningContent,
+            toolCallId: toolCallId,
+            toolName: toolName
+        )
     }
 }

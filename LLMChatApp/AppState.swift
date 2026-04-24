@@ -82,6 +82,10 @@ final class AppState {
     var isLoadingModels: Bool = false
     var modelsError: String?
 
+    // MARK: - Model Preferences
+
+    let modelPreferences = ModelPreferences()
+
     // MARK: - Keychain-backed API Keys
 
     var anthropicAPIKey: String = "" {
@@ -217,11 +221,21 @@ final class AppState {
         conversationStore.delete(conversation)
     }
 
+    func renameConversation(_ conversation: ConversationRecord, to title: String) {
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        conversationStore.setTitle(trimmed, for: conversation)
+    }
+
     // MARK: - Provider Factory
 
     func rebuildProvider() {
         openAIProvider = AppState.makeOpenAIProvider(from: config)
-        availableModels = []
+        modelsError = nil
+        Task {
+            await loadModels()
+            chatViewModel.loadModels(from: availableModels)
+        }
     }
 
     private static func makeOpenAIProvider(from config: ServerConnectionConfig) -> OpenAICompatibleProvider {

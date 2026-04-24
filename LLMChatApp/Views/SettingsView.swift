@@ -10,6 +10,7 @@ struct SettingsView: View {
     @State private var authToken: String = ""
     @State private var anthropicAPIKey: String = ""
     @State private var geminiAPIKey: String = ""
+    @State private var showMCPSheet = false
 
     var body: some View {
         #if os(macOS)
@@ -35,6 +36,8 @@ struct SettingsView: View {
                 if providerType != .openAICompatible {
                     apiKeySection
                 }
+                modelSection
+                mcpSection
             }
             .formStyle(.grouped)
             .frame(width: 420)
@@ -47,6 +50,10 @@ struct SettingsView: View {
             }
             .onChange(of: providerType) { _, _ in
                 applySettings()
+            }
+            .sheet(isPresented: $showMCPSheet) {
+                MCPSettingsView()
+                    .environment(appState)
             }
         }
     #else
@@ -61,6 +68,7 @@ struct SettingsView: View {
                         apiKeySection
                     }
                     modelSection
+                    mcpSection
                 }
                 .navigationTitle("Settings")
                 .navigationBarTitleDisplayMode(.inline)
@@ -77,44 +85,6 @@ struct SettingsView: View {
             }
         }
 
-        private var modelSection: some View {
-            Section("Models") {
-                if appState.isLoadingModels {
-                    HStack {
-                        ProgressView()
-                        Text("Loading…")
-                            .foregroundStyle(.secondary)
-                    }
-                } else if let error = appState.modelsError {
-                    Label(error, systemImage: "exclamationmark.triangle")
-                        .foregroundStyle(.secondary)
-                        .font(.caption)
-                } else if appState.availableModels.isEmpty {
-                    Text("No models available")
-                        .foregroundStyle(.secondary)
-                } else {
-                    ForEach(appState.availableModels) { model in
-                        HStack {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(model.displayName)
-                                    .font(.subheadline)
-                                Text(model.id)
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(1)
-                            }
-                            Spacer()
-                        }
-                    }
-                }
-
-                Button {
-                    Task { await appState.loadModels() }
-                } label: {
-                    Label("Refresh Models", systemImage: "arrow.clockwise")
-                }
-            }
-        }
     #endif
 
     // MARK: - Sections
@@ -176,6 +146,64 @@ struct SettingsView: View {
             }
         case .openAICompatible:
             EmptyView()
+        }
+    }
+
+    private var mcpSection: some View {
+        Section("Tools") {
+            #if os(iOS)
+                NavigationLink {
+                    MCPSettingsView()
+                        .environment(appState)
+                } label: {
+                    Label("MCP Servers", systemImage: "wrench.and.screwdriver")
+                }
+            #else
+                Button {
+                    showMCPSheet = true
+                } label: {
+                    Label("MCP Servers", systemImage: "wrench.and.screwdriver")
+                }
+            #endif
+        }
+    }
+
+    private var modelSection: some View {
+        Section("Models") {
+            if appState.isLoadingModels {
+                HStack {
+                    ProgressView()
+                    Text("Loading…")
+                        .foregroundStyle(.secondary)
+                }
+            } else if let error = appState.modelsError {
+                Label(error, systemImage: "exclamationmark.triangle")
+                    .foregroundStyle(.secondary)
+                    .font(.caption)
+            } else if appState.availableModels.isEmpty {
+                Text("No models available")
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(appState.availableModels) { model in
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(model.displayName)
+                                .font(.subheadline)
+                            Text(model.id)
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
+                        Spacer()
+                    }
+                }
+            }
+
+            Button {
+                Task { await appState.loadModels() }
+            } label: {
+                Label("Refresh Models", systemImage: "arrow.clockwise")
+            }
         }
     }
 

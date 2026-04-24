@@ -19,12 +19,16 @@ public struct ChatMessage: Codable, Hashable, Identifiable, Sendable {
     public var toolCalls: [ToolCall]?
     /// The tool call this result message belongs to (role == "tool").
     public var toolCallId: String?
+    /// The name of the tool that was called (role == "tool").
+    /// Required by some providers (e.g. Gemini) that match responses by name.
+    public var toolName: String?
 
     enum CodingKeys: String, CodingKey {
         case role, content
         case reasoningContent = "reasoning_content"
         case toolCalls = "tool_calls"
         case toolCallId = "tool_call_id"
+        case toolName = "tool_name"
     }
 
     public init(
@@ -33,7 +37,8 @@ public struct ChatMessage: Codable, Hashable, Identifiable, Sendable {
         content: String,
         reasoningContent: String? = nil,
         toolCalls: [ToolCall]? = nil,
-        toolCallId: String? = nil
+        toolCallId: String? = nil,
+        toolName: String? = nil
     ) {
         self.id = id
         self.role = role
@@ -41,6 +46,7 @@ public struct ChatMessage: Codable, Hashable, Identifiable, Sendable {
         self.reasoningContent = reasoningContent
         self.toolCalls = toolCalls
         self.toolCallId = toolCallId
+        self.toolName = toolName
     }
 
     public init(from decoder: Decoder) throws {
@@ -51,6 +57,7 @@ public struct ChatMessage: Codable, Hashable, Identifiable, Sendable {
         reasoningContent = try container.decodeIfPresent(String.self, forKey: .reasoningContent)
         toolCalls = try container.decodeIfPresent([ToolCall].self, forKey: .toolCalls)
         toolCallId = try container.decodeIfPresent(String.self, forKey: .toolCallId)
+        toolName = try container.decodeIfPresent(String.self, forKey: .toolName)
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -60,6 +67,7 @@ public struct ChatMessage: Codable, Hashable, Identifiable, Sendable {
             // Tool result message
             try container.encode(content, forKey: .content)
             try container.encode(toolCallId, forKey: .toolCallId)
+            try container.encodeIfPresent(toolName, forKey: .toolName)
         } else if let toolCalls, !toolCalls.isEmpty {
             // Assistant message with pending tool calls — content may be nil
             if content.isEmpty {

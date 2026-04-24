@@ -352,7 +352,10 @@ public final class ChatViewModel {
     }
 
     public func loadModels(from models: [ModelInfo]) {
-        if selectedModel.isEmpty, let first = models.first {
+        if
+            let first = models.first,
+            selectedModel.isEmpty || !models.contains(where: { $0.id == selectedModel })
+        {
             selectedModel = first.id
         }
     }

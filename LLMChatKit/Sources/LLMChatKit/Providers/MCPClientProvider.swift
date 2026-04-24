@@ -36,7 +36,7 @@ public final class MCPClientProvider: ChatProvider, @unchecked Sendable {
         AsyncThrowingStream { continuation in
             let task = Task {
                 do {
-                    // Gather tools from all MCP servers
+                    // Gather tools from all MCP servers (cached per-client after first call)
                     var allTools: [ToolDefinition] = []
                     for client in self.clients {
                         let tools = try await client.listTools()
@@ -101,6 +101,7 @@ public final class MCPClientProvider: ChatProvider, @unchecked Sendable {
 
                             var resultMsg = ChatMessage(role: "tool", content: result)
                             resultMsg.toolCallId = toolCall.id
+                            resultMsg.toolName = toolCall.name
                             messages.append(resultMsg)
                         }
                     }
@@ -117,7 +118,7 @@ public final class MCPClientProvider: ChatProvider, @unchecked Sendable {
     // MARK: - Private
 
     private func executeToolCall(_ toolCall: ToolCall) async throws -> String {
-        // Find the first client that advertises this tool
+        // Find the first client that advertises this tool (uses cached tool list)
         for client in clients {
             let tools = try await client.listTools()
             if tools.contains(where: { $0.name == toolCall.name }) {
