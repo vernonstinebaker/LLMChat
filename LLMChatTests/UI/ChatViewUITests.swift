@@ -157,7 +157,16 @@ final class ChatViewUITests: XCTestCase {
         app.navigationBars["MCP Servers"].buttons["Done"].tap()
         app.navigationBars["Settings"].buttons["Done"].tap()
 
-        let mcpToolsButton = app.buttons["chat.mcpSettings"]
+        let sliderButton = app.navigationBars["LLMChat"].buttons["slider.horizontal.3"]
+        if sliderButton.exists {
+            sliderButton.tap()
+        } else {
+            app.navigationBars["LLMChat"].buttons.element(boundBy: 0).tap()
+        }
+
+        XCTAssertTrue(app.navigationBars["Chat Settings"].waitForExistence(timeout: 2))
+
+        let mcpToolsButton = app.buttons["chatSettings.mcpTools"]
         XCTAssertTrue(mcpToolsButton.waitForExistence(timeout: 2))
         mcpToolsButton.tap()
 

@@ -10,7 +10,6 @@ struct ChatView: View {
 
     #if !os(macOS)
         @State private var showModelPicker = false
-        @State private var showMCPSettings = false
     #endif
 
     var body: some View {
@@ -55,13 +54,6 @@ struct ChatView: View {
                     selectedModel: $viewModel.selectedModel
                 )
             }
-            .sheet(isPresented: $showMCPSettings) {
-                MCPSettingsView()
-            }
-        }
-
-        private var hasMCPServers: Bool {
-            !appState.currentConversationMCPServers.isEmpty
         }
     #endif
 
@@ -69,52 +61,39 @@ struct ChatView: View {
 
     #if !os(macOS)
         private var modelSelectorBar: some View {
-            HStack(spacing: 0) {
-                Button { showModelPicker = true } label: {
-                    HStack(spacing: 8) {
-                        Image(systemName: "cpu")
-                            .foregroundStyle(.secondary)
-                            .font(.caption)
-
-                        if viewModel.selectedModel.isEmpty {
-                            Text("Select Model")
-                                .foregroundStyle(.secondary)
-                        } else {
-                            Text(viewModel.selectedModel)
-                                .foregroundStyle(.primary)
-                                .lineLimit(1)
-                        }
-
-                        Spacer()
-
-                        Image(systemName: "chevron.up.chevron.down")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-
-                        if viewModel.isStreaming {
-                            TypingIndicatorView()
-                        }
-                    }
-                    .contentShape(Rectangle())
-                    .padding(.leading)
-                    .padding(.trailing, 4)
-                    .padding(.vertical, 10)
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("chat.modelSelector")
-
-                Divider().frame(height: 24)
-
-                Button { showMCPSettings = true } label: {
-                    Image(systemName: "wrench.and.screwdriver")
+            Button { showModelPicker = true } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "cpu")
+                        .foregroundStyle(.secondary)
                         .font(.caption)
-                        .foregroundStyle(hasMCPServers ? Color.accentColor : .secondary)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 10)
+
+                    if viewModel.selectedModel.isEmpty {
+                        Text("Select Model")
+                            .foregroundStyle(.secondary)
+                    } else {
+                        Text(viewModel.selectedModel)
+                            .foregroundStyle(.primary)
+                            .lineLimit(1)
+                    }
+
+                    Spacer()
+
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+
+                    if viewModel.isStreaming {
+                        TypingIndicatorView()
+                    }
                 }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("chat.mcpSettings")
+                .contentShape(Rectangle())
+                .padding(.leading)
+                .padding(.trailing, 4)
+                .padding(.vertical, 10)
             }
+            .buttonStyle(.plain)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityIdentifier("chat.modelSelector")
             .background(.bar)
         }
     #endif

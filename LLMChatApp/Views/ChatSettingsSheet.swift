@@ -6,12 +6,16 @@ import SwiftUI
 #if !os(macOS)
     @MainActor
     struct ChatSettingsSheet: View {
+        @Environment(AppState.self) private var appState
         @Bindable var viewModel: ChatViewModel
         @Environment(\.dismiss) private var dismiss
+        @State private var showMCPTools = false
 
         var body: some View {
             NavigationStack {
                 Form {
+                    mcpSection
+
                     Section("System Prompt") {
                         TextField("System prompt…", text: $viewModel.systemPrompt, axis: .vertical)
                             .lineLimit(3 ... 6)
@@ -57,6 +61,29 @@ import SwiftUI
                         Button("Done") { dismiss() }
                     }
                 }
+            }
+            .sheet(isPresented: $showMCPTools) {
+                MCPSettingsView()
+                    .environment(appState)
+            }
+        }
+
+        private var mcpSection: some View {
+            Section {
+                Button {
+                    showMCPTools = true
+                } label: {
+                    HStack {
+                        Label("MCP Tools", systemImage: "wrench.and.screwdriver")
+                        Spacer()
+                        Text("\(appState.currentConversationMCPServers.count) active")
+                            .foregroundStyle(.secondary)
+                            .monospacedDigit()
+                    }
+                }
+                .accessibilityIdentifier("chatSettings.mcpTools")
+            } footer: {
+                Text("Activate configured MCP servers for this conversation.")
             }
         }
     }
