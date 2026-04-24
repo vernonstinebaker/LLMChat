@@ -34,20 +34,25 @@
                     .listRowSeparator(.hidden)
                 } else {
                     ForEach(filteredConversations, id: \.id) { conv in
-                        ConversationSidebarRow(conversation: conv)
-                            .tag(conv.id)
-                            .contextMenu {
-                                Button {
-                                    beginRename(conv)
-                                } label: {
-                                    Label("Rename", systemImage: "pencil")
-                                }
-                                Button(role: .destructive) {
-                                    appState.deleteConversation(conv)
-                                } label: {
-                                    Label("Delete", systemImage: "trash")
-                                }
+                        ConversationSidebarRow(
+                            conversation: conv,
+                            isSelected: conv.id == selectedConversationID
+                        )
+                        .tag(conv.id)
+                        .listRowInsets(EdgeInsets(top: 4, leading: 8, bottom: 4, trailing: 8))
+                        .listRowBackground(Color.clear)
+                        .contextMenu {
+                            Button {
+                                beginRename(conv)
+                            } label: {
+                                Label("Rename", systemImage: "pencil")
                             }
+                            Button(role: .destructive) {
+                                appState.deleteConversation(conv)
+                            } label: {
+                                Label("Delete", systemImage: "trash")
+                            }
+                        }
                     }
                 }
             }
@@ -93,17 +98,61 @@
 
     private struct ConversationSidebarRow: View {
         let conversation: ConversationRecord
+        let isSelected: Bool
 
         var body: some View {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(conversation.title)
-                    .font(.subheadline)
-                    .lineLimit(1)
-                Text(conversation.updatedAt, style: .relative)
-                    .font(.caption2)
-                    .foregroundStyle(.tertiary)
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 8) {
+                    Text(conversation.title)
+                        .font(.subheadline)
+                        .fontWeight(isSelected ? .semibold : .regular)
+                        .lineLimit(1)
+
+                    if conversation.title == "New Conversation" {
+                        Text("Draft")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(Color.secondary.opacity(0.10), in: Capsule())
+                    }
+
+                    Spacer(minLength: 0)
+
+                    Circle()
+                        .fill(isSelected ? Color.accentColor : Color.clear)
+                        .frame(width: 7, height: 7)
+                }
+
+                HStack(spacing: 6) {
+                    if !conversation.selectedModel.isEmpty {
+                        Text(shortModelName(conversation.selectedModel))
+                            .font(.caption2)
+                            .foregroundStyle(isSelected ? Color.primary.opacity(0.9) : Color.secondary)
+                            .lineLimit(1)
+                    }
+
+                    if !conversation.selectedModel.isEmpty {
+                        Circle()
+                            .fill(.tertiary)
+                            .frame(width: 3, height: 3)
+                    }
+
+                    Text(conversation.updatedAt, style: .relative)
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
+                }
             }
-            .padding(.vertical, 2)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 10)
+            .background(
+                isSelected ? Color.accentColor.opacity(0.14) : Color.clear,
+                in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+            )
+        }
+
+        private func shortModelName(_ id: String) -> String {
+            id.components(separatedBy: "/").last ?? id
         }
     }
 

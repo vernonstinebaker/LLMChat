@@ -95,6 +95,7 @@ struct ChatView: View {
                             TypingIndicatorView()
                         }
                     }
+                    .contentShape(Rectangle())
                     .padding(.leading)
                     .padding(.trailing, 4)
                     .padding(.vertical, 10)
@@ -250,6 +251,10 @@ struct ChatView: View {
                 .padding(.horizontal)
             }
 
+            #if os(macOS)
+                composerStatusRow
+            #endif
+
             HStack(alignment: .bottom, spacing: 8) {
                 TextField("Message…", text: $viewModel.inputText, axis: .vertical)
                     .textFieldStyle(.plain)
@@ -302,6 +307,56 @@ struct ChatView: View {
             && !viewModel.selectedModel.isEmpty
             && !viewModel.isStreaming
     }
+
+    #if os(macOS)
+        private var composerStatusRow: some View {
+            HStack(spacing: 8) {
+                composerStatusBadge(
+                    title: viewModel.selectedModel.isEmpty
+                        ? "No model selected"
+                        : shortModelName(viewModel.selectedModel),
+                    systemImage: "cpu",
+                    emphasized: !viewModel.selectedModel.isEmpty
+                )
+
+                if !appState.currentConversationMCPServers.isEmpty {
+                    composerStatusBadge(
+                        title: "\(appState.currentConversationMCPServers.count) MCP tool\(appState.currentConversationMCPServers.count == 1 ? "" : "s")",
+                        systemImage: "wrench.and.screwdriver"
+                    )
+                }
+
+                Spacer()
+
+                composerStatusBadge(
+                    title: viewModel.isStreaming ? "Streaming" : "Cmd-Return sends",
+                    systemImage: viewModel.isStreaming ? "ellipsis.message" : "command"
+                )
+            }
+            .font(.caption)
+            .padding(.horizontal, 4)
+        }
+
+        private func composerStatusBadge(
+            title: String,
+            systemImage: String,
+            emphasized: Bool = false
+        ) -> some View {
+            Label(title, systemImage: systemImage)
+                .lineLimit(1)
+                .foregroundStyle(emphasized ? .primary : .secondary)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background(
+                    emphasized ? Color.accentColor.opacity(0.14) : Color.secondary.opacity(0.08),
+                    in: Capsule()
+                )
+        }
+
+        private func shortModelName(_ id: String) -> String {
+            id.components(separatedBy: "/").last ?? id
+        }
+    #endif
 
     private func sendOrStop() {
         if viewModel.isStreaming {

@@ -51,6 +51,17 @@ final class ConversationStore {
         save()
     }
 
+    func setMCPServerSelection(_ serverIDs: [UUID], for conversation: ConversationRecord) {
+        guard
+            let data = try? JSONEncoder().encode(serverIDs),
+            let json = String(data: data, encoding: .utf8) else { return }
+
+        conversation.mcpServersJSON = json
+        conversation.updatedAt = Date()
+        save()
+        fetchConversations()
+    }
+
     /// Derive a title from the first user message in `messages`.
     ///
     /// No-ops when there is no user message.

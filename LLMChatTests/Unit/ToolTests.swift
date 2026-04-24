@@ -1,12 +1,12 @@
-import XCTest
 @testable import LLMChatKit
+import XCTest
 
 // MARK: - Tool Model Tests
 
 final class ToolTests: XCTestCase {
     // MARK: - ToolDefinition
 
-    func testToolDefinitionEncoding() throws {
+    func testToolDefinitionEncoding() {
         let tool = ToolDefinition(
             name: "get_weather",
             description: "Get the current weather for a location",

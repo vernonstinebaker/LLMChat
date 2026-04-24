@@ -16,6 +16,7 @@ struct ModelPickerSheet: View {
     var body: some View {
         #if os(macOS)
             macBody
+                .accessibilityIdentifier("modelPicker.root")
         #else
             NavigationStack {
                 pickerList
@@ -26,9 +27,11 @@ struct ModelPickerSheet: View {
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) {
                             Button("Cancel") { dismiss() }
+                                .accessibilityIdentifier("modelPicker.cancel")
                         }
                     }
             }
+            .accessibilityIdentifier("modelPicker.root")
         #endif
     }
 
@@ -36,9 +39,29 @@ struct ModelPickerSheet: View {
         /// Plain VStack: NavigationStack + .searchable does not render in macOS popovers.
         private var macBody: some View {
             VStack(spacing: 0) {
-                Text("Select Model")
-                    .font(.headline)
-                    .padding(.vertical, 12)
+                HStack(alignment: .center, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Select Model")
+                            .font(.headline)
+                        Text("\(models.count) available")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+
+                    Spacer()
+
+                    if let onRefresh {
+                        Button {
+                            onRefresh()
+                        } label: {
+                            Image(systemName: "arrow.clockwise")
+                        }
+                        .buttonStyle(.plain)
+                        .help("Refresh Models")
+                    }
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
                 Divider()
                 HStack(spacing: 6) {
                     Image(systemName: "magnifyingglass")
@@ -56,6 +79,7 @@ struct ModelPickerSheet: View {
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)
+                .background(Color.secondary.opacity(0.06))
                 Divider()
                 pickerList
                     .listStyle(.inset)
@@ -65,6 +89,9 @@ struct ModelPickerSheet: View {
 
     private var pickerList: some View {
         let sorted = modelPreferences.sorted(models)
+        #if os(macOS)
+            let favoriteModels = sorted.filter { modelPreferences.isFavorite($0.id) }
+        #endif
         let filtered = sorted.filter {
             searchText.isEmpty
                 || $0.id.localizedCaseInsensitiveContains(searchText)
@@ -97,22 +124,42 @@ struct ModelPickerSheet: View {
                     ContentUnavailableView.search(text: searchText)
                 }
             } else {
-                ForEach(filtered) { model in
-                    ModelPickerRow(
-                        model: model,
-                        isSelected: model.id == selectedModel,
-                        isFavorite: modelPreferences.isFavorite(model.id),
-                        onSelect: {
-                            selectedModel = model.id
-                            dismiss()
-                        },
-                        onToggleFavorite: {
-                            modelPreferences.toggleFavorite(modelID: model.id)
+                #if os(macOS)
+                    if searchText.isEmpty, !favoriteModels.isEmpty {
+                        Section("Favorites") {
+                            ForEach(favoriteModels) { model in
+                                pickerRow(for: model)
+                            }
                         }
-                    )
-                }
+                    }
+
+                    Section(searchText.isEmpty ? "All Models" : "Matches") {
+                        ForEach(filtered) { model in
+                            pickerRow(for: model)
+                        }
+                    }
+                #else
+                    ForEach(filtered) { model in
+                        pickerRow(for: model)
+                    }
+                #endif
             }
         }
+    }
+
+    private func pickerRow(for model: ModelInfo) -> some View {
+        ModelPickerRow(
+            model: model,
+            isSelected: model.id == selectedModel,
+            isFavorite: modelPreferences.isFavorite(model.id),
+            onSelect: {
+                selectedModel = model.id
+                dismiss()
+            },
+            onToggleFavorite: {
+                modelPreferences.toggleFavorite(modelID: model.id)
+            }
+        )
     }
 }
 
@@ -127,7 +174,7 @@ private struct ModelPickerRow: View {
 
     var body: some View {
         Button(action: onSelect) {
-            HStack {
+            HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(model.displayName)
                         .font(.subheadline)
@@ -148,21 +195,24 @@ private struct ModelPickerRow: View {
                         .foregroundStyle(Color.accentColor)
                 }
             }
+            .padding(.vertical, 4)
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
         #if os(iOS)
-        .swipeActions(edge: .leading) {
-            Button {
-                onToggleFavorite()
-            } label: {
-                Label(
-                    isFavorite ? "Unfavorite" : "Favorite",
-                    systemImage: isFavorite ? "star.slash" : "star"
-                )
+            .swipeActions(edge: .leading) {
+                Button {
+                    onToggleFavorite()
+                } label: {
+                    Label(
+                        isFavorite ? "Unfavorite" : "Favorite",
+                        systemImage: isFavorite ? "star.slash" : "star"
+                    )
+                }
+                .tint(.yellow)
             }
-            .tint(.yellow)
-        }
         #else
-        .contextMenu {
+            .contextMenu {
                     Button {
                         onToggleFavorite()
                     } label: {

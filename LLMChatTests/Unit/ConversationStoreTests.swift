@@ -1,8 +1,7 @@
+@testable import LLMChat
 import LLMChatKit
 import SwiftData
 import XCTest
-
-@testable import LLMChat
 
 // MARK: - ConversationStore Unit Tests
 
@@ -81,7 +80,7 @@ final class ConversationStoreTests: XCTestCase {
         let conv = store.createConversation(selectedModel: "gpt-4")
         let msgs = [
             ChatMessage(role: "system", content: "System prompt"),
-            ChatMessage(role: "user", content: "Hello!"),
+            ChatMessage(role: "user", content: "Hello!")
         ]
         store.autoTitle(for: conv, from: msgs)
         XCTAssertTrue(conv.title.contains("Hello"))
@@ -100,7 +99,7 @@ final class ConversationStoreTests: XCTestCase {
         let conv = store.createConversation(selectedModel: "gpt-4")
         let msgs = [
             ChatMessage(role: "user", content: "Hi"),
-            ChatMessage(role: "assistant", content: "Hello!"),
+            ChatMessage(role: "assistant", content: "Hello!")
         ]
         let tokens = TokenCount(prompt: 10, completion: 5, total: 15)
         store.syncMessages(msgs, tokenCount: tokens, to: conv)
@@ -113,7 +112,7 @@ final class ConversationStoreTests: XCTestCase {
         store.syncMessages(
             [
                 ChatMessage(role: "user", content: "First"),
-                ChatMessage(role: "assistant", content: "Second reply"),
+                ChatMessage(role: "assistant", content: "Second reply")
             ],
             tokenCount: nil,
             to: conv

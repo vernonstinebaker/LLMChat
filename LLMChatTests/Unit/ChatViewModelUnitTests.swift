@@ -1,6 +1,6 @@
-import XCTest
 @testable import LLMChat
 import LLMChatKit
+import XCTest
 
 // MARK: - ChatViewModel Unit Tests (using MockProvider)
 
@@ -72,7 +72,7 @@ final class ChatViewModelUnitTests: XCTestCase {
         XCTAssertEqual(assistant?.content, "Hi there!")
     }
 
-    func testSendClearsInputAfterSend() async throws {
+    func testSendClearsInputAfterSend() {
         let vm = makeVM()
         vm.inputText = "Hello"
         let provider = MockProvider(events: [
@@ -148,7 +148,7 @@ final class ChatViewModelUnitTests: XCTestCase {
         let vm = ChatViewModel()
         let msgs = [
             ChatMessage(role: "user", content: "What is 2+2?"),
-            ChatMessage(role: "assistant", content: "4"),
+            ChatMessage(role: "assistant", content: "4")
         ]
         vm.loadMessages(msgs, selectedModel: "gpt-4")
         XCTAssertEqual(vm.messages.count, 2)

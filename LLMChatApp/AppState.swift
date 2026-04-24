@@ -81,6 +81,13 @@ final class AppState {
     var availableModels: [ModelInfo] = []
     var isLoadingModels: Bool = false
     var modelsError: String?
+    var configuredMCPServers: [MCPServerConfig] = [] {
+        didSet {
+            if configuredMCPServers != oldValue {
+                saveConfiguredMCPServers()
+            }
+        }
+    }
 
     // MARK: - Model Preferences
 
@@ -114,21 +121,24 @@ final class AppState {
 
     // MARK: - MCP Server Management
 
-    var currentConversationMCPServers: [MCPServerConfig] {
-        guard
-            let id = currentConversationID,
-            let conv = conversationStore.conversations.first(where: { $0.id == id }) else { return [] }
-        let data = Data(conv.mcpServersJSON.utf8)
-        return (try? JSONDecoder().decode([MCPServerConfig].self, from: data)) ?? []
+    var currentConversationMCPServerIDs: [UUID] {
+        guard let conversation = currentConversation else { return [] }
+        return decodeMCPServerSelection(from: conversation.mcpServersJSON)
     }
 
-    func updateMCPServers(_ servers: [MCPServerConfig]) {
-        guard
-            let id = currentConversationID,
-            let conv = conversationStore.conversations.first(where: { $0.id == id }),
-            let data = try? JSONEncoder().encode(servers),
-            let json = String(data: data, encoding: .utf8) else { return }
-        conv.mcpServersJSON = json
+    var currentConversationMCPServers: [MCPServerConfig] {
+        let configuredByID = Dictionary(uniqueKeysWithValues: configuredMCPServers.map { ($0.id, $0) })
+        return currentConversationMCPServerIDs.compactMap { configuredByID[$0] }
+    }
+
+    func updateMCPServerSelection(_ serverIDs: [UUID]) {
+        guard let conversation = currentConversation else { return }
+        conversationStore.setMCPServerSelection(uniqueServerIDs(serverIDs), for: conversation)
+    }
+
+    func updateConfiguredMCPServers(_ servers: [MCPServerConfig]) {
+        configuredMCPServers = servers
+        pruneMCPSelections(toConfiguredServerIDs: Set(servers.map(\.id)))
     }
 
     // MARK: - Persistence
@@ -147,12 +157,18 @@ final class AppState {
     // MARK: - Init
 
     init() {
+        if Self.isUITesting {
+            Self.resetUITestPersistentState()
+        }
+
         let cfg = AppState.loadConfig()
         config = cfg
+        configuredMCPServers = AppState.loadConfiguredMCPServers()
         openAIProvider = AppState.makeOpenAIProvider(from: cfg)
 
-        let isUITesting = CommandLine.arguments.contains("--uitesting")
-        let container = AppState.makeModelContainer(inMemory: isUITesting)
+        let isTesting = CommandLine.arguments.contains("--uitesting")
+            || ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+        let container = AppState.makeModelContainer(inMemory: isTesting)
         modelContainer = container
 
         let store = ConversationStore(modelContext: container.mainContext)
@@ -183,6 +199,12 @@ final class AppState {
     // MARK: - Conversation Management
 
     func newConversation() {
+        if let reusable = draftConversation() {
+            currentConversationID = reusable.id
+            chatViewModel.clearConversation()
+            return
+        }
+
         chatViewModel.clearConversation()
         let conv = conversationStore.createConversation(selectedModel: chatViewModel.selectedModel)
         currentConversationID = conv.id
@@ -204,6 +226,7 @@ final class AppState {
             let id = currentConversationID,
             let conv = conversationStore.conversations.first(where: { $0.id == id }) else { return }
 
+        conv.selectedModel = chatViewModel.selectedModel
         conversationStore.syncMessages(
             chatViewModel.messages,
             tokenCount: chatViewModel.tokenCount,
@@ -215,16 +238,74 @@ final class AppState {
     }
 
     func deleteConversation(_ conversation: ConversationRecord) {
-        if conversation.id == currentConversationID {
-            newConversation()
-        }
         conversationStore.delete(conversation)
+
+        if conversation.id == currentConversationID {
+            if let replacement = conversationStore.conversations.first {
+                loadConversation(replacement)
+            } else {
+                let conv = conversationStore.createConversation(selectedModel: chatViewModel.selectedModel)
+                currentConversationID = conv.id
+                chatViewModel.clearConversation()
+            }
+        }
     }
 
     func renameConversation(_ conversation: ConversationRecord, to title: String) {
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         conversationStore.setTitle(trimmed, for: conversation)
+    }
+
+    private func draftConversation() -> ConversationRecord? {
+        conversationStore.conversations.first {
+            $0.title == "New Conversation" && $0.messages.isEmpty
+        }
+    }
+
+    private var currentConversation: ConversationRecord? {
+        guard let id = currentConversationID else { return nil }
+        return conversationStore.conversations.first(where: { $0.id == id })
+    }
+
+    private func uniqueServerIDs(_ ids: [UUID]) -> [UUID] {
+        var seen = Set<UUID>()
+        return ids.filter { seen.insert($0).inserted }
+    }
+
+    private func decodeMCPServerSelection(from json: String) -> [UUID] {
+        let data = Data(json.utf8)
+        if let ids = try? JSONDecoder().decode([UUID].self, from: data) {
+            return uniqueServerIDs(ids)
+        }
+
+        // Backward compatibility for conversations created before selections were stored as IDs.
+        if let servers = try? JSONDecoder().decode([MCPServerConfig].self, from: data) {
+            return uniqueServerIDs(servers.map(\.id))
+        }
+
+        return []
+    }
+
+    private func pruneMCPSelections(toConfiguredServerIDs configuredIDs: Set<UUID>) {
+        for conversation in conversationStore.conversations {
+            let validIDs = decodeMCPServerSelection(from: conversation.mcpServersJSON)
+                .filter { configuredIDs.contains($0) }
+            conversationStore.setMCPServerSelection(validIDs, for: conversation)
+        }
+    }
+
+    private static var isUITesting: Bool {
+        CommandLine.arguments.contains("--uitesting")
+    }
+
+    private static func resetUITestPersistentState() {
+        UserDefaults.standard.removeObject(forKey: configKey)
+        UserDefaults.standard.removeObject(forKey: configuredMCPServersKey)
+
+        let keychain = KeychainStore()
+        keychain.delete(for: .anthropicAPIKey)
+        keychain.delete(for: .geminiAPIKey)
     }
 
     // MARK: - Provider Factory
@@ -260,6 +341,7 @@ final class AppState {
     // MARK: - Config Persistence
 
     private static let configKey = "llmchat_connection_config"
+    private static let configuredMCPServersKey = "llmchat_configured_mcp_servers"
 
     private func saveConfig() {
         if let data = try? JSONEncoder().encode(config) {
@@ -275,6 +357,22 @@ final class AppState {
             return cfg
         }
         return ServerConnectionConfig()
+    }
+
+    private func saveConfiguredMCPServers() {
+        if let data = try? JSONEncoder().encode(configuredMCPServers) {
+            UserDefaults.standard.set(data, forKey: Self.configuredMCPServersKey)
+        }
+    }
+
+    private static func loadConfiguredMCPServers() -> [MCPServerConfig] {
+        guard
+            let data = UserDefaults.standard.data(forKey: configuredMCPServersKey),
+            let servers = try? JSONDecoder().decode([MCPServerConfig].self, from: data) else
+        {
+            return []
+        }
+        return servers
     }
 
     // MARK: - Model Loading

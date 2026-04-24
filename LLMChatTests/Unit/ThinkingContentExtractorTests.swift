@@ -1,5 +1,5 @@
-import XCTest
 import LLMChatKit
+import XCTest
 
 // MARK: - ThinkingContentExtractor Tests
 

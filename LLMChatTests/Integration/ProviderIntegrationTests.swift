@@ -1,5 +1,5 @@
-import XCTest
 import LLMChatKit
+import XCTest
 
 // MARK: - OpenAICompatibleProvider Integration Tests
 
@@ -102,7 +102,9 @@ final class OpenAICompatibleProviderIntegrationTests: XCTestCase {
 
         let deadline = Date().addingTimeInterval(10)
         while vm.isStreaming {
-            if Date() > deadline { XCTFail("Stream timed out"); return }
+            if Date() > deadline { XCTFail("Stream timed out")
+                return
+            }
             try await Task.sleep(nanoseconds: 10_000_000)
         }
 
@@ -126,7 +128,9 @@ final class OpenAICompatibleProviderIntegrationTests: XCTestCase {
 
         let deadline = Date().addingTimeInterval(10)
         while vm.isStreaming {
-            if Date() > deadline { XCTFail("Stream timed out"); return }
+            if Date() > deadline { XCTFail("Stream timed out")
+                return
+            }
             try await Task.sleep(nanoseconds: 10_000_000)
         }
 
@@ -149,7 +153,9 @@ final class OpenAICompatibleProviderIntegrationTests: XCTestCase {
 
         let deadline = Date().addingTimeInterval(10)
         while vm.isStreaming {
-            if Date() > deadline { XCTFail("Stream timed out"); return }
+            if Date() > deadline { XCTFail("Stream timed out")
+                return
+            }
             try await Task.sleep(nanoseconds: 10_000_000)
         }
 
@@ -174,7 +180,9 @@ final class OpenAICompatibleProviderIntegrationTests: XCTestCase {
 
         let deadline = Date().addingTimeInterval(10)
         while vm.isStreaming {
-            if Date() > deadline { XCTFail("Stream timed out"); return }
+            if Date() > deadline { XCTFail("Stream timed out")
+                return
+            }
             try await Task.sleep(nanoseconds: 10_000_000)
         }
 
@@ -189,7 +197,10 @@ final class OpenAICompatibleProviderIntegrationTests: XCTestCase {
     // MARK: - 404 Error
 
     func testHTTPErrorThrows() async throws {
-        let url = URL(string: "http://127.0.0.1:\(serverPort!)/unknown-path")! // swiftlint:disable:this force_unwrapping
+        let url =
+            try XCTUnwrap(URL(
+                string: "http://127.0.0.1:\(serverPort!)/unknown-path"
+            )) // swiftlint:disable:this force_unwrapping
         let badProvider = OpenAICompatibleProvider(baseURL: url)
 
         do {

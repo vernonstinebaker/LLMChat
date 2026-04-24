@@ -1,6 +1,6 @@
-import XCTest
 @testable import LLMChat
 import LLMChatKit
+import XCTest
 
 // MARK: - GeminiProvider Unit Tests
 
@@ -55,9 +55,9 @@ final class GeminiProviderTests: XCTestCase {
 
     func testStreamYieldsTextContent() async throws {
         respond(body: """
-            data: {"candidates":[{"content":{"parts":[{"text":"Hello!"}],"role":"model"},"finishReason":"STOP"}]}
+        data: {"candidates":[{"content":{"parts":[{"text":"Hello!"}],"role":"model"},"finishReason":"STOP"}]}
 
-            """)
+        """)
 
         let chunks = try await collectChunks(from: makeProvider(), request: makeRequest())
         XCTAssertTrue(chunks.contains { $0.deltaContent == "Hello!" })
@@ -67,11 +67,11 @@ final class GeminiProviderTests: XCTestCase {
 
     func testStreamYieldsMultipleTextChunks() async throws {
         respond(body: """
-            data: {"candidates":[{"content":{"parts":[{"text":"Hel"}],"role":"model"}}]}
+        data: {"candidates":[{"content":{"parts":[{"text":"Hel"}],"role":"model"}}]}
 
-            data: {"candidates":[{"content":{"parts":[{"text":"lo!"}],"role":"model"},"finishReason":"STOP"}]}
+        data: {"candidates":[{"content":{"parts":[{"text":"lo!"}],"role":"model"},"finishReason":"STOP"}]}
 
-            """)
+        """)
 
         let chunks = try await collectChunks(from: makeProvider(), request: makeRequest())
         let textChunks = chunks.compactMap(\.deltaContent)
@@ -82,9 +82,9 @@ final class GeminiProviderTests: XCTestCase {
 
     func testStreamYieldsReasoningFromThoughtParts() async throws {
         respond(body: """
-            data: {"candidates":[{"content":{"parts":[{"text":"Let me think","thought":true},{"text":"42"}],"role":"model"},"finishReason":"STOP"}]}
+        data: {"candidates":[{"content":{"parts":[{"text":"Let me think","thought":true},{"text":"42"}],"role":"model"},"finishReason":"STOP"}]}
 
-            """)
+        """)
 
         let chunks = try await collectChunks(from: makeProvider(), request: makeRequest())
         XCTAssertTrue(chunks.contains { $0.deltaReasoning == "Let me think" })
@@ -95,9 +95,9 @@ final class GeminiProviderTests: XCTestCase {
 
     func testStreamIncludesUsageFromLastChunk() async throws {
         respond(body: """
-            data: {"candidates":[{"content":{"parts":[{"text":"Hi"}],"role":"model"},"finishReason":"STOP"}],"usageMetadata":{"promptTokenCount":10,"candidatesTokenCount":5,"totalTokenCount":15}}
+        data: {"candidates":[{"content":{"parts":[{"text":"Hi"}],"role":"model"},"finishReason":"STOP"}],"usageMetadata":{"promptTokenCount":10,"candidatesTokenCount":5,"totalTokenCount":15}}
 
-            """)
+        """)
 
         let chunks = try await collectChunks(from: makeProvider(), request: makeRequest())
         let usageChunk = chunks.first { $0.usage != nil }
@@ -111,8 +111,8 @@ final class GeminiProviderTests: XCTestCase {
 
     func testHTTPErrorThrows() async {
         respond(status: 403, body: """
-            {"error":{"code":403,"message":"API key not valid","status":"PERMISSION_DENIED"}}
-            """)
+        {"error":{"code":403,"message":"API key not valid","status":"PERMISSION_DENIED"}}
+        """)
 
         do {
             _ = try await collectChunks(from: makeProvider(), request: makeRequest())
@@ -130,11 +130,11 @@ final class GeminiProviderTests: XCTestCase {
 
     // MARK: - URL Contains API Key
 
-    func testRequestURLContainsAPIKey() async throws {
+    func testRequestURLContainsAPIKey() async {
         respond(body: """
-            data: {"candidates":[{"content":{"parts":[{"text":"Hi"}],"role":"model"},"finishReason":"STOP"}]}
+        data: {"candidates":[{"content":{"parts":[{"text":"Hi"}],"role":"model"},"finishReason":"STOP"}]}
 
-            """)
+        """)
 
         let capture = MockURLProtocol.RequestCapture()
         let existingHandler = MockURLProtocol.requestHandler
@@ -151,11 +151,11 @@ final class GeminiProviderTests: XCTestCase {
 
     // MARK: - Model in URL
 
-    func testRequestURLContainsModelName() async throws {
+    func testRequestURLContainsModelName() async {
         respond(body: """
-            data: {"candidates":[{"content":{"parts":[{"text":"Hi"}],"role":"model"},"finishReason":"STOP"}]}
+        data: {"candidates":[{"content":{"parts":[{"text":"Hi"}],"role":"model"},"finishReason":"STOP"}]}
 
-            """)
+        """)
 
         let capture = MockURLProtocol.RequestCapture()
         let existingHandler = MockURLProtocol.requestHandler

@@ -1,6 +1,6 @@
-import XCTest
 @testable import LLMChat
 import LLMChatKit
+import XCTest
 
 // MARK: - ModelPreferences Unit Tests
 

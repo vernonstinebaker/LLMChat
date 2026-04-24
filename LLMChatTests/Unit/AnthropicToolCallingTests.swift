@@ -1,6 +1,6 @@
-import XCTest
 @testable import LLMChat
 import LLMChatKit
+import XCTest
 
 // MARK: - Anthropic Tool Calling Tests
 
@@ -56,28 +56,28 @@ final class AnthropicToolCallingTests: XCTestCase {
 
     func testParsesToolUseBlock() async throws {
         respond(body: """
-            event: message_start
-            data: {"type":"message_start","message":{"id":"m1","usage":{"input_tokens":15,"output_tokens":0}}}
+        event: message_start
+        data: {"type":"message_start","message":{"id":"m1","usage":{"input_tokens":15,"output_tokens":0}}}
 
-            event: content_block_start
-            data: {"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":"toolu_abc","name":"get_weather","input":{}}}
+        event: content_block_start
+        data: {"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":"toolu_abc","name":"get_weather","input":{}}}
 
-            event: content_block_delta
-            data: {"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":"{\\"location\\":"}}
+        event: content_block_delta
+        data: {"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":"{\\"location\\":"}}
 
-            event: content_block_delta
-            data: {"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":"\\"San Francisco\\"}"}}
+        event: content_block_delta
+        data: {"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":"\\"San Francisco\\"}"}}
 
-            event: content_block_stop
-            data: {"type":"content_block_stop","index":0}
+        event: content_block_stop
+        data: {"type":"content_block_stop","index":0}
 
-            event: message_delta
-            data: {"type":"message_delta","delta":{"stop_reason":"tool_use"},"usage":{"output_tokens":20}}
+        event: message_delta
+        data: {"type":"message_delta","delta":{"stop_reason":"tool_use"},"usage":{"output_tokens":20}}
 
-            event: message_stop
-            data: {"type":"message_stop"}
+        event: message_stop
+        data: {"type":"message_stop"}
 
-            """)
+        """)
 
         let chunks = try await collectChunks(from: makeProvider(), request: makeRequest())
         let toolChunk = chunks.first { $0.toolCalls != nil }
@@ -91,34 +91,34 @@ final class AnthropicToolCallingTests: XCTestCase {
 
     func testParsesToolUseMixedWithText() async throws {
         respond(body: """
-            event: message_start
-            data: {"type":"message_start","message":{"id":"m1","usage":{"input_tokens":10,"output_tokens":0}}}
+        event: message_start
+        data: {"type":"message_start","message":{"id":"m1","usage":{"input_tokens":10,"output_tokens":0}}}
 
-            event: content_block_start
-            data: {"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}
+        event: content_block_start
+        data: {"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}
 
-            event: content_block_delta
-            data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Let me check"}}
+        event: content_block_delta
+        data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Let me check"}}
 
-            event: content_block_stop
-            data: {"type":"content_block_stop","index":0}
+        event: content_block_stop
+        data: {"type":"content_block_stop","index":0}
 
-            event: content_block_start
-            data: {"type":"content_block_start","index":1,"content_block":{"type":"tool_use","id":"toolu_xyz","name":"lookup","input":{}}}
+        event: content_block_start
+        data: {"type":"content_block_start","index":1,"content_block":{"type":"tool_use","id":"toolu_xyz","name":"lookup","input":{}}}
 
-            event: content_block_delta
-            data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"{}"}}
+        event: content_block_delta
+        data: {"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"{}"}}
 
-            event: content_block_stop
-            data: {"type":"content_block_stop","index":1}
+        event: content_block_stop
+        data: {"type":"content_block_stop","index":1}
 
-            event: message_delta
-            data: {"type":"message_delta","delta":{"stop_reason":"tool_use"},"usage":{"output_tokens":10}}
+        event: message_delta
+        data: {"type":"message_delta","delta":{"stop_reason":"tool_use"},"usage":{"output_tokens":10}}
 
-            event: message_stop
-            data: {"type":"message_stop"}
+        event: message_stop
+        data: {"type":"message_stop"}
 
-            """)
+        """)
 
         let chunks = try await collectChunks(from: makeProvider(), request: makeRequest())
         XCTAssertTrue(chunks.contains { $0.deltaContent == "Let me check" })
@@ -127,25 +127,25 @@ final class AnthropicToolCallingTests: XCTestCase {
 
     func testNormalResponseHasNoToolCalls() async throws {
         respond(body: """
-            event: message_start
-            data: {"type":"message_start","message":{"id":"m1","usage":{"input_tokens":10,"output_tokens":0}}}
+        event: message_start
+        data: {"type":"message_start","message":{"id":"m1","usage":{"input_tokens":10,"output_tokens":0}}}
 
-            event: content_block_start
-            data: {"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}
+        event: content_block_start
+        data: {"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}
 
-            event: content_block_delta
-            data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Hello"}}
+        event: content_block_delta
+        data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Hello"}}
 
-            event: content_block_stop
-            data: {"type":"content_block_stop","index":0}
+        event: content_block_stop
+        data: {"type":"content_block_stop","index":0}
 
-            event: message_delta
-            data: {"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":5}}
+        event: message_delta
+        data: {"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":5}}
 
-            event: message_stop
-            data: {"type":"message_stop"}
+        event: message_stop
+        data: {"type":"message_stop"}
 
-            """)
+        """)
 
         let chunks = try await collectChunks(from: makeProvider(), request: makeRequest())
         XCTAssertTrue(chunks.allSatisfy { $0.toolCalls == nil })
@@ -160,10 +160,10 @@ final class AnthropicToolCallingTests: XCTestCase {
         MockURLProtocol.requestHandler = { req in
             capture.request = req
             return (response, """
-                event: message_stop
-                data: {"type":"message_stop"}
+            event: message_stop
+            data: {"type":"message_stop"}
 
-                """.data(using: .utf8))
+            """.data(using: .utf8))
         }
 
         let tools = [ToolDefinition(
@@ -176,8 +176,10 @@ final class AnthropicToolCallingTests: XCTestCase {
         let body = try XCTUnwrap(capture.request?.httpBody)
         let json = try JSONDecoder().decode([String: JSONValue].self, from: body)
         // Anthropic uses "tools" array with "input_schema"
-        guard case .array(let toolsArr) = json["tools"],
-              case .object(let toolObj) = toolsArr.first else {
+        guard
+            case let .array(toolsArr) = json["tools"],
+            case let .object(toolObj) = toolsArr.first else
+        {
             XCTFail("tools array not found in Anthropic request body")
             return
         }

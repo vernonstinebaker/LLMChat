@@ -1,5 +1,5 @@
-import XCTest
 @testable import LLMChatKit
+import XCTest
 
 // MARK: - Thread-safe Counter (test helper)
 
@@ -7,7 +7,9 @@ private final class Counter: @unchecked Sendable {
     private let lock = NSLock()
     private var _value = 0
 
-    var value: Int { lock.withLock { _value } }
+    var value: Int {
+        lock.withLock { _value }
+    }
 
     /// Returns the current value, then increments.
     @discardableResult
@@ -73,11 +75,10 @@ final class MCPClientProviderTests: XCTestCase {
 
         func stream(_ request: ChatCompletionRequest) -> AsyncThrowingStream<ChatStreamChunk, Error> {
             lock.lock()
-            let seq: [ChatStreamChunk]
-            if iteration < chunkSequences.count {
-                seq = chunkSequences[iteration]
+            let seq: [ChatStreamChunk] = if iteration < chunkSequences.count {
+                chunkSequences[iteration]
             } else {
-                seq = chunkSequences.last ?? []
+                chunkSequences.last ?? []
             }
             iteration += 1
             lock.unlock()

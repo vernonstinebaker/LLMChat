@@ -1,6 +1,6 @@
-import XCTest
 @testable import LLMChat
 import LLMChatKit
+import XCTest
 
 // MARK: - AnthropicProvider Unit Tests
 
@@ -55,25 +55,25 @@ final class AnthropicProviderTests: XCTestCase {
 
     func testStreamYieldsTextContent() async throws {
         respond(body: """
-            event: message_start
-            data: {"type":"message_start","message":{"id":"m1","usage":{"input_tokens":10,"output_tokens":0}}}
+        event: message_start
+        data: {"type":"message_start","message":{"id":"m1","usage":{"input_tokens":10,"output_tokens":0}}}
 
-            event: content_block_start
-            data: {"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}
+        event: content_block_start
+        data: {"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}
 
-            event: content_block_delta
-            data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Hello"}}
+        event: content_block_delta
+        data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Hello"}}
 
-            event: content_block_stop
-            data: {"type":"content_block_stop","index":0}
+        event: content_block_stop
+        data: {"type":"content_block_stop","index":0}
 
-            event: message_delta
-            data: {"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":5}}
+        event: message_delta
+        data: {"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":5}}
 
-            event: message_stop
-            data: {"type":"message_stop"}
+        event: message_stop
+        data: {"type":"message_stop"}
 
-            """)
+        """)
 
         let chunks = try await collectChunks(from: makeProvider(), request: makeRequest())
         XCTAssertTrue(chunks.contains { $0.deltaContent == "Hello" })
@@ -83,34 +83,34 @@ final class AnthropicProviderTests: XCTestCase {
 
     func testStreamYieldsReasoningContent() async throws {
         respond(body: """
-            event: message_start
-            data: {"type":"message_start","message":{"id":"m1","usage":{"input_tokens":10,"output_tokens":0}}}
+        event: message_start
+        data: {"type":"message_start","message":{"id":"m1","usage":{"input_tokens":10,"output_tokens":0}}}
 
-            event: content_block_start
-            data: {"type":"content_block_start","index":0,"content_block":{"type":"thinking","thinking":""}}
+        event: content_block_start
+        data: {"type":"content_block_start","index":0,"content_block":{"type":"thinking","thinking":""}}
 
-            event: content_block_delta
-            data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"Let me think"}}
+        event: content_block_delta
+        data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"Let me think"}}
 
-            event: content_block_stop
-            data: {"type":"content_block_stop","index":0}
+        event: content_block_stop
+        data: {"type":"content_block_stop","index":0}
 
-            event: content_block_start
-            data: {"type":"content_block_start","index":1,"content_block":{"type":"text","text":""}}
+        event: content_block_start
+        data: {"type":"content_block_start","index":1,"content_block":{"type":"text","text":""}}
 
-            event: content_block_delta
-            data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"42"}}
+        event: content_block_delta
+        data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"42"}}
 
-            event: content_block_stop
-            data: {"type":"content_block_stop","index":1}
+        event: content_block_stop
+        data: {"type":"content_block_stop","index":1}
 
-            event: message_delta
-            data: {"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":20}}
+        event: message_delta
+        data: {"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":20}}
 
-            event: message_stop
-            data: {"type":"message_stop"}
+        event: message_stop
+        data: {"type":"message_stop"}
 
-            """)
+        """)
 
         let chunks = try await collectChunks(from: makeProvider(), request: makeRequest())
         XCTAssertTrue(chunks.contains { $0.deltaReasoning == "Let me think" })
@@ -121,19 +121,19 @@ final class AnthropicProviderTests: XCTestCase {
 
     func testStreamYieldsUsageCombiningInputAndOutput() async throws {
         respond(body: """
-            event: message_start
-            data: {"type":"message_start","message":{"id":"m1","usage":{"input_tokens":10,"output_tokens":0}}}
+        event: message_start
+        data: {"type":"message_start","message":{"id":"m1","usage":{"input_tokens":10,"output_tokens":0}}}
 
-            event: content_block_delta
-            data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Hi"}}
+        event: content_block_delta
+        data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Hi"}}
 
-            event: message_delta
-            data: {"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":5}}
+        event: message_delta
+        data: {"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":5}}
 
-            event: message_stop
-            data: {"type":"message_stop"}
+        event: message_stop
+        data: {"type":"message_stop"}
 
-            """)
+        """)
 
         let chunks = try await collectChunks(from: makeProvider(), request: makeRequest())
         let usageChunk = chunks.first { $0.usage != nil }
@@ -147,8 +147,8 @@ final class AnthropicProviderTests: XCTestCase {
 
     func testHTTPErrorThrows() async {
         respond(status: 401, body: """
-            {"type":"error","error":{"type":"authentication_error","message":"Invalid API key"}}
-            """)
+        {"type":"error","error":{"type":"authentication_error","message":"Invalid API key"}}
+        """)
 
         do {
             _ = try await collectChunks(from: makeProvider(), request: makeRequest())
@@ -166,12 +166,12 @@ final class AnthropicProviderTests: XCTestCase {
 
     // MARK: - Request Headers
 
-    func testRequestContainsAPIKeyAndVersionHeaders() async throws {
+    func testRequestContainsAPIKeyAndVersionHeaders() async {
         respond(body: """
-            event: message_stop
-            data: {"type":"message_stop"}
+        event: message_stop
+        data: {"type":"message_stop"}
 
-            """)
+        """)
 
         let capture = MockURLProtocol.RequestCapture()
         let existingHandler = MockURLProtocol.requestHandler

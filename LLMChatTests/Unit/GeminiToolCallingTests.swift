@@ -1,6 +1,6 @@
-import XCTest
 @testable import LLMChat
 import LLMChatKit
+import XCTest
 
 // MARK: - Gemini Tool Calling Tests
 
@@ -57,9 +57,9 @@ final class GeminiToolCallingTests: XCTestCase {
 
     func testParsesFunctionCallPart() async throws {
         respond(body: """
-            data: {"candidates":[{"content":{"parts":[{"functionCall":{"name":"get_weather","args":{"location":"San Francisco"}}}],"role":"model"},"finishReason":"FUNCTION_CALL"}]}
+        data: {"candidates":[{"content":{"parts":[{"functionCall":{"name":"get_weather","args":{"location":"San Francisco"}}}],"role":"model"},"finishReason":"FUNCTION_CALL"}]}
 
-            """)
+        """)
 
         let chunks = try await collectChunks(from: makeProvider(), request: makeRequest())
         let toolChunk = chunks.first { $0.toolCalls != nil }
@@ -73,9 +73,9 @@ final class GeminiToolCallingTests: XCTestCase {
 
     func testNormalResponseHasNoToolCalls() async throws {
         respond(body: """
-            data: {"candidates":[{"content":{"parts":[{"text":"Hello"}],"role":"model"},"finishReason":"STOP"}]}
+        data: {"candidates":[{"content":{"parts":[{"text":"Hello"}],"role":"model"},"finishReason":"STOP"}]}
 
-            """)
+        """)
 
         let chunks = try await collectChunks(from: makeProvider(), request: makeRequest())
         XCTAssertTrue(chunks.allSatisfy { $0.toolCalls == nil })
@@ -103,10 +103,12 @@ final class GeminiToolCallingTests: XCTestCase {
         let body = try XCTUnwrap(capture.request?.httpBody)
         let json = try JSONDecoder().decode([String: JSONValue].self, from: body)
         // Gemini uses "tools" with "functionDeclarations"
-        guard case .array(let toolsArr) = json["tools"],
-              case .object(let toolObj) = toolsArr.first,
-              case .array(let decls) = toolObj["functionDeclarations"],
-              case .object(let decl) = decls.first else {
+        guard
+            case let .array(toolsArr) = json["tools"],
+            case let .object(toolObj) = toolsArr.first,
+            case let .array(decls) = toolObj["functionDeclarations"],
+            case let .object(decl) = decls.first else
+        {
             XCTFail("functionDeclarations not found in Gemini request body")
             return
         }

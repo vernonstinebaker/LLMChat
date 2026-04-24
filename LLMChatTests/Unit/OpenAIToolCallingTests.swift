@@ -1,6 +1,6 @@
-import XCTest
 @testable import LLMChat
 import LLMChatKit
+import XCTest
 
 // MARK: - OpenAI Tool Calling Tests
 
@@ -33,8 +33,10 @@ final class OpenAIToolCallingTests: XCTestCase {
         MockURLProtocol.requestHandler = { _ in (response, data) }
     }
 
-    private func collectChunks(from provider: OpenAICompatibleProvider,
-                               request: ChatCompletionRequest) async throws -> [ChatStreamChunk] {
+    private func collectChunks(
+        from provider: OpenAICompatibleProvider,
+        request: ChatCompletionRequest
+    ) async throws -> [ChatStreamChunk] {
         var chunks: [ChatStreamChunk] = []
         for try await chunk in provider.stream(request) {
             chunks.append(chunk)
@@ -54,16 +56,16 @@ final class OpenAIToolCallingTests: XCTestCase {
 
     func testAccumulatesStreamingToolCallsAndYieldsWhenComplete() async throws {
         respond(body: """
-            data: {"choices":[{"delta":{"role":"assistant","tool_calls":[{"index":0,"id":"call_abc","type":"function","function":{"name":"get_weather","arguments":""}}]},"finish_reason":null}]}
+        data: {"choices":[{"delta":{"role":"assistant","tool_calls":[{"index":0,"id":"call_abc","type":"function","function":{"name":"get_weather","arguments":""}}]},"finish_reason":null}]}
 
-            data: {"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"arguments":"{\\"loc"}}]},"finish_reason":null}]}
+        data: {"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"arguments":"{\\"loc"}}]},"finish_reason":null}]}
 
-            data: {"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"arguments":"ation\\":\\"SF\\"}"}}]},"finish_reason":null}]}
+        data: {"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"arguments":"ation\\":\\"SF\\"}"}}]},"finish_reason":null}]}
 
-            data: {"choices":[{"delta":{},"finish_reason":"tool_calls"}]}
+        data: {"choices":[{"delta":{},"finish_reason":"tool_calls"}]}
 
-            data: [DONE]
-            """)
+        data: [DONE]
+        """)
 
         let chunks = try await collectChunks(from: makeProvider(), request: makeRequest())
         let toolChunk = chunks.first { $0.toolCalls != nil }
@@ -78,14 +80,14 @@ final class OpenAIToolCallingTests: XCTestCase {
 
     func testAccumulatesMultipleToolCalls() async throws {
         respond(body: """
-            data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"c1","type":"function","function":{"name":"foo","arguments":""}},{"index":1,"id":"c2","type":"function","function":{"name":"bar","arguments":""}}]},"finish_reason":null}]}
+        data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"c1","type":"function","function":{"name":"foo","arguments":""}},{"index":1,"id":"c2","type":"function","function":{"name":"bar","arguments":""}}]},"finish_reason":null}]}
 
-            data: {"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"arguments":"{}"}},{"index":1,"function":{"arguments":"{}"}}]},"finish_reason":null}]}
+        data: {"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"arguments":"{}"}},{"index":1,"function":{"arguments":"{}"}}]},"finish_reason":null}]}
 
-            data: {"choices":[{"delta":{},"finish_reason":"tool_calls"}]}
+        data: {"choices":[{"delta":{},"finish_reason":"tool_calls"}]}
 
-            data: [DONE]
-            """)
+        data: [DONE]
+        """)
 
         let chunks = try await collectChunks(from: makeProvider(), request: makeRequest())
         let tcs = chunks.compactMap(\.toolCalls).first
@@ -96,12 +98,12 @@ final class OpenAIToolCallingTests: XCTestCase {
 
     func testNoToolCallsYieldedForNormalResponse() async throws {
         respond(body: """
-            data: {"choices":[{"delta":{"content":"Hello"},"finish_reason":null}]}
+        data: {"choices":[{"delta":{"content":"Hello"},"finish_reason":null}]}
 
-            data: {"choices":[{"delta":{},"finish_reason":"stop"}]}
+        data: {"choices":[{"delta":{},"finish_reason":"stop"}]}
 
-            data: [DONE]
-            """)
+        data: [DONE]
+        """)
 
         let chunks = try await collectChunks(from: makeProvider(), request: makeRequest())
         XCTAssertTrue(chunks.allSatisfy { $0.toolCalls == nil })

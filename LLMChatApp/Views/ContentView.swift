@@ -22,6 +22,9 @@ struct ContentView: View {
                     appState.saveCurrentConversation()
                 }
             }
+            .onChange(of: appState.chatViewModel.selectedModel) { _, _ in
+                appState.saveCurrentConversation()
+            }
     }
 
     // MARK: - Platform Layout
@@ -103,7 +106,6 @@ struct ContentView: View {
 
         @State private var showModelPicker = false
         @State private var showInspector = false
-        @State private var showMCPSettings = false
 
         var body: some View {
             @Bindable var vm = appState.chatViewModel
@@ -114,7 +116,10 @@ struct ContentView: View {
                 ChatView(viewModel: appState.chatViewModel)
             }
             .inspector(isPresented: $showInspector) {
-                MacInspectorView(viewModel: appState.chatViewModel)
+                MacInspectorView(
+                    viewModel: appState.chatViewModel,
+                    openSettings: openSettings
+                )
             }
             .toolbar {
                 // Centre: current model — click to change
@@ -169,7 +174,7 @@ struct ContentView: View {
                     }
                 }
 
-                // Trailing: inspector toggle · MCP · new conversation · settings
+                // Trailing: new conversation · inspector · settings
                 ToolbarItem(placement: .primaryAction) {
                     ControlGroup {
                         Button {
@@ -179,13 +184,6 @@ struct ContentView: View {
                         }
                         .disabled(vm.messages.isEmpty || vm.isStreaming)
                         .help("New Conversation")
-
-                        Button {
-                            showMCPSettings.toggle()
-                        } label: {
-                            Image(systemName: "wrench.and.screwdriver")
-                        }
-                        .help("MCP Tools")
 
                         Button {
                             showInspector.toggle()
@@ -204,10 +202,6 @@ struct ContentView: View {
                     .controlSize(.large)
                 }
             }
-            .sheet(isPresented: $showMCPSettings) {
-                MCPSettingsView()
-                    .environment(appState)
-            }
         }
 
         private func shortModelName(_ id: String) -> String {
@@ -219,23 +213,88 @@ struct ContentView: View {
 
     @MainActor
     private struct MacInspectorView: View {
+        @Environment(AppState.self) private var appState
         @Bindable var viewModel: ChatViewModel
+        @State private var activeServerIDs: [UUID] = []
+        let openSettings: OpenSettingsAction
 
         var body: some View {
             Form {
-                Section("System Prompt") {
+                Section("Conversation") {
                     TextField(
                         "Optional system prompt…",
                         text: $viewModel.systemPrompt,
                         axis: .vertical
                     )
                     .lineLimit(3 ... 8)
+                    .padding(.vertical, 4)
+                }
+
+                Section("MCP Tools") {
+                    Label(
+                        "Active Servers: \(activeServers.count)",
+                        systemImage: activeServers.isEmpty ? "wrench.and.screwdriver" : "checkmark.circle"
+                    )
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+
+                    if activeServers.isEmpty {
+                        ContentUnavailableView(
+                            "No Active MCP Servers",
+                            systemImage: "wrench.and.screwdriver",
+                            description: Text("Activate configured MCP servers for this conversation.")
+                        )
+                    } else {
+                        Section("Active") {
+                            ForEach(activeServers) { server in
+                                HStack(spacing: 10) {
+                                    inspectorServerRow(server)
+                                    Button {
+                                        activeServerIDs.removeAll(where: { $0 == server.id })
+                                        appState.updateMCPServerSelection(activeServerIDs)
+                                    } label: {
+                                        Image(systemName: "minus.circle.fill")
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                        }
+                    }
+
+                    if availableServers.isEmpty {
+                        if appState.configuredMCPServers.isEmpty {
+                            Button {
+                                openSettings()
+                            } label: {
+                                Label("Configure MCP Servers in Settings", systemImage: "gear")
+                            }
+                            .buttonStyle(.link)
+                        }
+                    } else {
+                        Section("Available") {
+                            ForEach(availableServers) { server in
+                                HStack(spacing: 10) {
+                                    inspectorServerRow(server)
+                                    Button {
+                                        activeServerIDs.append(server.id)
+                                        appState.updateMCPServerSelection(activeServerIDs)
+                                    } label: {
+                                        Image(systemName: "plus.circle.fill")
+                                            .foregroundStyle(.tint)
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                        }
+                    }
                 }
 
                 Section("Parameters") {
-                    VStack(alignment: .leading, spacing: 6) {
+                    parameterCard(title: "Temperature") {
                         HStack {
-                            Text("Temperature")
+                            Text("Response creativity")
+                                .foregroundStyle(.secondary)
                             Spacer()
                             Text(String(format: "%.1f", viewModel.temperature))
                                 .foregroundStyle(.secondary)
@@ -243,11 +302,11 @@ struct ContentView: View {
                         }
                         Slider(value: $viewModel.temperature, in: 0 ... 2, step: 0.1)
                     }
-                    .padding(.vertical, 2)
 
-                    VStack(alignment: .leading, spacing: 6) {
+                    parameterCard(title: "Max Tokens") {
                         HStack {
-                            Text("Max Tokens")
+                            Text("Response budget")
+                                .foregroundStyle(.secondary)
                             Spacer()
                             Text("\(viewModel.maxTokens)")
                                 .foregroundStyle(.secondary)
@@ -262,14 +321,65 @@ struct ContentView: View {
                             step: 512
                         ) {}
                     }
-                    .padding(.vertical, 2)
 
-                    Toggle("Include Reasoning", isOn: $viewModel.includeReasoning)
+                    parameterCard(title: "Reasoning") {
+                        Toggle("Include Reasoning", isOn: $viewModel.includeReasoning)
+                    }
                 }
             }
             .formStyle(.grouped)
             .navigationTitle("Chat Settings")
             .inspectorColumnWidth(min: 220, ideal: 260, max: 360)
+            .onAppear {
+                activeServerIDs = appState.currentConversationMCPServers.map(\.id)
+            }
+            .onChange(of: appState.currentConversationID) { _, _ in
+                activeServerIDs = appState.currentConversationMCPServers.map(\.id)
+            }
+        }
+
+        private var activeServers: [MCPServerConfig] {
+            let serversByID = Dictionary(uniqueKeysWithValues: appState.configuredMCPServers.map { ($0.id, $0) })
+            return activeServerIDs.compactMap { serversByID[$0] }
+        }
+
+        private var availableServers: [MCPServerConfig] {
+            appState.configuredMCPServers.filter { !activeServerIDs.contains($0.id) }
+        }
+
+        private func inspectorServerRow(_ server: MCPServerConfig) -> some View {
+            VStack(alignment: .leading, spacing: 2) {
+                HStack {
+                    Text(server.label.isEmpty ? "Untitled" : server.label)
+                        .foregroundStyle(.primary)
+                    Spacer(minLength: 8)
+                    Text(server.transportType.displayName)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(.regularMaterial, in: Capsule())
+                }
+                Text(server.transportType == .http ? server.url : server.command)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+        }
+
+        private func parameterCard(
+            title: String,
+            @ViewBuilder content: () -> some View
+        ) -> some View {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(title)
+                    .font(.caption)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(.secondary)
+                content()
+            }
+            .padding(10)
+            .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
         }
     }
 #endif

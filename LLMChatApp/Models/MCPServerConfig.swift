@@ -18,10 +18,10 @@ enum MCPTransportType: String, Codable, CaseIterable {
 
 // MARK: - MCP Server Config
 
-/// Per-conversation configuration for a single MCP server.
+/// Reusable configuration for a single MCP server.
 ///
-/// Stored as JSON in `ConversationRecord.mcpServersJSON` so that each
-/// conversation can have its own set of MCP tools without affecting others.
+/// Conversations store selected server identifiers, while the canonical
+/// connection details live in `AppState.configuredMCPServers`.
 struct MCPServerConfig: Codable, Identifiable, Equatable {
     /// Stable identifier for list management.
     var id: UUID

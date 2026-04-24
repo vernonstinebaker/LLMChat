@@ -1,5 +1,5 @@
-import XCTest
 @testable import LLMChatKit
+import XCTest
 
 // MARK: - Thread-safe Counter (test helper)
 
@@ -7,7 +7,9 @@ private final class Counter: @unchecked Sendable {
     private let lock = NSLock()
     private var _value = 0
 
-    var value: Int { lock.withLock { _value } }
+    var value: Int {
+        lock.withLock { _value }
+    }
 
     /// Returns the current value, then increments.
     @discardableResult
@@ -40,7 +42,10 @@ final class MCPClientTests: XCTestCase {
         )
     }
 
-    private func json(_ string: String) -> Data { string.data(using: .utf8)! } // swiftlint:disable:this force_unwrapping
+    private func json(_ string: String) -> Data {
+        string
+            .data(using: .utf8)!
+    } // swiftlint:disable:this force_unwrapping
 
     private func respondSequence(_ responses: [String]) {
         let counter = Counter()
@@ -82,12 +87,10 @@ final class MCPClientTests: XCTestCase {
         let response = MockURLProtocol.makeResponse(urlString: url, status: 200)
         MockURLProtocol.requestHandler = { _ in
             let count = counter.next()
-            let body: String
-            if count == 0 {
-                body = #"{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2024-11-05","capabilities":{}}}"#
+            let body = if count == 0 {
+                #"{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2024-11-05","capabilities":{}}}"#
             } else {
-                body =
-                    #"{"jsonrpc":"2.0","id":2,"result":{"tools":[{"name":"foo","description":"bar","inputSchema":{}}]}}"#
+                #"{"jsonrpc":"2.0","id":2,"result":{"tools":[{"name":"foo","description":"bar","inputSchema":{}}]}}"#
             }
             return (response, body.data(using: .utf8))
         }

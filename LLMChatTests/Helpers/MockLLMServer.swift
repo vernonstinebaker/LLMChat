@@ -1,6 +1,6 @@
 import Foundation
-import Network
 import LLMChatKit
+import Network
 
 // MARK: - Atomic Bool (thread-safe flag)
 
@@ -8,7 +8,9 @@ final class AtomicBool: @unchecked Sendable {
     private let lock = NSLock()
     private var _value: Bool
 
-    init(_ value: Bool) { _value = value }
+    init(_ value: Bool) {
+        _value = value
+    }
 
     var value: Bool {
         get { lock.withLock { _value } }
@@ -124,7 +126,9 @@ actor MockLLMServer {
     func stop() {
         isRunning = false
         listener?.cancel()
-        for conn in connections { conn.cancel() }
+        for conn in connections {
+            conn.cancel()
+        }
         connections.removeAll()
         handlers.removeAll()
         chatStreamEvents = TestFixtures.chatCompletionStreamEvents
@@ -150,8 +154,8 @@ actor MockLLMServer {
             guard let self else {
                 return HTTPResponse(status: 503, body: TestFixtures.errorResponseJSON)
             }
-            if self.requestWantsStream(request.body) {
-                let events = await self.chatStreamEvents
+            if requestWantsStream(request.body) {
+                let events = await chatStreamEvents
                 return HTTPResponse(
                     status: 200,
                     body: events.joined(),
@@ -165,8 +169,8 @@ actor MockLLMServer {
             guard let self else {
                 return HTTPResponse(status: 503, body: TestFixtures.errorResponseJSON)
             }
-            if self.requestWantsStream(request.body) {
-                let events = await self.chatStreamEvents
+            if requestWantsStream(request.body) {
+                let events = await chatStreamEvents
                 return HTTPResponse(
                     status: 200,
                     body: events.joined(),
@@ -180,15 +184,18 @@ actor MockLLMServer {
 
     // MARK: - Route Helpers
 
-    private func on(_ method: String, _ path: String, handler: @escaping @Sendable (HTTPRequest) async -> HTTPResponse) {
+    private func on(
+        _ method: String,
+        _ path: String,
+        handler: @escaping @Sendable (HTTPRequest) async -> HTTPResponse
+    ) {
         handlers["\(method) \(path)"] = handler
     }
 
     private nonisolated func requestWantsStream(_ body: Data?) -> Bool {
         guard
             let body,
-            let object = try? JSONSerialization.jsonObject(with: body) as? [String: Any]
-        else { return false }
+            let object = try? JSONSerialization.jsonObject(with: body) as? [String: Any] else { return false }
         return object["stream"] as? Bool == true
     }
 
@@ -202,12 +209,16 @@ actor MockLLMServer {
 
     private func receiveRequest(on connection: NWConnection, accumulated: Data) {
         connection.receive(minimumIncompleteLength: 1, maximumLength: 65536) { [weak self] data, _, isComplete, _ in
-            guard let self else { connection.cancel(); return }
+            guard let self else { connection.cancel()
+                return
+            }
 
             var combined = accumulated
             if let data { combined.append(data) }
 
-            if combined.isEmpty, isComplete { connection.cancel(); return }
+            if combined.isEmpty, isComplete { connection.cancel()
+                return
+            }
 
             guard Self.requestIsComplete(combined) else {
                 Task { [weak self] in

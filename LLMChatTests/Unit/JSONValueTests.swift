@@ -1,5 +1,5 @@
-import XCTest
 @testable import LLMChatKit
+import XCTest
 
 // MARK: - JSONValue Tests
 
@@ -7,46 +7,46 @@ final class JSONValueTests: XCTestCase {
     // MARK: - Decoding
 
     func testDecodesNull() throws {
-        let v = try JSONDecoder().decode(JSONValue.self, from: "null".data(using: .utf8)!)
+        let v = try JSONDecoder().decode(JSONValue.self, from: XCTUnwrap("null".data(using: .utf8)))
         XCTAssertEqual(v, .null)
     }
 
     func testDecodesBool() throws {
-        let t = try JSONDecoder().decode(JSONValue.self, from: "true".data(using: .utf8)!)
-        let f = try JSONDecoder().decode(JSONValue.self, from: "false".data(using: .utf8)!)
+        let t = try JSONDecoder().decode(JSONValue.self, from: XCTUnwrap("true".data(using: .utf8)))
+        let f = try JSONDecoder().decode(JSONValue.self, from: XCTUnwrap("false".data(using: .utf8)))
         XCTAssertEqual(t, .bool(true))
         XCTAssertEqual(f, .bool(false))
     }
 
     func testDecodesInt() throws {
-        let v = try JSONDecoder().decode(JSONValue.self, from: "42".data(using: .utf8)!)
+        let v = try JSONDecoder().decode(JSONValue.self, from: XCTUnwrap("42".data(using: .utf8)))
         XCTAssertEqual(v, .int(42))
     }
 
     func testDecodesDouble() throws {
-        let v = try JSONDecoder().decode(JSONValue.self, from: "3.14".data(using: .utf8)!)
+        let v = try JSONDecoder().decode(JSONValue.self, from: XCTUnwrap("3.14".data(using: .utf8)))
         XCTAssertEqual(v, .double(3.14))
     }
 
     func testDecodesString() throws {
-        let v = try JSONDecoder().decode(JSONValue.self, from: #""hello""#.data(using: .utf8)!)
+        let v = try JSONDecoder().decode(JSONValue.self, from: XCTUnwrap(#""hello""#.data(using: .utf8)))
         XCTAssertEqual(v, .string("hello"))
     }
 
     func testDecodesArray() throws {
-        let v = try JSONDecoder().decode(JSONValue.self, from: #"[1,"a",true]"#.data(using: .utf8)!)
+        let v = try JSONDecoder().decode(JSONValue.self, from: XCTUnwrap(#"[1,"a",true]"#.data(using: .utf8)))
         XCTAssertEqual(v, .array([.int(1), .string("a"), .bool(true)]))
     }
 
     func testDecodesObject() throws {
         let json = #"{"type":"object","required":true}"#
-        let v = try JSONDecoder().decode(JSONValue.self, from: json.data(using: .utf8)!)
+        let v = try JSONDecoder().decode(JSONValue.self, from: XCTUnwrap(json.data(using: .utf8)))
         XCTAssertEqual(v, .object(["type": .string("object"), "required": .bool(true)]))
     }
 
     func testDecodesNestedObject() throws {
         let json = #"{"properties":{"name":{"type":"string"}}}"#
-        let v = try JSONDecoder().decode(JSONValue.self, from: json.data(using: .utf8)!)
+        let v = try JSONDecoder().decode(JSONValue.self, from: XCTUnwrap(json.data(using: .utf8)))
         XCTAssertEqual(v, .object([
             "properties": .object([
                 "name": .object(["type": .string("string")])
@@ -115,7 +115,7 @@ final class JSONValueTests: XCTestCase {
 
     func testDecodesAsValueInDictionary() throws {
         let json = #"{"name":"test","count":3,"active":true}"#
-        let v = try JSONDecoder().decode([String: JSONValue].self, from: json.data(using: .utf8)!)
+        let v = try JSONDecoder().decode([String: JSONValue].self, from: XCTUnwrap(json.data(using: .utf8)))
         XCTAssertEqual(v["name"], .string("test"))
         XCTAssertEqual(v["count"], .int(3))
         XCTAssertEqual(v["active"], .bool(true))

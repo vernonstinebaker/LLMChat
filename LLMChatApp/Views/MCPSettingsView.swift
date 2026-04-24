@@ -2,30 +2,34 @@ import SwiftUI
 
 // MARK: - MCP Settings View
 
-/// Sheet for managing per-conversation MCP server configurations.
+/// Sheet for managing globally configured MCP servers or per-conversation activation.
 struct MCPSettingsView: View {
     @Environment(AppState.self) private var appState
     @Environment(\.dismiss) private var dismiss
 
     @State private var servers: [MCPServerConfig] = []
+    @State private var activeServerIDs: [UUID] = []
     @State private var editingServer: MCPServerConfig?
+    var storesGlobally: Bool = false
 
     var body: some View {
         NavigationStack {
             Group {
-                if servers.isEmpty {
+                if storesGlobally, servers.isEmpty {
                     ContentUnavailableView(
                         "No MCP Servers",
                         systemImage: "wrench.and.screwdriver",
                         description: Text(
-                            "Tap + to connect an MCP server to this conversation."
+                            "Tap + to configure a reusable MCP server."
                         )
                     )
-                } else {
+                } else if storesGlobally {
                     serverList
+                } else {
+                    selectionList
                 }
             }
-            .navigationTitle("MCP Servers")
+            .navigationTitle(storesGlobally ? "MCP Servers" : "MCP Tools")
             #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)
             #endif
@@ -33,13 +37,15 @@ struct MCPSettingsView: View {
                     ToolbarItem(placement: .cancellationAction) {
                         Button("Done") { dismiss() }
                     }
-                    ToolbarItem(placement: .primaryAction) {
-                        Button {
-                            editingServer = MCPServerConfig()
-                        } label: {
-                            Image(systemName: "plus")
+                    if storesGlobally {
+                        ToolbarItem(placement: .primaryAction) {
+                            Button {
+                                editingServer = MCPServerConfig()
+                            } label: {
+                                Image(systemName: "plus")
+                            }
+                            .accessibilityIdentifier("mcp.addServer")
                         }
-                        .accessibilityIdentifier("mcp.addServer")
                     }
                 }
                 .sheet(item: $editingServer) { server in
@@ -53,10 +59,13 @@ struct MCPSettingsView: View {
                 }
         }
         .onAppear {
-            servers = appState.currentConversationMCPServers
+            servers = appState.configuredMCPServers
+            activeServerIDs = appState.currentConversationMCPServers.map(\.id)
         }
         .onDisappear {
-            appState.updateMCPServers(servers)
+            if storesGlobally {
+                appState.updateConfiguredMCPServers(servers)
+            }
         }
     }
 
@@ -69,10 +78,85 @@ struct MCPSettingsView: View {
                     serverRow(server)
                 }
                 .buttonStyle(.plain)
+                .accessibilityIdentifier(serverIdentifier(prefix: "mcp.configured", server: server))
             }
             .onDelete { indexSet in
                 servers.remove(atOffsets: indexSet)
             }
+        }
+    }
+
+    private var selectionList: some View {
+        let activeServers = selectedServers
+        let availableServers = availableServersToActivate
+
+        return List {
+            Section {
+                Text("Active Servers: \(activeServers.count)")
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+                    .accessibilityIdentifier("mcp.activeCount")
+            }
+
+            if activeServers.isEmpty {
+                ContentUnavailableView(
+                    "No Active MCP Servers",
+                    systemImage: "wrench.and.screwdriver",
+                    description: Text("Activate configured MCP servers for this conversation.")
+                )
+            } else {
+                Section("Active") {
+                    ForEach(activeServers) { server in
+                        serverRow(server)
+                            .accessibilityIdentifier(serverIdentifier(prefix: "mcp.active", server: server))
+                    }
+                    .onDelete { indexSet in
+                        activeServerIDs.remove(atOffsets: indexSet)
+                        appState.updateMCPServerSelection(activeServerIDs)
+                    }
+                }
+            }
+
+            if availableServers.isEmpty {
+                if servers.isEmpty {
+                    Section {
+                        Text("Configure reusable MCP servers in Settings first.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            } else {
+                Section("Available") {
+                    ForEach(availableServers) { server in
+                        Button {
+                            activeServerIDs.append(server.id)
+                            appState.updateMCPServerSelection(activeServerIDs)
+                        } label: {
+                            HStack(spacing: 12) {
+                                serverRow(server)
+                                Spacer(minLength: 0)
+                                Image(systemName: "plus.circle.fill")
+                                    .font(.title3)
+                                    .foregroundStyle(.tint)
+                            }
+                            .contentShape(.rect)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier(serverIdentifier(prefix: "mcp.activate", server: server))
+                    }
+                }
+            }
+        }
+    }
+
+    private var selectedServers: [MCPServerConfig] {
+        let serversByID = Dictionary(uniqueKeysWithValues: servers.map { ($0.id, $0) })
+        return activeServerIDs.compactMap { serversByID[$0] }
+    }
+
+    private var availableServersToActivate: [MCPServerConfig] {
+        servers.filter { server in
+            !activeServerIDs.contains(server.id)
         }
     }
 
@@ -96,12 +180,18 @@ struct MCPSettingsView: View {
                 .lineLimit(1)
         }
         .padding(.vertical, 2)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func serverIdentifier(prefix: String, server: MCPServerConfig) -> String {
+        let name = server.label.trimmingCharacters(in: .whitespacesAndNewlines)
+        return name.isEmpty ? "\(prefix).\(server.id.uuidString)" : "\(prefix).\(name)"
     }
 }
 
 // MARK: - MCP Server Edit View
 
-private struct MCPServerEditView: View {
+struct MCPServerEditView: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var server: MCPServerConfig
@@ -121,6 +211,7 @@ private struct MCPServerEditView: View {
                 Section("Identity") {
                     TextField("Label", text: $server.label)
                         .autocorrectionDisabled()
+                        .accessibilityIdentifier("mcp.edit.label")
                 }
 
                 Section("Transport") {
@@ -139,6 +230,7 @@ private struct MCPServerEditView: View {
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Save") { save() }
                             .disabled(!isValid)
+                            .accessibilityIdentifier("mcp.edit.save")
                     }
                 }
         }
@@ -165,6 +257,7 @@ private struct MCPServerEditView: View {
         if server.transportType == .http {
             TextField("URL", text: $server.url)
                 .autocorrectionDisabled()
+                .accessibilityIdentifier("mcp.edit.url")
             #if os(iOS)
                 .keyboardType(.URL)
                 .textInputAutocapitalization(.never)
@@ -172,11 +265,13 @@ private struct MCPServerEditView: View {
         } else {
             TextField("Command path", text: $server.command)
                 .autocorrectionDisabled()
+                .accessibilityIdentifier("mcp.edit.command")
             #if os(iOS)
                 .textInputAutocapitalization(.never)
             #endif
             TextField("Arguments (space-separated)", text: $argsText)
                 .autocorrectionDisabled()
+                .accessibilityIdentifier("mcp.edit.args")
             #if os(iOS)
                 .textInputAutocapitalization(.never)
             #endif
