@@ -18,8 +18,8 @@ public struct ChatStreamChunk: Sendable {
     /// Completed tool calls requested by the model.
     ///
     /// Providers accumulate partial deltas internally and emit a single chunk
-    /// with the full list when all arguments are finalised.  `MCPClientProvider`
-    /// watches for this field to trigger the agentic tool-call loop.
+    /// with the full list when all arguments are finalised. Runtime wrappers
+    /// such as `AgentRuntime` watch for this field to trigger the tool loop.
     public let toolCalls: [ToolCall]?
     /// The reason the model stopped generating tokens (e.g. `"stop"`, `"tool_calls"`).
     public let finishReason: String?

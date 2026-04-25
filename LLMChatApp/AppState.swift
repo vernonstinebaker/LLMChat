@@ -103,12 +103,6 @@ final class AppState {
         didSet { keychain.store(geminiAPIKey, for: .geminiAPIKey) }
     }
 
-    // MARK: - Active Provider
-
-    var activeProvider: any ChatProvider {
-        makeBaseProvider()
-    }
-
     func makeChatRuntime() -> any ChatRuntime {
         let baseProvider = makeBaseProvider()
         let clients = currentConversationMCPServers.compactMap { $0.makeClient() }
