@@ -51,7 +51,7 @@ Do not redo those items unless a later phase requires touching the same code.
 - [x] Introduce `ToolExecutor` for tool execution.
 - [x] Introduce `MCPToolCatalog` for tool discovery from MCP clients.
 - [x] Introduce `MCPToolExecutor` for tool execution through MCP clients.
-- [ ] Introduce `AppState.makeChatRuntime(...)` for runtime selection.
+- [x] Introduce `AppState.makeChatRuntime(...)` for runtime selection.
 
 ## Recommended New Files
 
@@ -65,7 +65,7 @@ Do not redo those items unless a later phase requires touching the same code.
 - [x] `LLMChatTests/Unit/ProviderChatRuntimeTests.swift`
 - [x] `LLMChatTests/Unit/AgentRuntimeTests.swift`
 - [x] `LLMChatTests/Unit/MCPToolRuntimeTests.swift`
-- [ ] `LLMChatTests/Integration/AgentRuntimeIntegrationTests.swift`
+- [x] `LLMChatTests/Integration/AgentRuntimeIntegrationTests.swift`
 
 ## Minimal Runtime Contract
 
@@ -359,26 +359,26 @@ xcodebuild test \
 
 ### Implementation Steps
 
-- [ ] Add `makeChatRuntime(...)` to `AppState`.
-- [ ] Build the base provider exactly as today.
-- [ ] Determine active MCP servers for the current conversation.
-- [ ] Create `MCPClient`s from active servers.
-- [ ] Return `ProviderChatRuntime` when there are no active MCP servers.
-- [ ] Return `AgentRuntime` with `MCPToolCatalog` and `MCPToolExecutor` when active MCP servers exist.
-- [ ] Update send call sites to use `viewModel.send(runtime: ...)`.
-- [ ] Do not change visible UI layout.
-- [ ] Do not remove old provider construction until runtime wiring is green.
-- [ ] Once runtime wiring is proven, stop using `MCPClientProvider` in the app path.
+- [x] Add `makeChatRuntime(...)` to `AppState`.
+- [x] Build the base provider exactly as today.
+- [x] Determine active MCP servers for the current conversation.
+- [x] Create `MCPClient`s from active servers.
+- [x] Return `ProviderChatRuntime` when there are no active MCP servers.
+- [x] Return `AgentRuntime` with `MCPToolCatalog` and `MCPToolExecutor` when active MCP servers exist.
+- [x] Update send call sites to use `viewModel.send(runtime: ...)`.
+- [x] Do not change visible UI layout.
+- [x] Do not remove old provider construction until runtime wiring is green.
+- [x] Once runtime wiring is proven, stop using `MCPClientProvider` in the app path.
 
 ### Tests To Add
 
-- [ ] Add `testMakeChatRuntimeReturnsProviderRuntimeWhenNoActiveMCPServers`.
-- [ ] Add `testMakeChatRuntimeReturnsAgentRuntimeWhenActiveMCPServersExist`.
-- [ ] Add `testChatViewModelWithAppStateRuntimeExecutesToolLoop`.
+- [x] Add `testMakeChatRuntimeReturnsProviderRuntimeWhenNoActiveMCPServers`.
+- [x] Add `testMakeChatRuntimeReturnsAgentRuntimeWhenActiveMCPServersExist`.
+- [x] Add `testChatViewModelWithAppStateRuntimeExecutesToolLoop`.
 
 ### Focused Validation
 
-- [ ] Run:
+- [x] Run:
 
 ```bash
 xcodebuild test \
@@ -388,7 +388,7 @@ xcodebuild test \
   -only-testing:LLMChatUnitTests/AppStateTests
 ```
 
-- [ ] Run:
+- [x] Run:
 
 ```bash
 xcodebuild test \
@@ -400,10 +400,10 @@ xcodebuild test \
 
 ### Phase Completion Requirements
 
-- [ ] App now selects a runtime instead of relying on the MCP provider wrapper.
-- [ ] Simple conversations use `ProviderChatRuntime`.
-- [ ] MCP-enabled conversations use `AgentRuntime`.
-- [ ] Review diff for accidental unrelated changes.
+- [x] App now selects a runtime instead of relying on the MCP provider wrapper.
+- [x] Simple conversations use `ProviderChatRuntime`.
+- [x] MCP-enabled conversations use `AgentRuntime`.
+- [x] Review diff for accidental unrelated changes.
 - [ ] Commit with `phase N: wire app state to select chat runtime`.
 - [ ] Push the phase commit.
 

@@ -1,0 +1,110 @@
+@testable import LLMChat
+import LLMChatKit
+import XCTest
+
+@MainActor
+final class AgentRuntimeIntegrationTests: XCTestCase {
+    private let configKey = "llmchat_connection_config"
+    private let mcpServersKey = "llmchat_configured_mcp_servers"
+
+    private var server: MockLLMServer?
+    private var serverPort: UInt16?
+
+    override func setUp() async throws {
+        try await super.setUp()
+        clearPersistentState()
+
+        let server = MockLLMServer()
+        let serverPort = try await server.start(onPort: 0)
+        await server.registerRoutes()
+
+        self.server = server
+        self.serverPort = serverPort
+    }
+
+    override func tearDown() async throws {
+        if let server {
+            await server.stop()
+        }
+        clearPersistentState()
+        try await super.tearDown()
+    }
+
+    func testChatViewModelWithAppStateRuntimeExecutesToolLoop() async throws {
+        let serverPort = try XCTUnwrap(serverPort)
+        let serverURL = "http://127.0.0.1:\(serverPort)"
+        let configData = try JSONEncoder().encode(ServerConnectionConfig(serverURL: serverURL))
+        UserDefaults.standard.set(configData, forKey: configKey)
+
+        let server = try XCTUnwrap(server)
+        await server.setChatStreamEventBatches([
+            toolCallStreamEvents,
+            finalAnswerStreamEvents
+        ])
+
+        let appState = AppState()
+        let mcpServer = MCPServerConfig(
+            label: "Weather",
+            transportType: .http,
+            url: "\(serverURL)/mcp",
+            command: "",
+            args: [],
+            environment: [:]
+        )
+
+        appState.updateConfiguredMCPServers([mcpServer])
+        appState.updateMCPServerSelection([mcpServer.id])
+        appState.chatViewModel.selectedModel = "test-model"
+        appState.chatViewModel.inputText = "What is the weather?"
+
+        appState.chatViewModel.send(runtime: appState.makeChatRuntime())
+        try await waitForNotStreaming(appState.chatViewModel)
+
+        XCTAssertEqual(appState.chatViewModel.messages.count, 2)
+
+        let assistant = try XCTUnwrap(appState.chatViewModel.messages.last)
+        XCTAssertEqual(assistant.role, "assistant")
+        XCTAssertTrue(assistant.content.contains("Calling tool: get_weather"))
+        XCTAssertTrue(assistant.content.contains("The weather is Sunny"))
+        XCTAssertNil(appState.chatViewModel.lastError)
+    }
+
+    private var toolCallStreamEvents: [String] {
+        [
+            "data: {\"id\":\"chatcmpl-tool-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"test-model\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\"},\"finish_reason\":null}]}\n\n",
+            "data: {\"id\":\"chatcmpl-tool-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"test-model\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_weather\",\"type\":\"function\",\"function\":{\"name\":\"get_weather\",\"arguments\":\"\"}}]},\"finish_reason\":null}]}\n\n",
+            "data: {\"id\":\"chatcmpl-tool-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"test-model\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"{}\"}}]},\"finish_reason\":null}]}\n\n",
+            "data: {\"id\":\"chatcmpl-tool-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"test-model\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\n",
+            "data: [DONE]\n\n"
+        ]
+    }
+
+    private var finalAnswerStreamEvents: [String] {
+        [
+            "data: {\"id\":\"chatcmpl-tool-2\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"test-model\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\"},\"finish_reason\":null}]}\n\n",
+            "data: {\"id\":\"chatcmpl-tool-2\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"test-model\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"The weather is Sunny\"},\"finish_reason\":null}]}\n\n",
+            "data: {\"id\":\"chatcmpl-tool-2\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"test-model\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\n",
+            "data: [DONE]\n\n"
+        ]
+    }
+
+    private func waitForNotStreaming(_ viewModel: ChatViewModel, timeout: TimeInterval = 10) async throws {
+        let deadline = Date().addingTimeInterval(timeout)
+        while viewModel.isStreaming {
+            if Date() > deadline {
+                XCTFail("Timed out waiting for stream to finish")
+                return
+            }
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+    }
+
+    private func clearPersistentState() {
+        UserDefaults.standard.removeObject(forKey: configKey)
+        UserDefaults.standard.removeObject(forKey: mcpServersKey)
+
+        let keychain = KeychainStore()
+        keychain.delete(for: .anthropicAPIKey)
+        keychain.delete(for: .geminiAPIKey)
+    }
+}

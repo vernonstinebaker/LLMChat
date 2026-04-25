@@ -154,6 +154,39 @@ final class AppStateTests: XCTestCase {
         XCTAssertEqual(appState.currentConversationMCPServers, [server])
     }
 
+    func testMakeChatRuntimeReturnsProviderRuntimeWhenNoActiveMCPServers() {
+        let appState = AppState()
+
+        let runtime = appState.makeChatRuntime()
+        let providerRuntime = runtime as? ProviderChatRuntime
+
+        XCTAssertNotNil(providerRuntime)
+        XCTAssertTrue(providerRuntime?.provider is OpenAICompatibleProvider)
+    }
+
+    func testMakeChatRuntimeReturnsAgentRuntimeWhenActiveMCPServersExist() {
+        let appState = AppState()
+        let server = MCPServerConfig(
+            label: "Weather",
+            transportType: .http,
+            url: "http://localhost:8123/mcp",
+            command: "",
+            args: [],
+            environment: [:]
+        )
+
+        appState.updateConfiguredMCPServers([server])
+        appState.updateMCPServerSelection([server.id])
+
+        let runtime = appState.makeChatRuntime()
+        let agentRuntime = runtime as? AgentRuntime
+
+        XCTAssertNotNil(agentRuntime)
+        XCTAssertTrue(agentRuntime?.base is OpenAICompatibleProvider)
+        XCTAssertTrue(agentRuntime?.toolCatalog is MCPToolCatalog)
+        XCTAssertTrue(agentRuntime?.toolExecutor is MCPToolExecutor)
+    }
+
     private func requireCurrentConversation(in appState: AppState) throws -> ConversationRecord {
         let currentID = try XCTUnwrap(appState.currentConversationID)
         return try XCTUnwrap(appState.conversationStore.conversations.first(where: { $0.id == currentID }))

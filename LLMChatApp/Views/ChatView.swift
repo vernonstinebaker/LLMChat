@@ -395,7 +395,7 @@ struct ChatView: View {
             viewModel.stop()
         } else {
             guard canSend else { return }
-            viewModel.send(provider: appState.activeProvider)
+            viewModel.send(runtime: appState.makeChatRuntime())
         }
     }
 
@@ -406,7 +406,7 @@ struct ChatView: View {
         // Re-send using the last user message as input
         if let lastUser = viewModel.messages.last(where: { $0.role == "user" }) {
             viewModel.inputText = lastUser.content
-            viewModel.send(provider: appState.activeProvider)
+            viewModel.send(runtime: appState.makeChatRuntime())
         }
     }
 

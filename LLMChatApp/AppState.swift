@@ -106,17 +106,21 @@ final class AppState {
     // MARK: - Active Provider
 
     var activeProvider: any ChatProvider {
-        let baseProvider: any ChatProvider = switch config.providerType {
-        case .openAICompatible:
-            openAIProvider
-        case .anthropic:
-            AnthropicProvider(apiKey: anthropicAPIKey)
-        case .gemini:
-            GeminiProvider(apiKey: geminiAPIKey)
-        }
+        makeBaseProvider()
+    }
+
+    func makeChatRuntime() -> any ChatRuntime {
+        let baseProvider = makeBaseProvider()
         let clients = currentConversationMCPServers.compactMap { $0.makeClient() }
-        guard !clients.isEmpty else { return baseProvider }
-        return MCPClientProvider(base: baseProvider, clients: clients)
+        guard !clients.isEmpty else {
+            return ProviderChatRuntime(provider: baseProvider)
+        }
+
+        return AgentRuntime(
+            base: baseProvider,
+            toolCatalog: MCPToolCatalog(clients: clients),
+            toolExecutor: MCPToolExecutor(clients: clients)
+        )
     }
 
     // MARK: - MCP Server Management
@@ -321,6 +325,17 @@ final class AppState {
         Task {
             await loadModels()
             chatViewModel.loadModels(from: availableModels)
+        }
+    }
+
+    private func makeBaseProvider() -> any ChatProvider {
+        switch config.providerType {
+        case .openAICompatible:
+            openAIProvider
+        case .anthropic:
+            AnthropicProvider(apiKey: anthropicAPIKey)
+        case .gemini:
+            GeminiProvider(apiKey: geminiAPIKey)
         }
     }
 

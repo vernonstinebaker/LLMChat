@@ -74,6 +74,7 @@ actor MockLLMServer {
     private var handlers: [String: @Sendable (HTTPRequest) async -> HTTPResponse] = [:]
     private var connections: [NWConnection] = []
     private var chatStreamEvents = TestFixtures.chatCompletionStreamEvents
+    private var chatStreamEventBatches: [[String]] = []
 
     // MARK: - Lifecycle
 
@@ -132,12 +133,18 @@ actor MockLLMServer {
         connections.removeAll()
         handlers.removeAll()
         chatStreamEvents = TestFixtures.chatCompletionStreamEvents
+        chatStreamEventBatches = []
     }
 
     // MARK: - Route Registration
 
     func setChatStreamEvents(_ events: [String]) {
         chatStreamEvents = events
+        chatStreamEventBatches = []
+    }
+
+    func setChatStreamEventBatches(_ batches: [[String]]) {
+        chatStreamEventBatches = batches
     }
 
     func registerRoutes() {
@@ -155,7 +162,7 @@ actor MockLLMServer {
                 return HTTPResponse(status: 503, body: TestFixtures.errorResponseJSON)
             }
             if requestWantsStream(request.body) {
-                let events = await chatStreamEvents
+                let events = await self.nextChatStreamEvents()
                 return HTTPResponse(
                     status: 200,
                     body: events.joined(),
@@ -170,7 +177,7 @@ actor MockLLMServer {
                 return HTTPResponse(status: 503, body: TestFixtures.errorResponseJSON)
             }
             if requestWantsStream(request.body) {
-                let events = await chatStreamEvents
+                let events = await self.nextChatStreamEvents()
                 return HTTPResponse(
                     status: 200,
                     body: events.joined(),
@@ -219,6 +226,14 @@ actor MockLLMServer {
         handler: @escaping @Sendable (HTTPRequest) async -> HTTPResponse
     ) {
         handlers["\(method) \(path)"] = handler
+    }
+
+    private func nextChatStreamEvents() -> [String] {
+        guard !chatStreamEventBatches.isEmpty else {
+            return chatStreamEvents
+        }
+
+        return chatStreamEventBatches.removeFirst()
     }
 
     private nonisolated func requestWantsStream(_ body: Data?) -> Bool {
