@@ -43,7 +43,7 @@ public struct ChatStreamChunk: Sendable {
 
 // MARK: - Chat Usage
 
-public struct ChatUsage: Sendable {
+public struct ChatUsage: Sendable, Equatable {
     public let promptTokens: Int
     public let completionTokens: Int
     public let totalTokens: Int

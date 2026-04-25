@@ -100,9 +100,7 @@ public final class ChatViewModel {
         if !systemPrompt.isEmpty {
             requestMessages.append(ChatMessage(role: "system", content: systemPrompt))
         }
-        requestMessages.append(contentsOf: messages.map {
-            ChatMessage(role: $0.role, content: $0.content)
-        })
+        requestMessages.append(contentsOf: messages)
 
         let request = ChatCompletionRequest(
             model: selectedModel,

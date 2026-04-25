@@ -6,6 +6,21 @@ import XCTest
 
 @MainActor
 final class ChatViewModelUnitTests: XCTestCase {
+    private final class RequestRecorder: @unchecked Sendable {
+        private let lock = NSLock()
+        private var requests: [ChatCompletionRequest] = []
+
+        var lastRequest: ChatCompletionRequest? {
+            lock.withLock { requests.last }
+        }
+
+        func record(_ request: ChatCompletionRequest) {
+            lock.withLock {
+                requests.append(request)
+            }
+        }
+    }
+
     // MARK: - Helpers
 
     private func makeVM(model: String = "test-model") -> ChatViewModel {
@@ -163,6 +178,36 @@ final class ChatViewModelUnitTests: XCTestCase {
         XCTAssertEqual(vm.selectedModel, "existing-model")
     }
 
+    func testSendPreservesExistingTranscriptMetadataInRequest() async throws {
+        let vm = makeVM()
+        let recorder = RequestRecorder()
+        let toolCall = ToolCall(id: "call_1", name: "get_weather", argumentsJSON: #"{"city":"SF"}"#)
+        vm.loadMessages([
+            ChatMessage(role: "assistant", content: "Need weather", reasoningContent: "Thinking...", toolCalls: [toolCall]),
+            ChatMessage(role: "tool", content: #"{"forecast":"Sunny"}"#, toolCallId: "call_1", toolName: "get_weather")
+        ])
+        vm.inputText = "Summarize it"
+
+        let provider = MockProvider(events: [ChatStreamChunk(deltaContent: "Sunny in SF")], onStream: recorder.record)
+        vm.send(provider: provider)
+        try await waitForNotStreaming(vm)
+
+        let request = try XCTUnwrap(recorder.lastRequest)
+        XCTAssertEqual(request.messages.count, 4)
+
+        let assistantMessage = request.messages[1]
+        XCTAssertEqual(assistantMessage.role, "assistant")
+        XCTAssertEqual(assistantMessage.content, "Need weather")
+        XCTAssertEqual(assistantMessage.reasoningContent, "Thinking...")
+        XCTAssertEqual(assistantMessage.toolCalls, [toolCall])
+
+        let toolMessage = request.messages[2]
+        XCTAssertEqual(toolMessage.role, "tool")
+        XCTAssertEqual(toolMessage.content, #"{"forecast":"Sunny"}"#)
+        XCTAssertEqual(toolMessage.toolCallId, "call_1")
+        XCTAssertEqual(toolMessage.toolName, "get_weather")
+    }
+
     // MARK: - ChatMessage Custom ID
 
     func testChatMessageInitWithCustomID() {
@@ -187,9 +232,11 @@ final class ChatViewModelUnitTests: XCTestCase {
 /// In-process provider that yields pre-configured chunks — no network.
 private struct MockProvider: ChatProvider {
     let events: [ChatStreamChunk]
+    var onStream: @Sendable (ChatCompletionRequest) -> Void = { _ in }
 
     func stream(_ request: ChatCompletionRequest) -> AsyncThrowingStream<ChatStreamChunk, Error> {
-        AsyncThrowingStream { continuation in
+        onStream(request)
+        return AsyncThrowingStream { continuation in
             for event in events {
                 continuation.yield(event)
             }
