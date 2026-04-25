@@ -69,6 +69,98 @@ final class AgentRuntimeIntegrationTests: XCTestCase {
         XCTAssertNil(appState.chatViewModel.lastError)
     }
 
+    func testNarratedToolRepairTextNeverAppearsInChat() async throws {
+        let serverPort = try XCTUnwrap(serverPort)
+        let serverURL = "http://127.0.0.1:\(serverPort)"
+        let configData = try JSONEncoder().encode(ServerConnectionConfig(serverURL: serverURL))
+        UserDefaults.standard.set(configData, forKey: configKey)
+
+        let server = try XCTUnwrap(server)
+        await server.setChatStreamEventBatches([
+            narratedToolPlanStreamEvents,
+            toolCallStreamEvents,
+            finalAnswerStreamEvents
+        ])
+
+        let appState = AppState()
+        let mcpServer = MCPServerConfig(
+            label: "Weather",
+            transportType: .http,
+            url: "\(serverURL)/mcp",
+            command: "",
+            args: [],
+            environment: [:]
+        )
+
+        appState.updateConfiguredMCPServers([mcpServer])
+        appState.updateMCPServerSelection([mcpServer.id])
+        appState.chatViewModel.selectedModel = "test-model"
+        appState.chatViewModel.inputText = "What is the weather?"
+
+        appState.chatViewModel.send(runtime: appState.makeChatRuntime())
+        try await waitForNotStreaming(appState.chatViewModel)
+
+        let assistant = try XCTUnwrap(appState.chatViewModel.messages.last)
+        XCTAssertEqual(assistant.role, "assistant")
+        XCTAssertTrue(assistant.content.contains("Calling tool: get_weather"))
+        XCTAssertTrue(assistant.content.contains("The weather is Sunny"))
+        XCTAssertFalse(assistant.content.contains("I'll use get_weather"))
+        XCTAssertFalse(assistant.content.contains(AgentRuntime.narratedToolRepairPrompt))
+        XCTAssertNil(appState.chatViewModel.lastError)
+    }
+
+    func testActiveMCPConversationCanStillReceiveDirectAnswerWithoutToolCall() async throws {
+        let serverPort = try XCTUnwrap(serverPort)
+        let serverURL = "http://127.0.0.1:\(serverPort)"
+        let configData = try JSONEncoder().encode(ServerConnectionConfig(serverURL: serverURL))
+        UserDefaults.standard.set(configData, forKey: configKey)
+
+        let server = try XCTUnwrap(server)
+        await server.setChatStreamEvents(directAnswerStreamEvents)
+
+        let appState = AppState()
+        let mcpServer = MCPServerConfig(
+            label: "Weather",
+            transportType: .http,
+            url: "\(serverURL)/mcp",
+            command: "",
+            args: [],
+            environment: [:]
+        )
+
+        appState.updateConfiguredMCPServers([mcpServer])
+        appState.updateMCPServerSelection([mcpServer.id])
+        appState.chatViewModel.selectedModel = "test-model"
+        appState.chatViewModel.inputText = "Answer directly"
+
+        appState.chatViewModel.send(runtime: appState.makeChatRuntime())
+        try await waitForNotStreaming(appState.chatViewModel)
+
+        let assistant = try XCTUnwrap(appState.chatViewModel.messages.last)
+        XCTAssertEqual(assistant.role, "assistant")
+        XCTAssertEqual(assistant.content, "Here is a direct answer.")
+        XCTAssertFalse(assistant.content.contains("Calling tool:"))
+        XCTAssertNil(appState.chatViewModel.lastError)
+    }
+
+    private var narratedToolPlanStreamEvents: [String] {
+        [
+            "data: {\"id\":\"chatcmpl-tool-plan\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"test-model\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\"},\"finish_reason\":null}]}\n\n",
+            "data: {\"id\":\"chatcmpl-tool-plan\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"test-model\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"I'll use get_weather to check.\"},\"finish_reason\":null}]}\n\n",
+            "data: {\"id\":\"chatcmpl-tool-plan\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"test-model\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\n",
+            "data: [DONE]\n\n"
+        ]
+    }
+
+    private var directAnswerStreamEvents: [String] {
+        [
+            "data: {\"id\":\"chatcmpl-direct\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"test-model\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\"},\"finish_reason\":null}]}\n\n",
+            "data: {\"id\":\"chatcmpl-direct\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"test-model\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Here is a direct answer.\"},\"finish_reason\":null}]}\n\n",
+            "data: {\"id\":\"chatcmpl-direct\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"test-model\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\n",
+            "data: [DONE]\n\n"
+        ]
+    }
+
     private var toolCallStreamEvents: [String] {
         [
             "data: {\"id\":\"chatcmpl-tool-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"test-model\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\"},\"finish_reason\":null}]}\n\n",
