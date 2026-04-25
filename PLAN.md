@@ -413,7 +413,7 @@ xcodebuild test \
 
 ### Goal
 
-- [ ] Port the narrated-tool repair logic from `MCPClientProvider` into `AgentRuntime`.
+- [x] Port the narrated-tool repair logic from `MCPClientProvider` into `AgentRuntime`.
 
 ### Files To Edit
 
@@ -424,25 +424,25 @@ xcodebuild test \
 
 ### Implementation Steps
 
-- [ ] Move narrated-tool detection logic into `AgentRuntime`.
-- [ ] Move the repair prompt constant into `AgentRuntime`.
-- [ ] Preserve one-retry-only behavior.
-- [ ] Use actual runtime tool names when detecting narrated tool plans.
-- [ ] Preserve output buffering so narrated repair text never leaks into visible chat.
-- [ ] Reset repair state after a real tool-call turn.
+- [x] Move narrated-tool detection logic into `AgentRuntime`.
+- [x] Move the repair prompt constant into `AgentRuntime`.
+- [x] Preserve one-retry-only behavior.
+- [x] Use actual runtime tool names when detecting narrated tool plans.
+- [x] Preserve output buffering so narrated repair text never leaks into visible chat.
+- [x] Reset repair state after a real tool-call turn.
 - [ ] After parity is confirmed, stop using `MCPClientProvider` in app flow if not already removed.
 - [ ] Decide whether to keep, adapt, or later delete `MCPClientProvider`.
 
 ### Tests To Add
 
-- [ ] Add `testRetriesWhenAssistantPromisesNamedToolWithoutCallingIt`.
-- [ ] Add `testDoesNotRetryWhenAssistantAnswersDirectly`.
-- [ ] Add `testNarratedRepairTextDoesNotAppearInOutput`.
-- [ ] Add `testRealToolCallDoesNotTriggerRepairRetry`.
+- [x] Add `testRetriesWhenAssistantPromisesNamedToolWithoutCallingIt`.
+- [x] Add `testDoesNotRetryWhenAssistantAnswersDirectly`.
+- [x] Add `testNarratedRepairTextDoesNotAppearInOutput`.
+- [x] Add `testRealToolCallDoesNotTriggerRepairRetry`.
 
 ### Focused Validation
 
-- [ ] Run:
+- [x] Run:
 
 ```bash
 xcodebuild test \
@@ -452,7 +452,7 @@ xcodebuild test \
   -only-testing:LLMChatUnitTests/AgentRuntimeTests
 ```
 
-- [ ] Run:
+- [x] Run:
 
 ```bash
 xcodebuild test \

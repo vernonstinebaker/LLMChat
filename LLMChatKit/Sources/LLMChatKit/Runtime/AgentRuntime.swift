@@ -1,6 +1,12 @@
 import Foundation
 
 public struct AgentRuntime: ChatRuntime {
+    public static let narratedToolRepairPrompt = [
+        "You said you would use a tool. Do not describe the plan again.",
+        "If a tool is needed, call it now.",
+        "Otherwise answer directly without mentioning tool use."
+    ].joined(separator: " ")
+
     public let base: any ChatProvider
     public let toolCatalog: any ToolCatalog
     public let toolExecutor: any ToolExecutor
@@ -34,6 +40,7 @@ public struct AgentRuntime: ChatRuntime {
 
                     var messages = request.messages
                     var iteration = 0
+                    var hasAttemptedNarratedToolRepair = false
 
                     outerLoop: while iteration < maxIterations {
                         if Task.isCancelled { break }
@@ -82,6 +89,16 @@ public struct AgentRuntime: ChatRuntime {
                         if Task.isCancelled { break }
 
                         if toolCalls.isEmpty {
+                            let trimmedContent = assistantContent.trimmingCharacters(in: .whitespacesAndNewlines)
+                            if
+                                !hasAttemptedNarratedToolRepair,
+                                Self.looksLikeNarratedToolPlan(trimmedContent, knownTools: availableTools)
+                            {
+                                hasAttemptedNarratedToolRepair = true
+                                messages.append(ChatMessage(role: "user", content: Self.narratedToolRepairPrompt))
+                                continue
+                            }
+
                             for event in bufferedEvents {
                                 continuation.yield(event)
                             }
@@ -100,6 +117,7 @@ public struct AgentRuntime: ChatRuntime {
                             reasoningContent: assistantReasoning.isEmpty ? nil : assistantReasoning,
                             toolCalls: toolCalls
                         ))
+                        hasAttemptedNarratedToolRepair = false
 
                         for toolCall in toolCalls {
                             if Task.isCancelled { break outerLoop }
@@ -125,6 +143,29 @@ public struct AgentRuntime: ChatRuntime {
             continuation.onTermination = { _ in
                 task.cancel()
             }
+        }
+    }
+
+    private static func looksLikeNarratedToolPlan(_ content: String, knownTools: [ToolDefinition]) -> Bool {
+        guard !content.isEmpty else { return false }
+
+        let lowercasedContent = content.lowercased()
+        let narrationMarkers = [
+            "i'll use",
+            "i will use",
+            "let me use",
+            "i should use",
+            "i need to use",
+            "i can use",
+            "using the"
+        ]
+
+        guard narrationMarkers.contains(where: { lowercasedContent.contains($0) }) else {
+            return false
+        }
+
+        return knownTools.contains { tool in
+            lowercasedContent.contains(tool.name.lowercased())
         }
     }
 }

@@ -371,6 +371,101 @@ final class AgentRuntimeTests: XCTestCase {
         ])
     }
 
+    func testRetriesWhenAssistantPromisesNamedToolWithoutCallingIt() async throws {
+        let tool = makeTool(name: "get_weather")
+        let toolCall = makeToolCall(id: "call_1", name: "get_weather")
+        let provider = MockProvider(steps: [
+            .chunks([ChatStreamChunk(deltaContent: "I'll use the get_weather tool to check that.")]),
+            .chunks([ChatStreamChunk(toolCalls: [toolCall], finishReason: "tool_calls")]),
+            .chunks([ChatStreamChunk(deltaContent: "The weather is Sunny")])
+        ])
+        let runtime = AgentRuntime(
+            base: provider,
+            toolCatalog: MockToolCatalog(tools: [tool]),
+            toolExecutor: MockToolExecutor(resultsByName: ["get_weather": "Sunny"]),
+            maxIterations: 5
+        )
+
+        let events = try await collectEvents(from: runtime)
+        let content = events.compactMap { event -> String? in
+            guard case let .contentDelta(text) = event else { return nil }
+            return text
+        }
+
+        XCTAssertFalse(content.contains("I'll use the get_weather tool to check that."))
+        XCTAssertTrue(content.contains("Calling tool: get_weather"))
+        XCTAssertTrue(content.contains("The weather is Sunny"))
+        XCTAssertEqual(provider.callCount, 3)
+
+        let repairRequest = try XCTUnwrap(provider.requests.dropFirst().first)
+        XCTAssertEqual(repairRequest.messages.last?.role, "user")
+        XCTAssertEqual(repairRequest.messages.last?.content, AgentRuntime.narratedToolRepairPrompt)
+    }
+
+    func testDoesNotRetryWhenAssistantAnswersDirectly() async throws {
+        let tool = makeTool(name: "get_weather")
+        let provider = MockProvider(steps: [
+            .chunks([ChatStreamChunk(deltaContent: "Reddit is buzzing about the meme.")])
+        ])
+        let runtime = AgentRuntime(
+            base: provider,
+            toolCatalog: MockToolCatalog(tools: [tool]),
+            toolExecutor: MockToolExecutor(resultsByName: [:]),
+            maxIterations: 3
+        )
+
+        let events = try await collectEvents(from: runtime)
+
+        XCTAssertEqual(events, [.contentDelta("Reddit is buzzing about the meme.")])
+        XCTAssertEqual(provider.callCount, 1)
+    }
+
+    func testNarratedRepairTextDoesNotAppearInOutput() async throws {
+        let tool = makeTool(name: "get_weather")
+        let provider = MockProvider(steps: [
+            .chunks([ChatStreamChunk(deltaContent: "I'll use the get_weather tool to check that.")]),
+            .chunks([ChatStreamChunk(deltaContent: "Direct answer after retry")])
+        ])
+        let runtime = AgentRuntime(
+            base: provider,
+            toolCatalog: MockToolCatalog(tools: [tool]),
+            toolExecutor: MockToolExecutor(resultsByName: [:]),
+            maxIterations: 3
+        )
+
+        let events = try await collectEvents(from: runtime)
+        let content = events.compactMap { event -> String? in
+            guard case let .contentDelta(text) = event else { return nil }
+            return text
+        }
+
+        XCTAssertFalse(content.contains("I'll use the get_weather tool to check that."))
+        XCTAssertFalse(content.contains(AgentRuntime.narratedToolRepairPrompt))
+        XCTAssertEqual(content, ["Direct answer after retry"])
+    }
+
+    func testRealToolCallDoesNotTriggerRepairRetry() async throws {
+        let tool = makeTool(name: "get_weather")
+        let toolCall = makeToolCall(id: "call_1", name: "get_weather")
+        let provider = MockProvider(steps: [
+            .chunks([ChatStreamChunk(toolCalls: [toolCall], finishReason: "tool_calls")]),
+            .chunks([ChatStreamChunk(deltaContent: "The weather is Sunny")])
+        ])
+        let runtime = AgentRuntime(
+            base: provider,
+            toolCatalog: MockToolCatalog(tools: [tool]),
+            toolExecutor: MockToolExecutor(resultsByName: ["get_weather": "Sunny"]),
+            maxIterations: 3
+        )
+
+        _ = try await collectEvents(from: runtime)
+
+        XCTAssertEqual(provider.callCount, 2)
+        XCTAssertFalse(provider.requests.contains {
+            $0.messages.last?.content == AgentRuntime.narratedToolRepairPrompt
+        })
+    }
+
     func testPropagatesProviderThrownError() async throws {
         let tool = makeTool(name: "get_weather")
         let provider = MockProvider(steps: [.error(TestError.boom)])
