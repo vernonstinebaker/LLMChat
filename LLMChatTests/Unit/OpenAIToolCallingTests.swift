@@ -44,6 +44,25 @@ final class OpenAIToolCallingTests: XCTestCase {
         return chunks
     }
 
+    private func captureRequestBodyJSON(
+        for request: ChatCompletionRequest
+    ) async throws -> [String: JSONValue] {
+        let capture = MockURLProtocol.RequestCapture()
+        let response = MockURLProtocol.makeResponse(
+            urlString: Self.baseURLString + "/chat/completions",
+            status: 200
+        )
+        MockURLProtocol.requestHandler = { req in
+            capture.request = req
+            return (response, "data: [DONE]\n".data(using: .utf8))
+        }
+
+        _ = try await collectChunks(from: makeProvider(), request: request)
+
+        let body = try XCTUnwrap(capture.request?.httpBody)
+        return try JSONDecoder().decode([String: JSONValue].self, from: body)
+    }
+
     private func makeRequest(tools: [ToolDefinition]? = nil) -> ChatCompletionRequest {
         ChatCompletionRequest(
             model: "gpt-4o",
@@ -136,26 +155,79 @@ final class OpenAIToolCallingTests: XCTestCase {
     }
 
     func testIncludeReasoningEncodedInRequest() async throws {
-        let capture = MockURLProtocol.RequestCapture()
-        let response = MockURLProtocol.makeResponse(
-            urlString: Self.baseURLString + "/chat/completions",
-            status: 200
-        )
-        MockURLProtocol.requestHandler = { req in
-            capture.request = req
-            return (response, "data: [DONE]\n".data(using: .utf8))
-        }
-
         let request = ChatCompletionRequest(
             model: "gpt-4o",
             messages: [ChatMessage(role: "user", content: "Hello")],
             includeReasoning: true
         )
-        _ = try await collectChunks(from: makeProvider(), request: request)
-
-        let body = try XCTUnwrap(capture.request?.httpBody)
-        let json = try JSONDecoder().decode([String: JSONValue].self, from: body)
+        let json = try await captureRequestBodyJSON(for: request)
         XCTAssertEqual(json["include_reasoning"], .bool(true))
+    }
+
+    func testAssistantToolCallRoundTripsThroughTranscript() async throws {
+        let assistantToolMessage = ChatMessage(
+            role: "assistant",
+            content: "Let me check.",
+            toolCalls: [ToolCall(
+                id: "call_123",
+                name: "get_weather",
+                argumentsJSON: #"{"location":"San Francisco"}"#
+            )]
+        )
+        let request = ChatCompletionRequest(
+            model: "gpt-4o",
+            messages: [
+                ChatMessage(role: "user", content: "Weather?"),
+                assistantToolMessage
+            ]
+        )
+
+        let json = try await captureRequestBodyJSON(for: request)
+        guard
+            case let .array(messages) = json["messages"],
+            messages.count == 2,
+            case let .object(assistant) = messages[1],
+            case let .array(toolCalls) = assistant["tool_calls"],
+            case let .object(toolCall) = toolCalls.first,
+            case let .object(function) = toolCall["function"]
+        else {
+            return XCTFail("Expected assistant tool-call message in request body")
+        }
+
+        XCTAssertEqual(assistant["role"], .string("assistant"))
+        XCTAssertEqual(assistant["content"], .string("Let me check."))
+        XCTAssertEqual(toolCall["id"], .string("call_123"))
+        XCTAssertEqual(function["name"], .string("get_weather"))
+        XCTAssertEqual(function["arguments"], .string(#"{"location":"San Francisco"}"#))
+    }
+
+    func testToolResultPreservesToolNameWhenPresent() async throws {
+        let request = ChatCompletionRequest(
+            model: "gpt-4o",
+            messages: [
+                ChatMessage(role: "user", content: "Weather?"),
+                ChatMessage(
+                    role: "tool",
+                    content: "Sunny, 72F",
+                    toolCallId: "call_123",
+                    toolName: "get_weather"
+                )
+            ]
+        )
+
+        let json = try await captureRequestBodyJSON(for: request)
+        guard
+            case let .array(messages) = json["messages"],
+            messages.count == 2,
+            case let .object(tool) = messages[1]
+        else {
+            return XCTFail("Expected tool result message in request body")
+        }
+
+        XCTAssertEqual(tool["role"], .string("tool"))
+        XCTAssertEqual(tool["content"], .string("Sunny, 72F"))
+        XCTAssertEqual(tool["tool_call_id"], .string("call_123"))
+        XCTAssertEqual(tool["tool_name"], .string("get_weather"))
     }
 
     // MARK: - Tool result message encoding

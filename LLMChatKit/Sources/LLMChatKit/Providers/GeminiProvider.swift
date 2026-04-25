@@ -217,9 +217,8 @@ private struct GeminiContent: Encodable {
     }
 
     init(_ msg: ChatMessage) {
-        let geminiRole = msg.role == "assistant" ? "model" : msg.role
-        role = geminiRole
         if msg.role == "tool", let toolCallId = msg.toolCallId {
+            role = "user"
             // Tool result → functionResponse part
             let resultValue: [String: JSONValue] = ["result": .string(msg.content)]
             // Use toolName if available, fall back to toolCallId for Gemini compatibility
@@ -231,12 +230,14 @@ private struct GeminiContent: Encodable {
                 )
             )]
         } else if msg.role == "assistant", let tcs = msg.toolCalls, !tcs.isEmpty {
+            role = "model"
             // Assistant function call echo (needed for multi-turn)
             parts = tcs.map { tc in
                 let argsValue = JSONValue.parseObject(from: tc.argumentsJSON)
                 return GeminiPart(functionCall: GeminiFunctionCallPart(name: tc.name, args: argsValue))
             }
         } else {
+            role = msg.role == "assistant" ? "model" : msg.role
             parts = [GeminiPart(text: msg.content)]
         }
     }

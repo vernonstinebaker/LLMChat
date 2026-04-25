@@ -45,6 +45,25 @@ final class GeminiToolCallingTests: XCTestCase {
         return chunks
     }
 
+    private func captureRequestBodyJSON(
+        for request: ChatCompletionRequest
+    ) async throws -> [String: JSONValue] {
+        let capture = MockURLProtocol.RequestCapture()
+        let response = MockURLProtocol.makeResponse(
+            urlString: Self.baseURLString + "/models/gemini-2.0-flash:streamGenerateContent",
+            status: 200
+        )
+        MockURLProtocol.requestHandler = { req in
+            capture.request = req
+            return (response, "data: {}\n".data(using: .utf8))
+        }
+
+        _ = try await collectChunks(from: makeProvider(), request: request)
+
+        let body = try XCTUnwrap(capture.request?.httpBody)
+        return try JSONDecoder().decode([String: JSONValue].self, from: body)
+    }
+
     private func makeRequest(tools: [ToolDefinition]? = nil) -> ChatCompletionRequest {
         ChatCompletionRequest(
             model: "gemini-2.0-flash",
@@ -114,5 +133,54 @@ final class GeminiToolCallingTests: XCTestCase {
         }
         XCTAssertEqual(decl["name"], .string("get_weather"))
         XCTAssertNotNil(decl["parameters"])
+    }
+
+    func testToolResultRequiresAndPreservesToolName() async throws {
+        let request = ChatCompletionRequest(
+            model: "gemini-2.0-flash",
+            messages: [
+                ChatMessage(role: "user", content: "Weather?"),
+                ChatMessage(
+                    role: "tool",
+                    content: "Sunny, 72F",
+                    toolCallId: "call_weather_1",
+                    toolName: "get_weather"
+                )
+            ]
+        )
+
+        let json = try await captureRequestBodyJSON(for: request)
+        guard
+            case let .array(contents) = json["contents"],
+            contents.count == 2,
+            case let .object(toolResponseTurn) = contents[1],
+            case let .array(parts) = toolResponseTurn["parts"],
+            case let .object(part) = parts.first,
+            case let .object(functionResponse) = part["functionResponse"],
+            case let .object(response) = functionResponse["response"]
+        else {
+            return XCTFail("Expected Gemini functionResponse request body")
+        }
+
+        XCTAssertEqual(toolResponseTurn["role"], .string("user"))
+        XCTAssertEqual(functionResponse["name"], .string("get_weather"))
+        XCTAssertEqual(response["result"], .string("Sunny, 72F"))
+    }
+
+    func testSimpleResponsePathUnaffectedByToolSupport() async throws {
+        respond(body: """
+        data: {"candidates":[{"content":{"parts":[{"text":"No tool needed."}],"role":"model"},"finishReason":"STOP"}]}
+
+        """)
+
+        let tools = [ToolDefinition(
+            name: "get_weather",
+            description: "Get weather",
+            inputSchema: ["type": "object"]
+        )]
+        let chunks = try await collectChunks(from: makeProvider(), request: makeRequest(tools: tools))
+
+        XCTAssertTrue(chunks.allSatisfy { $0.toolCalls == nil })
+        XCTAssertTrue(chunks.contains { $0.deltaContent == "No tool needed." })
     }
 }
