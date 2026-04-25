@@ -97,6 +97,36 @@ final class ChatViewModelUnitTests: XCTestCase {
         XCTAssertTrue(vm.inputText.isEmpty)
     }
 
+    func testSendRuntimeAppendsUserMessage() async throws {
+        let vm = makeVM()
+        vm.inputText = "Hi"
+        let runtime = MockRuntime(events: [
+            .contentDelta("Hello"),
+            .contentDelta("!")
+        ])
+
+        vm.send(runtime: runtime)
+        try await waitForNotStreaming(vm)
+
+        XCTAssertEqual(vm.messages.first?.role, "user")
+        XCTAssertEqual(vm.messages.first?.content, "Hi")
+    }
+
+    func testSendRuntimeAppendsAssistantReply() async throws {
+        let vm = makeVM()
+        vm.inputText = "Hello"
+        let runtime = MockRuntime(events: [
+            .contentDelta("Hi there!")
+        ])
+
+        vm.send(runtime: runtime)
+        try await waitForNotStreaming(vm)
+
+        let assistant = vm.messages.last
+        XCTAssertEqual(assistant?.role, "assistant")
+        XCTAssertEqual(assistant?.content, "Hi there!")
+    }
+
     // MARK: - Structured Reasoning
 
     func testStructuredReasoningPopulatesReasoningContent() async throws {
@@ -114,6 +144,23 @@ final class ChatViewModelUnitTests: XCTestCase {
         XCTAssertEqual(assistant?.reasoningContent, "step 1 step 2")
     }
 
+    func testSendRuntimeHandlesStructuredReasoning() async throws {
+        let vm = makeVM()
+        vm.inputText = "What is 2+2?"
+        let runtime = MockRuntime(events: [
+            .reasoningDelta("step 1"),
+            .reasoningDelta(" step 2"),
+            .contentDelta("4")
+        ])
+
+        vm.send(runtime: runtime)
+        try await waitForNotStreaming(vm)
+
+        let assistant = vm.messages.last
+        XCTAssertEqual(assistant?.content, "4")
+        XCTAssertEqual(assistant?.reasoningContent, "step 1 step 2")
+    }
+
     // MARK: - Error Chunk
 
     func testServerErrorChunkAppendsWarning() async throws {
@@ -126,6 +173,20 @@ final class ChatViewModelUnitTests: XCTestCase {
         try await waitForNotStreaming(vm)
         XCTAssertTrue(vm.messages.last?.content.contains("Rate limit exceeded") == true)
         XCTAssertNotNil(vm.lastError)
+    }
+
+    func testSendRuntimeHandlesErrorEvent() async throws {
+        let vm = makeVM()
+        vm.inputText = "Hello"
+        let runtime = MockRuntime(events: [
+            .error("Rate limit exceeded")
+        ])
+
+        vm.send(runtime: runtime)
+        try await waitForNotStreaming(vm)
+
+        XCTAssertTrue(vm.messages.last?.content.contains("Rate limit exceeded") == true)
+        XCTAssertEqual(vm.lastError, "Rate limit exceeded")
     }
 
     // MARK: - Token Count
@@ -208,6 +269,22 @@ final class ChatViewModelUnitTests: XCTestCase {
         XCTAssertEqual(toolMessage.toolName, "get_weather")
     }
 
+    func testSendProviderStillWorksViaRuntimeAdapter() async throws {
+        let vm = makeVM()
+        vm.inputText = "Hello"
+        let provider = MockProvider(events: [
+            ChatStreamChunk(deltaReasoning: "Thinking..."),
+            ChatStreamChunk(deltaContent: "Hi through runtime")
+        ])
+
+        vm.send(provider: provider)
+        try await waitForNotStreaming(vm)
+
+        let assistant = vm.messages.last
+        XCTAssertEqual(assistant?.content, "Hi through runtime")
+        XCTAssertEqual(assistant?.reasoningContent, "Thinking...")
+    }
+
     // MARK: - ChatMessage Custom ID
 
     func testChatMessageInitWithCustomID() {
@@ -235,6 +312,21 @@ private struct MockProvider: ChatProvider {
     var onStream: @Sendable (ChatCompletionRequest) -> Void = { _ in }
 
     func stream(_ request: ChatCompletionRequest) -> AsyncThrowingStream<ChatStreamChunk, Error> {
+        onStream(request)
+        return AsyncThrowingStream { continuation in
+            for event in events {
+                continuation.yield(event)
+            }
+            continuation.finish()
+        }
+    }
+}
+
+private struct MockRuntime: ChatRuntime {
+    let events: [ChatRuntimeEvent]
+    var onStream: @Sendable (ChatCompletionRequest) -> Void = { _ in }
+
+    func stream(_ request: ChatCompletionRequest) -> AsyncThrowingStream<ChatRuntimeEvent, Error> {
         onStream(request)
         return AsyncThrowingStream { continuation in
             for event in events {

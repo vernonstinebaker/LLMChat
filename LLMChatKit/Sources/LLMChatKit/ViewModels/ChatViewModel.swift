@@ -82,6 +82,11 @@ public final class ChatViewModel {
 
     /// Send the current `inputText` using `provider` and stream the reply.
     public func send(provider: any ChatProvider) {
+        send(runtime: ProviderChatRuntime(provider: provider))
+    }
+
+    /// Send the current `inputText` using `runtime` and stream the reply.
+    public func send(runtime: any ChatRuntime) {
         guard
             !inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
             !selectedModel.isEmpty,
@@ -122,31 +127,18 @@ public final class ChatViewModel {
             var errorChunkReceived = false
 
             do {
-                for try await chunk in provider.stream(request) {
+                eventLoop: for try await event in runtime.stream(request) {
                     if Task.isCancelled || !isActiveStream(streamID) { break }
-
-                    // Server-reported error
-                    if let errMsg = chunk.errorMessage {
-                        guard isActiveStream(streamID) else { break }
-                        streamingContent = ""
-                        streamState.reset()
-                        messages.append(ChatMessage(role: "assistant", content: "⚠️ \(errMsg)"))
-                        lastError = errMsg
-                        errorChunkReceived = true
-                        break
-                    }
 
                     guard isActiveStream(streamID) else { break }
 
-                    // Structured reasoning delta
-                    if let reasoning = chunk.deltaReasoning, !reasoning.isEmpty {
+                    switch event {
+                    case let .reasoningDelta(reasoning) where !reasoning.isEmpty:
                         streamState.isUsingStructuredReasoning = true
                         streamState.reasoning += reasoning
                         streamingContent = streamState.reasoning
-                    }
 
-                    // Content delta
-                    if let content = chunk.deltaContent, !content.isEmpty {
+                    case let .contentDelta(content) where !content.isEmpty:
                         if accumulated.count < maxAccumulated {
                             accumulated += content
                         }
@@ -159,15 +151,25 @@ public final class ChatViewModel {
                         } else {
                             streamingContent = accumulated
                         }
-                    }
 
-                    // Token usage
-                    if let usage = chunk.usage {
+                    case let .usage(usage):
                         tokenCount = TokenCount(
                             prompt: usage.promptTokens,
                             completion: usage.completionTokens,
                             total: usage.totalTokens
                         )
+
+                    case let .error(errMsg):
+                        guard isActiveStream(streamID) else { break }
+                        streamingContent = ""
+                        streamState.reset()
+                        messages.append(ChatMessage(role: "assistant", content: "⚠️ \(errMsg)"))
+                        lastError = errMsg
+                        errorChunkReceived = true
+                        break eventLoop
+
+                    default:
+                        continue
                     }
                 }
 
