@@ -8,8 +8,8 @@ Use it as a strict execution sequence.
 
 - [ ] Keep `LLMChatKit` free of SwiftUI and UIKit imports.
 - [ ] Keep `ChatViewModel` as `@MainActor @Observable`.
-- [ ] Keep `ChatViewModel.send(provider:)` public and working.
-- [ ] Add `ChatViewModel.send(runtime:)` without removing the provider path.
+- [x] Keep `ChatViewModel.send(provider:)` public and working.
+- [x] Add `ChatViewModel.send(runtime:)` without removing the provider path.
 - [ ] Preserve `ChatMessage.reasoningContent`, `toolCalls`, `toolCallId`, and `toolName` end-to-end.
 - [ ] Do not make broad UI changes unless tests prove they are required.
 - [ ] Do not delete `MCPClientProvider` until the app no longer depends on it and replacement tests are green.
@@ -44,32 +44,32 @@ Do not redo those items unless a later phase requires touching the same code.
 
 ## Target Architecture
 
-- [ ] Introduce `ChatRuntime` as the generic runtime abstraction.
-- [ ] Introduce `ProviderChatRuntime` as the simple adapter over `ChatProvider`.
-- [ ] Introduce `AgentRuntime` as the tool-orchestration runtime.
-- [ ] Introduce `ToolCatalog` for tool discovery.
-- [ ] Introduce `ToolExecutor` for tool execution.
-- [ ] Introduce `MCPToolCatalog` for tool discovery from MCP clients.
-- [ ] Introduce `MCPToolExecutor` for tool execution through MCP clients.
+- [x] Introduce `ChatRuntime` as the generic runtime abstraction.
+- [x] Introduce `ProviderChatRuntime` as the simple adapter over `ChatProvider`.
+- [x] Introduce `AgentRuntime` as the tool-orchestration runtime.
+- [x] Introduce `ToolCatalog` for tool discovery.
+- [x] Introduce `ToolExecutor` for tool execution.
+- [x] Introduce `MCPToolCatalog` for tool discovery from MCP clients.
+- [x] Introduce `MCPToolExecutor` for tool execution through MCP clients.
 - [ ] Introduce `AppState.makeChatRuntime(...)` for runtime selection.
 
 ## Recommended New Files
 
-- [ ] `LLMChatKit/Sources/LLMChatKit/Runtime/ChatRuntime.swift`
-- [ ] `LLMChatKit/Sources/LLMChatKit/Runtime/ProviderChatRuntime.swift`
-- [ ] `LLMChatKit/Sources/LLMChatKit/Runtime/ToolCatalog.swift`
-- [ ] `LLMChatKit/Sources/LLMChatKit/Runtime/ToolExecutor.swift`
-- [ ] `LLMChatKit/Sources/LLMChatKit/Runtime/MCPToolCatalog.swift`
-- [ ] `LLMChatKit/Sources/LLMChatKit/Runtime/MCPToolExecutor.swift`
-- [ ] `LLMChatKit/Sources/LLMChatKit/Runtime/AgentRuntime.swift`
-- [ ] `LLMChatTests/Unit/ProviderChatRuntimeTests.swift`
-- [ ] `LLMChatTests/Unit/AgentRuntimeTests.swift`
-- [ ] `LLMChatTests/Unit/MCPToolRuntimeTests.swift`
+- [x] `LLMChatKit/Sources/LLMChatKit/Runtime/ChatRuntime.swift`
+- [x] `LLMChatKit/Sources/LLMChatKit/Runtime/ProviderChatRuntime.swift`
+- [x] `LLMChatKit/Sources/LLMChatKit/Runtime/ToolCatalog.swift`
+- [x] `LLMChatKit/Sources/LLMChatKit/Runtime/ToolExecutor.swift`
+- [x] `LLMChatKit/Sources/LLMChatKit/Runtime/MCPToolCatalog.swift`
+- [x] `LLMChatKit/Sources/LLMChatKit/Runtime/MCPToolExecutor.swift`
+- [x] `LLMChatKit/Sources/LLMChatKit/Runtime/AgentRuntime.swift`
+- [x] `LLMChatTests/Unit/ProviderChatRuntimeTests.swift`
+- [x] `LLMChatTests/Unit/AgentRuntimeTests.swift`
+- [x] `LLMChatTests/Unit/MCPToolRuntimeTests.swift`
 - [ ] `LLMChatTests/Integration/AgentRuntimeIntegrationTests.swift`
 
 ## Minimal Runtime Contract
 
-- [ ] Start with this minimal runtime contract:
+- [x] Start with this minimal runtime contract:
 
 ```swift
 public enum ChatRuntimeEvent: Sendable, Equatable {
@@ -111,23 +111,23 @@ public protocol ChatRuntime: Sendable {
 
 ### Implementation Steps
 
-- [ ] Define `ChatRuntimeEvent`.
-- [ ] Define `ChatRuntime`.
-- [ ] Implement `ProviderChatRuntime` as a thin wrapper over `any ChatProvider`.
-- [ ] Map `deltaReasoning` to `.reasoningDelta`.
-- [ ] Map `deltaContent` to `.contentDelta`.
-- [ ] Map `usage` to `.usage`.
-- [ ] Map `errorMessage` to `.error`.
-- [ ] Do not add tool-loop logic here.
-- [ ] Do not change `ChatViewModel` in this phase.
+- [x] Define `ChatRuntimeEvent`.
+- [x] Define `ChatRuntime`.
+- [x] Implement `ProviderChatRuntime` as a thin wrapper over `any ChatProvider`.
+- [x] Map `deltaReasoning` to `.reasoningDelta`.
+- [x] Map `deltaContent` to `.contentDelta`.
+- [x] Map `usage` to `.usage`.
+- [x] Map `errorMessage` to `.error`.
+- [x] Do not add tool-loop logic here.
+- [x] Do not change `ChatViewModel` in this phase.
 
 ### Tests To Add
 
-- [ ] Add `testForwardsContentDeltasInOrder`.
-- [ ] Add `testForwardsReasoningDeltasInOrder`.
-- [ ] Add `testForwardsUsage`.
-- [ ] Add `testForwardsErrorChunkAsRuntimeErrorEvent`.
-- [ ] Add `testForwardsMixedReasoningAndContentWithoutDroppingEither`.
+- [x] Add `testForwardsContentDeltasInOrder`.
+- [x] Add `testForwardsReasoningDeltasInOrder`.
+- [x] Add `testForwardsUsage`.
+- [x] Add `testForwardsErrorChunkAsRuntimeErrorEvent`.
+- [x] Add `testForwardsMixedReasoningAndContentWithoutDroppingEither`.
 
 ### Focused Validation
 
@@ -143,12 +143,12 @@ xcodebuild test \
 
 ### Phase Completion Requirements
 
-- [ ] New runtime files compile.
-- [ ] Provider runtime unit tests pass.
-- [ ] No app behavior has changed.
-- [ ] Review diff for accidental unrelated changes.
-- [ ] Commit with `phase N: add runtime contract and provider adapter`.
-- [ ] Push the phase commit.
+- [x] New runtime files compile.
+- [x] Provider runtime unit tests pass.
+- [x] No app behavior has changed.
+- [x] Review diff for accidental unrelated changes.
+- [x] Commit with `phase N: add runtime contract and provider adapter`.
+- [x] Push the phase commit.
 
 ---
 
@@ -165,25 +165,25 @@ xcodebuild test \
 
 ### Implementation Steps
 
-- [ ] Add `public func send(runtime: any ChatRuntime)`.
-- [ ] Keep `public func send(provider: any ChatProvider)`.
-- [ ] Make `send(provider:)` create a `ProviderChatRuntime` and delegate.
-- [ ] Reuse the existing request-building code.
-- [ ] Reuse the existing stream-state and finalization logic.
-- [ ] Replace direct iteration over `provider.stream(request)` with iteration over `runtime.stream(request)`.
-- [ ] Map runtime events onto the same view-model state transitions used today.
-- [ ] Do not change `finalizeStructuredMessage()` behavior.
-- [ ] Do not change `finalizeCompatibilityMessage()` behavior.
-- [ ] Do not change `ChatView.swift` in this phase.
+- [x] Add `public func send(runtime: any ChatRuntime)`.
+- [x] Keep `public func send(provider: any ChatProvider)`.
+- [x] Make `send(provider:)` create a `ProviderChatRuntime` and delegate.
+- [x] Reuse the existing request-building code.
+- [x] Reuse the existing stream-state and finalization logic.
+- [x] Replace direct iteration over `provider.stream(request)` with iteration over `runtime.stream(request)`.
+- [x] Map runtime events onto the same view-model state transitions used today.
+- [x] Do not change `finalizeStructuredMessage()` behavior.
+- [x] Do not change `finalizeCompatibilityMessage()` behavior.
+- [x] Do not change `ChatView.swift` in this phase.
 
 ### Tests To Add
 
-- [ ] Add `testSendRuntimeAppendsUserMessage`.
-- [ ] Add `testSendRuntimeAppendsAssistantReply`.
-- [ ] Add `testSendRuntimeHandlesStructuredReasoning`.
-- [ ] Add `testSendRuntimeHandlesErrorEvent`.
-- [ ] Add `testSendProviderStillWorksViaRuntimeAdapter`.
-- [ ] Add a minimal `MockRuntime` helper.
+- [x] Add `testSendRuntimeAppendsUserMessage`.
+- [x] Add `testSendRuntimeAppendsAssistantReply`.
+- [x] Add `testSendRuntimeHandlesStructuredReasoning`.
+- [x] Add `testSendRuntimeHandlesErrorEvent`.
+- [x] Add `testSendProviderStillWorksViaRuntimeAdapter`.
+- [x] Add a minimal `MockRuntime` helper.
 
 ### Focused Validation
 
@@ -209,12 +209,12 @@ xcodebuild test \
 
 ### Phase Completion Requirements
 
-- [ ] Existing `ChatViewModel` behavior is preserved.
-- [ ] New runtime-path tests pass.
-- [ ] Existing UI bubble tests still pass.
-- [ ] Review diff for accidental unrelated changes.
-- [ ] Commit with `phase N: move chat view model onto runtime consumption`.
-- [ ] Push the phase commit.
+- [x] Existing `ChatViewModel` behavior is preserved.
+- [x] New runtime-path tests pass.
+- [x] Existing UI bubble tests still pass.
+- [x] Review diff for accidental unrelated changes.
+- [x] Commit with `phase N: move chat view model onto runtime consumption`.
+- [x] Push the phase commit.
 
 ---
 
@@ -226,30 +226,30 @@ xcodebuild test \
 
 ### Files To Create Or Edit
 
-- [ ] Create `LLMChatKit/Sources/LLMChatKit/Runtime/ToolCatalog.swift`.
-- [ ] Create `LLMChatKit/Sources/LLMChatKit/Runtime/ToolExecutor.swift`.
-- [ ] Create `LLMChatKit/Sources/LLMChatKit/Runtime/MCPToolCatalog.swift`.
-- [ ] Create `LLMChatKit/Sources/LLMChatKit/Runtime/MCPToolExecutor.swift`.
-- [ ] Create `LLMChatTests/Unit/MCPToolRuntimeTests.swift`.
+- [x] Create `LLMChatKit/Sources/LLMChatKit/Runtime/ToolCatalog.swift`.
+- [x] Create `LLMChatKit/Sources/LLMChatKit/Runtime/ToolExecutor.swift`.
+- [x] Create `LLMChatKit/Sources/LLMChatKit/Runtime/MCPToolCatalog.swift`.
+- [x] Create `LLMChatKit/Sources/LLMChatKit/Runtime/MCPToolExecutor.swift`.
+- [x] Create `LLMChatTests/Unit/MCPToolRuntimeTests.swift`.
 
 ### Implementation Steps
 
-- [ ] Add `ToolCatalog`.
-- [ ] Add `ToolExecutor`.
-- [ ] Implement `MCPToolCatalog` over `[MCPClient]`.
-- [ ] Implement `MCPToolExecutor` over `[MCPClient]`.
-- [ ] Preserve current first-match-by-tool-name behavior.
-- [ ] Keep the first discovered definition for duplicate tool names.
-- [ ] Return the same JSON error string used today when a tool is missing.
-- [ ] Do not wire these seams into app flow yet.
-- [ ] Do not change `MCPClientProvider` yet.
+- [x] Add `ToolCatalog`.
+- [x] Add `ToolExecutor`.
+- [x] Implement `MCPToolCatalog` over `[MCPClient]`.
+- [x] Implement `MCPToolExecutor` over `[MCPClient]`.
+- [x] Preserve current first-match-by-tool-name behavior.
+- [x] Keep the first discovered definition for duplicate tool names.
+- [x] Return the same JSON error string used today when a tool is missing.
+- [x] Do not wire these seams into app flow yet.
+- [x] Do not change `MCPClientProvider` yet.
 
 ### Tests To Add
 
-- [ ] Add `testCatalogAggregatesToolsAcrossClients`.
-- [ ] Add `testCatalogKeepsFirstDefinitionForDuplicateToolNames`.
-- [ ] Add `testExecutorRoutesToolCallToMatchingClient`.
-- [ ] Add `testExecutorReturnsErrorStringForUnknownTool`.
+- [x] Add `testCatalogAggregatesToolsAcrossClients`.
+- [x] Add `testCatalogKeepsFirstDefinitionForDuplicateToolNames`.
+- [x] Add `testExecutorRoutesToolCallToMatchingClient`.
+- [x] Add `testExecutorReturnsErrorStringForUnknownTool`.
 
 ### Focused Validation
 
@@ -265,12 +265,12 @@ xcodebuild test \
 
 ### Phase Completion Requirements
 
-- [ ] Tool listing and execution are isolated seams.
-- [ ] No app wiring has changed.
-- [ ] Existing MCP behavior remains intact.
-- [ ] Review diff for accidental unrelated changes.
-- [ ] Commit with `phase N: split MCP tool catalog and execution`.
-- [ ] Push the phase commit.
+- [x] Tool listing and execution are isolated seams.
+- [x] No app wiring has changed.
+- [x] Existing MCP behavior remains intact.
+- [x] Review diff for accidental unrelated changes.
+- [x] Commit with `phase N: split MCP tool catalog and execution`.
+- [x] Push the phase commit.
 
 ---
 
@@ -282,47 +282,47 @@ xcodebuild test \
 
 ### Files To Create Or Edit
 
-- [ ] Create `LLMChatKit/Sources/LLMChatKit/Runtime/AgentRuntime.swift`.
-- [ ] Create `LLMChatTests/Unit/AgentRuntimeTests.swift`.
+- [x] Create `LLMChatKit/Sources/LLMChatKit/Runtime/AgentRuntime.swift`.
+- [x] Create `LLMChatTests/Unit/AgentRuntimeTests.swift`.
 
 ### Implementation Steps
 
-- [ ] Accept `base`, `toolCatalog`, `toolExecutor`, and `maxIterations`.
-- [ ] Fetch available tools when a stream begins.
-- [ ] Fall back to `ProviderChatRuntime` behavior when no tools are available.
-- [ ] Build mutable transcript from `request.messages`.
-- [ ] For each iteration, rebuild request from transcript plus tools.
-- [ ] Stream from the base provider.
-- [ ] Buffer per-turn runtime events.
-- [ ] Accumulate assistant text.
-- [ ] Accumulate emitted tool calls.
-- [ ] If the turn ends without tool calls, flush buffered events and finish.
-- [ ] If the turn ends with tool calls, suppress buffered assistant narration from UI.
-- [ ] Append assistant transcript message with `content` and `toolCalls`.
-- [ ] Emit `Calling tool: <name>` before each tool execution.
-- [ ] Execute each tool call.
-- [ ] Append tool transcript message with `role`, `content`, `toolCallId`, and `toolName`.
-- [ ] Preserve `model`, `maxTokens`, `temperature`, and `includeReasoning`.
-- [ ] Stop at `maxIterations` gracefully.
-- [ ] Preserve cancellation behavior.
+- [x] Accept `base`, `toolCatalog`, `toolExecutor`, and `maxIterations`.
+- [x] Fetch available tools when a stream begins.
+- [x] Fall back to `ProviderChatRuntime` behavior when no tools are available.
+- [x] Build mutable transcript from `request.messages`.
+- [x] For each iteration, rebuild request from transcript plus tools.
+- [x] Stream from the base provider.
+- [x] Buffer per-turn runtime events.
+- [x] Accumulate assistant text.
+- [x] Accumulate emitted tool calls.
+- [x] If the turn ends without tool calls, flush buffered events and finish.
+- [x] If the turn ends with tool calls, suppress buffered assistant narration from UI.
+- [x] Append assistant transcript message with `content` and `toolCalls`.
+- [x] Emit `Calling tool: <name>` before each tool execution.
+- [x] Execute each tool call.
+- [x] Append tool transcript message with `role`, `content`, `toolCallId`, and `toolName`.
+- [x] Preserve `model`, `maxTokens`, `temperature`, and `includeReasoning`.
+- [x] Stop at `maxIterations` gracefully.
+- [x] Preserve cancellation behavior.
 
 ### Tests To Add
 
-- [ ] Add `testFallsBackToSimplePathWhenNoToolsAvailable`.
-- [ ] Add `testExecutesSingleToolCallAndContinuesConversation`.
-- [ ] Add `testExecutesMultipleToolCallsInOneTurn`.
-- [ ] Add `testAppendsAssistantToolCallMessageToTranscript`.
-- [ ] Add `testAppendsToolResultMessageWithToolCallIDAndToolName`.
-- [ ] Add `testSuppressesAssistantNarrationWhenTurnEndsInToolCalls`.
-- [ ] Add `testPassesThroughDirectAnswerWhenNoToolCallIsRequested`.
-- [ ] Add `testStopsAfterMaxIterations`.
-- [ ] Add `testForwardsUsageEvents`.
-- [ ] Add `testPropagatesProviderThrownError`.
-- [ ] Add `testCancellationStopsLoop`.
+- [x] Add `testFallsBackToSimplePathWhenNoToolsAvailable`.
+- [x] Add `testExecutesSingleToolCallAndContinuesConversation`.
+- [x] Add `testExecutesMultipleToolCallsInOneTurn`.
+- [x] Add `testAppendsAssistantToolCallMessageToTranscript`.
+- [x] Add `testAppendsToolResultMessageWithToolCallIDAndToolName`.
+- [x] Add `testSuppressesAssistantNarrationWhenTurnEndsInToolCalls`.
+- [x] Add `testPassesThroughDirectAnswerWhenNoToolCallIsRequested`.
+- [x] Add `testStopsAfterMaxIterations`.
+- [x] Add `testForwardsUsageEvents`.
+- [x] Add `testPropagatesProviderThrownError`.
+- [x] Add `testCancellationStopsLoop`.
 
 ### Focused Validation
 
-- [ ] Run:
+- [x] Run:
 
 ```bash
 xcodebuild test \
@@ -334,10 +334,10 @@ xcodebuild test \
 
 ### Phase Completion Requirements
 
-- [ ] `AgentRuntime` works in isolation.
-- [ ] Tool orchestration behavior is covered by unit tests.
-- [ ] No app wiring has changed yet.
-- [ ] Review diff for accidental unrelated changes.
+- [x] `AgentRuntime` works in isolation.
+- [x] Tool orchestration behavior is covered by unit tests.
+- [x] No app wiring has changed yet.
+- [x] Review diff for accidental unrelated changes.
 - [ ] Commit with `phase N: add agent runtime tool loop`.
 - [ ] Push the phase commit.
 
