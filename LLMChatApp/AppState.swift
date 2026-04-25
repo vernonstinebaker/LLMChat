@@ -191,6 +191,11 @@ final class AppState {
             currentConversationID = conv.id
         }
 
+        if let uiTestSelectedModel = Self.loadUITestSelectedModel() {
+            chatViewModel.selectedModel = uiTestSelectedModel
+            currentConversation?.selectedModel = uiTestSelectedModel
+        }
+
         // Load keychain-backed keys after init properties are set.
         anthropicAPIKey = keychain.retrieve(for: .anthropicAPIKey) ?? ""
         geminiAPIKey = keychain.retrieve(for: .geminiAPIKey) ?? ""
@@ -342,6 +347,8 @@ final class AppState {
 
     private static let configKey = "llmchat_connection_config"
     private static let configuredMCPServersKey = "llmchat_configured_mcp_servers"
+    private static let uiTestServerURLKey = "TEST_SERVER_URL"
+    private static let uiTestSelectedModelKey = "TEST_SELECTED_MODEL"
 
     private func saveConfig() {
         if let data = try? JSONEncoder().encode(config) {
@@ -351,12 +358,30 @@ final class AppState {
 
     static func loadConfig() -> ServerConnectionConfig {
         if
+            CommandLine.arguments.contains("--uitesting"),
+            let overrideURL = ProcessInfo.processInfo.environment[uiTestServerURLKey],
+            !overrideURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        {
+            return ServerConnectionConfig(serverURL: overrideURL)
+        }
+
+        if
             let data = UserDefaults.standard.data(forKey: configKey),
             let cfg = try? JSONDecoder().decode(ServerConnectionConfig.self, from: data)
         {
             return cfg
         }
         return ServerConnectionConfig()
+    }
+
+    private static func loadUITestSelectedModel() -> String? {
+        guard CommandLine.arguments.contains("--uitesting") else { return nil }
+        guard let model = ProcessInfo.processInfo.environment[uiTestSelectedModelKey] else {
+            return nil
+        }
+
+        let trimmed = model.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
     }
 
     private func saveConfiguredMCPServers() {

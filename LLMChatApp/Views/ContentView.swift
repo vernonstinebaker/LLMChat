@@ -99,27 +99,54 @@ struct ContentView: View {
 // MARK: - macOS Root View
 
 #if os(macOS)
+    private enum MacInspectorPane: String, CaseIterable, Identifiable {
+        case integrations
+        case parameters
+
+        var id: Self {
+            self
+        }
+
+        var title: String {
+            switch self {
+            case .integrations: "Integrations"
+            case .parameters: "Parameters"
+            }
+        }
+    }
+
     @MainActor
     private struct MacContentView: View {
         @Environment(AppState.self) private var appState
-        @Environment(\.openSettings) private var openSettings
 
         @State private var showModelPicker = false
         @State private var showInspector = false
+        @State private var inspectorPane: MacInspectorPane = .integrations
 
         var body: some View {
             @Bindable var vm = appState.chatViewModel
 
             NavigationSplitView {
-                MacSidebarView()
+                MacSidebarView(
+                    onNewConversation: { appState.newConversation() }
+                )
+                .navigationSplitViewColumnWidth(min: 250, ideal: 300, max: 360)
             } detail: {
-                ChatView(viewModel: appState.chatViewModel)
+                ChatView(
+                    viewModel: appState.chatViewModel,
+                    onNewConversation: { appState.newConversation() },
+                    onShowConfiguration: { showInspector.toggle() },
+                    onShowIntegrations: {
+                        inspectorPane = .integrations
+                        showInspector = true
+                    }
+                )
             }
             .navigationSplitViewStyle(.balanced)
             .inspector(isPresented: $showInspector) {
                 MacInspectorView(
                     viewModel: appState.chatViewModel,
-                    openSettings: openSettings
+                    selectedPane: $inspectorPane
                 )
             }
             .toolbar {
@@ -131,6 +158,16 @@ struct ContentView: View {
 
                 ToolbarItem(placement: .primaryAction) {
                     Button {
+                        showInspector.toggle()
+                    } label: {
+                        Image(systemName: "slider.horizontal.3")
+                            .foregroundStyle(showInspector ? .primary : .secondary)
+                    }
+                    .help("Configuration")
+                }
+
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
                         appState.newConversation()
                     } label: {
                         Image(systemName: "square.and.pencil")
@@ -138,51 +175,51 @@ struct ContentView: View {
                     .disabled(vm.messages.isEmpty || vm.isStreaming)
                     .help("New Conversation")
                 }
-
-                ToolbarItem(placement: .primaryAction) {
-                    Toggle(isOn: $showInspector) {
-                        Image(systemName: showInspector ? "sidebar.right" : "sidebar.right")
-                    }
-                    .toggleStyle(.button)
-                    .help("Toggle Chat Settings")
-                }
-
-                ToolbarItem(placement: .primaryAction) {
-                    Button {
-                        openSettings()
-                    } label: {
-                        Image(systemName: "gearshape")
-                    }
-                    .help("Settings")
-                }
             }
         }
 
         private func modelToolbarMenu(viewModel vm: ChatViewModel) -> some View {
-            HStack(spacing: 10) {
+            HStack(spacing: 12) {
                 Button {
                     showModelPicker.toggle()
                 } label: {
-                    HStack(spacing: 8) {
-                        Image(systemName: "cpu")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text("Model")
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
-                            Text(
-                                vm.selectedModel.isEmpty
-                                    ? "Select Model"
-                                    : shortModelName(vm.selectedModel)
-                            )
-                            .font(.subheadline)
-                            .foregroundStyle(vm.selectedModel.isEmpty ? .secondary : .primary)
-                            .lineLimit(1)
-                        }
+                    HStack(spacing: 10) {
+                        Text(providerBadgeTitle)
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(.white.opacity(0.82))
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 3)
+                            .background(.white.opacity(0.14), in: Capsule())
+
+                        Text(
+                            vm.selectedModel.isEmpty
+                                ? "Select Model"
+                                : shortModelName(vm.selectedModel)
+                        )
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+
                         Image(systemName: "chevron.down")
-                            .font(.caption2)
-                            .foregroundStyle(.tertiary)
+                            .font(.caption2.weight(.bold))
+                            .foregroundStyle(.white.opacity(0.75))
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 9)
+                    .background(
+                        LinearGradient(
+                            colors: [
+                                Color.accentColor.opacity(0.95),
+                                Color.accentColor.opacity(0.78)
+                            ],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    )
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .strokeBorder(.white.opacity(0.14))
                     }
                 }
                 .buttonStyle(.plain)
@@ -213,6 +250,14 @@ struct ContentView: View {
             }
         }
 
+        private var providerBadgeTitle: String {
+            switch appState.config.providerType {
+            case .openAICompatible: "OpenAI"
+            case .anthropic: "Anthropic"
+            case .gemini: "Gemini"
+            }
+        }
+
         private func shortModelName(_ id: String) -> String {
             id.components(separatedBy: "/").last ?? id
         }
@@ -224,43 +269,98 @@ struct ContentView: View {
     private struct MacInspectorView: View {
         @Environment(AppState.self) private var appState
         @Bindable var viewModel: ChatViewModel
-        @State private var activeServerIDs: [UUID] = []
-        let openSettings: OpenSettingsAction
+        @Binding var selectedPane: MacInspectorPane
+        @State private var editingServer: MCPServerConfig?
+        @State private var pluginFilter = ""
 
         var body: some View {
-            Form {
-                Section("Conversation") {
-                    TextField(
-                        "Optional system prompt…",
-                        text: $viewModel.systemPrompt,
-                        axis: .vertical
-                    )
-                    .lineLimit(3 ... 8)
-                    .padding(.vertical, 2)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    Text("Configuration")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity, alignment: .center)
+
+                    HStack {
+                        Spacer()
+                        Picker("Configuration", selection: $selectedPane) {
+                            ForEach(MacInspectorPane.allCases) { pane in
+                                Text(pane.title)
+                                    .tag(pane)
+                            }
+                        }
+                        .labelsHidden()
+                        .pickerStyle(.segmented)
+                        .frame(width: 220)
+                        Spacer()
+                    }
+
+                    if selectedPane == .integrations {
+                        integrationsPane
+                    } else {
+                        parametersPane
+                    }
+                }
+                .padding(16)
+            }
+            .background(.bar)
+            .inspectorColumnWidth(min: 240, ideal: 280, max: 340)
+            .sheet(item: $editingServer) { server in
+                MCPServerEditView(server: server) { saved in
+                    upsertConfiguredServer(saved)
+                }
+            }
+        }
+
+        private var integrationsPane: some View {
+            VStack(alignment: .leading, spacing: 14) {
+                MacInspectorCard(
+                    title: "Integrations",
+                    subtitle: "Configure reusable MCP servers here. Turn them on per chat from Tools in the composer."
+                ) {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Button {
+                            editingServer = MCPServerConfig()
+                        } label: {
+                            Label("Add Integration", systemImage: "plus")
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.bordered)
+
+                        TextField("Filter integrations…", text: $pluginFilter)
+                            .textFieldStyle(.roundedBorder)
+                    }
                 }
 
-                Section("MCP Tools") {
-                    Label(
-                        "Active Servers: \(activeServers.count)",
-                        systemImage: activeServers.isEmpty ? "wrench.and.screwdriver" : "checkmark.circle"
-                    )
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
-
-                    if activeServers.isEmpty {
-                        ContentUnavailableView(
-                            "No Active MCP Servers",
-                            systemImage: "wrench.and.screwdriver",
-                            description: Text("Activate configured MCP servers for this conversation.")
+                MacInspectorCard(
+                    title: "Configured",
+                    subtitle: filteredConfiguredServers.isEmpty
+                        ? "No configured integrations"
+                        : "\(filteredConfiguredServers.count) integration\(filteredConfiguredServers.count == 1 ? "" : "s")"
+                ) {
+                    if filteredConfiguredServers.isEmpty {
+                        Text(
+                            appState.configuredMCPServers.isEmpty
+                                ? "No integrations configured yet."
+                                : "No integrations match the current filter."
                         )
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     } else {
-                        Section("Active") {
-                            ForEach(activeServers) { server in
+                        VStack(spacing: 10) {
+                            ForEach(filteredConfiguredServers) { server in
                                 HStack(spacing: 8) {
-                                    inspectorServerRow(server)
+                                    integrationServerRow(server)
                                     Button {
-                                        activeServerIDs.removeAll(where: { $0 == server.id })
-                                        appState.updateMCPServerSelection(activeServerIDs)
+                                        editingServer = server
+                                    } label: {
+                                        Image(systemName: "pencil.circle.fill")
+                                            .foregroundStyle(.tint)
+                                    }
+                                    .buttonStyle(.plain)
+
+                                    Button(role: .destructive) {
+                                        removeConfiguredServer(server)
                                     } label: {
                                         Image(systemName: "minus.circle.fill")
                                             .foregroundStyle(.secondary)
@@ -270,94 +370,72 @@ struct ContentView: View {
                             }
                         }
                     }
+                }
+            }
+        }
 
-                    if availableServers.isEmpty {
-                        if appState.configuredMCPServers.isEmpty {
-                            Button {
-                                openSettings()
-                            } label: {
-                                Label("Configure MCP Servers in Settings", systemImage: "gear")
+        private var parametersPane: some View {
+            VStack(alignment: .leading, spacing: 14) {
+                MacInspectorCard(title: "System Prompt", subtitle: "Instructions pinned to this chat.") {
+                    TextField(
+                        "Optional system prompt…",
+                        text: $viewModel.systemPrompt,
+                        axis: .vertical
+                    )
+                    .textFieldStyle(.plain)
+                    .lineLimit(4 ... 10)
+                    .padding(10)
+                    .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                }
+
+                MacInspectorCard(title: "Sampling", subtitle: "Tune creativity and response budget.") {
+                    VStack(alignment: .leading, spacing: 12) {
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack {
+                                Text("Response creativity")
+                                    .foregroundStyle(.secondary)
+                                Spacer()
+                                Text(String(format: "%.1f", viewModel.temperature))
+                                    .foregroundStyle(.secondary)
+                                    .monospacedDigit()
                             }
-                            .buttonStyle(.link)
+                            Slider(value: $viewModel.temperature, in: 0 ... 2, step: 0.1)
                         }
-                    } else {
-                        Section("Available") {
-                            ForEach(availableServers) { server in
-                                HStack(spacing: 8) {
-                                    inspectorServerRow(server)
-                                    Button {
-                                        activeServerIDs.append(server.id)
-                                        appState.updateMCPServerSelection(activeServerIDs)
-                                    } label: {
-                                        Image(systemName: "plus.circle.fill")
-                                            .foregroundStyle(.tint)
-                                    }
-                                    .buttonStyle(.plain)
-                                }
+
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack {
+                                Text("Response budget")
+                                    .foregroundStyle(.secondary)
+                                Spacer()
+                                Text("\(viewModel.maxTokens)")
+                                    .foregroundStyle(.secondary)
+                                    .monospacedDigit()
                             }
+                            Slider(
+                                value: Binding(
+                                    get: { Double(viewModel.maxTokens) },
+                                    set: { viewModel.maxTokens = Int($0.rounded()) }
+                                ),
+                                in: 512 ... 32768,
+                                step: 512
+                            )
                         }
                     }
                 }
-
-                Section("Parameters") {
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack {
-                            Text("Response creativity")
-                                .foregroundStyle(.secondary)
-                            Spacer()
-                            Text(String(format: "%.1f", viewModel.temperature))
-                                .foregroundStyle(.secondary)
-                                .monospacedDigit()
-                        }
-                        Slider(value: $viewModel.temperature, in: 0 ... 2, step: 0.1)
-                    }
-
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack {
-                            Text("Response budget")
-                                .foregroundStyle(.secondary)
-                            Spacer()
-                            Text("\(viewModel.maxTokens)")
-                                .foregroundStyle(.secondary)
-                                .monospacedDigit()
-                        }
-                        Stepper(
-                            value: Binding(
-                                get: { viewModel.maxTokens },
-                                set: { viewModel.maxTokens = $0 }
-                            ),
-                            in: 512 ... 32768,
-                            step: 512
-                        ) {}
-                    }
-
-                    VStack(alignment: .leading, spacing: 6) {
-                        Toggle("Include Reasoning", isOn: $viewModel.includeReasoning)
-                    }
-                }
-            }
-            .formStyle(.grouped)
-            .navigationTitle("Chat Settings")
-            .inspectorColumnWidth(min: 240, ideal: 280, max: 340)
-            .onAppear {
-                activeServerIDs = appState.currentConversationMCPServers.map(\.id)
-            }
-            .onChange(of: appState.currentConversationID) { _, _ in
-                activeServerIDs = appState.currentConversationMCPServers.map(\.id)
             }
         }
 
-        private var activeServers: [MCPServerConfig] {
-            let serversByID = Dictionary(uniqueKeysWithValues: appState.configuredMCPServers.map { ($0.id, $0) })
-            return activeServerIDs.compactMap { serversByID[$0] }
+        private var filteredConfiguredServers: [MCPServerConfig] {
+            guard !pluginFilter.isEmpty else { return appState.configuredMCPServers }
+            return appState.configuredMCPServers.filter {
+                $0.label.localizedCaseInsensitiveContains(pluginFilter)
+                    || $0.command.localizedCaseInsensitiveContains(pluginFilter)
+                    || $0.url.localizedCaseInsensitiveContains(pluginFilter)
+            }
         }
 
-        private var availableServers: [MCPServerConfig] {
-            appState.configuredMCPServers.filter { !activeServerIDs.contains($0.id) }
-        }
-
-        private func inspectorServerRow(_ server: MCPServerConfig) -> some View {
-            VStack(alignment: .leading, spacing: 2) {
+        private func integrationServerRow(_ server: MCPServerConfig) -> some View {
+            VStack(alignment: .leading, spacing: 4) {
                 HStack {
                     Text(server.label.isEmpty ? "Untitled" : server.label)
                         .foregroundStyle(.primary)
@@ -369,10 +447,75 @@ struct ContentView: View {
                         .padding(.vertical, 2)
                         .background(.regularMaterial, in: Capsule())
                 }
+
                 Text(server.transportType == .http ? server.url : server.command)
                     .font(.caption2)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
+
+                Text(
+                    appState.currentConversationMCPServerIDs.contains(server.id)
+                        ? "Enabled in this chat"
+                        : "Disabled in this chat"
+                )
+                .font(.caption2)
+                .foregroundStyle(
+                    appState.currentConversationMCPServerIDs.contains(server.id)
+                        ? AnyShapeStyle(.tint)
+                        : AnyShapeStyle(.tertiary)
+                )
+            }
+            .padding(10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        }
+
+        private func upsertConfiguredServer(_ server: MCPServerConfig) {
+            var servers = appState.configuredMCPServers
+            if let index = servers.firstIndex(where: { $0.id == server.id }) {
+                servers[index] = server
+            } else {
+                servers.append(server)
+            }
+            appState.updateConfiguredMCPServers(servers)
+        }
+
+        private func removeConfiguredServer(_ server: MCPServerConfig) {
+            var servers = appState.configuredMCPServers
+            servers.removeAll { $0.id == server.id }
+            appState.updateConfiguredMCPServers(servers)
+        }
+    }
+
+    private struct MacInspectorCard<Content: View>: View {
+        let title: String
+        let subtitle: String
+        let content: Content
+
+        init(title: String, subtitle: String, @ViewBuilder content: () -> Content) {
+            self.title = title
+            self.subtitle = subtitle
+            self.content = content()
+        }
+
+        var body: some View {
+            VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title)
+                        .font(.headline)
+                    Text(subtitle)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+
+                content
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .strokeBorder(.white.opacity(0.06))
             }
         }
     }

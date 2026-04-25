@@ -103,9 +103,9 @@ public actor MCPClient {
         case let .http(url):
             return try await sendHTTPRPC(url: url, method: method, params: params, id: id)
         #if os(macOS)
-            case let .stdio(command, arguments):
+            case let .stdio(command, arguments, environment):
                 if stdioProcess == nil {
-                    try startStdioProcess(command: command, arguments: arguments)
+                    try startStdioProcess(command: command, arguments: arguments, environment: environment)
                 }
                 return try sendStdioRPC(method: method, params: params, id: id)
         #endif
@@ -140,10 +140,17 @@ public actor MCPClient {
     // MARK: - Stdio Transport (macOS only)
 
     #if os(macOS)
-        private func startStdioProcess(command: String, arguments: [String]) throws {
+        private func startStdioProcess(
+            command: String,
+            arguments: [String],
+            environment: [String: String]?
+        ) throws {
             let proc = Process()
             proc.executableURL = URL(fileURLWithPath: command)
             proc.arguments = arguments
+            if let environment, !environment.isEmpty {
+                proc.environment = ProcessInfo.processInfo.environment.merging(environment) { _, new in new }
+            }
 
             let stdin = Pipe()
             let stdout = Pipe()

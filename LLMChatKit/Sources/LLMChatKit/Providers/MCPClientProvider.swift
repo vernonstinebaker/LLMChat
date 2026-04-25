@@ -19,6 +19,12 @@ import Foundation
 public final class MCPClientProvider: ChatProvider, @unchecked Sendable {
     // MARK: - Public API
 
+    static let narratedToolRepairPrompt = [
+        "You said you would use a tool. Do not describe the plan again.",
+        "If a tool is needed, call it now.",
+        "Otherwise answer directly without mentioning tool use."
+    ].joined(separator: " ")
+
     public let base: any ChatProvider
     public let clients: [MCPClient]
 
@@ -45,6 +51,7 @@ public final class MCPClientProvider: ChatProvider, @unchecked Sendable {
 
                     var messages = request.messages
                     var iteration = 0
+                    var hasAttemptedNarratedToolRepair = false
 
                     while iteration < Self.maxIterations {
                         if Task.isCancelled { break }
@@ -59,6 +66,7 @@ public final class MCPClientProvider: ChatProvider, @unchecked Sendable {
                         // Stream from the base provider
                         var toolCalls: [ToolCall] = []
                         var assistantContent = ""
+                        var bufferedChunks: [ChatStreamChunk] = []
 
                         for try await chunk in self.base.stream(updatedRequest) {
                             if Task.isCancelled { break }
@@ -67,12 +75,16 @@ public final class MCPClientProvider: ChatProvider, @unchecked Sendable {
                                 // Accumulate tool calls — don't forward to caller
                                 toolCalls = tcs
                             } else {
-                                // Forward content/reasoning/usage/error chunks
-                                continuation.yield(chunk)
+                                // Buffer assistant output until we know whether this is a
+                                // real answer, a tool call, or a narrated tool plan we should repair.
+                                bufferedChunks.append(chunk)
                                 if let content = chunk.deltaContent {
                                     assistantContent += content
                                 }
                                 if chunk.errorMessage != nil {
+                                    for bufferedChunk in bufferedChunks {
+                                        continuation.yield(bufferedChunk)
+                                    }
                                     continuation.finish()
                                     return
                                 }
@@ -81,13 +93,28 @@ public final class MCPClientProvider: ChatProvider, @unchecked Sendable {
 
                         if Task.isCancelled { break }
 
-                        // No tool calls → the model has finished
-                        if toolCalls.isEmpty { break }
+                        // No tool calls → optionally retry once if the model only narrated tool usage.
+                        if toolCalls.isEmpty {
+                            let trimmedContent = assistantContent.trimmingCharacters(in: .whitespacesAndNewlines)
+                            if
+                                !hasAttemptedNarratedToolRepair,
+                                Self.looksLikeNarratedToolPlan(trimmedContent, knownTools: allTools)
+                            {
+                                hasAttemptedNarratedToolRepair = true
+                                messages.append(ChatMessage(role: "user", content: Self.narratedToolRepairPrompt))
+                                continue
+                            }
+                            for bufferedChunk in bufferedChunks {
+                                continuation.yield(bufferedChunk)
+                            }
+                            break
+                        }
 
                         // Append assistant message carrying the tool calls
                         var assistantMsg = ChatMessage(role: "assistant", content: assistantContent)
                         assistantMsg.toolCalls = toolCalls
                         messages.append(assistantMsg)
+                        hasAttemptedNarratedToolRepair = false
 
                         // Execute each tool call and append results
                         for toolCall in toolCalls {
@@ -129,5 +156,29 @@ public final class MCPClientProvider: ChatProvider, @unchecked Sendable {
             }
         }
         return #"{"error":"Tool not found: \#(toolCall.name)"}"#
+    }
+
+    private static func looksLikeNarratedToolPlan(_ content: String, knownTools: [ToolDefinition]) -> Bool {
+        guard !content.isEmpty else { return false }
+
+        let lowercasedContent = content.lowercased()
+        let narrationMarkers = [
+            "i'll use",
+            "i will use",
+            "let me use",
+            "i should use",
+            "i need to use",
+            "i can use",
+            "using the"
+        ]
+
+        guard narrationMarkers.contains(where: { lowercasedContent.contains($0) }) else {
+            return false
+        }
+
+        return knownTools.contains { tool in
+            let name = tool.name.lowercased()
+            return lowercasedContent.contains(name)
+        }
     }
 }

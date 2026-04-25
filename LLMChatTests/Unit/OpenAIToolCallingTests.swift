@@ -135,6 +135,29 @@ final class OpenAIToolCallingTests: XCTestCase {
         XCTAssertNotNil(toolsValue, "tools should be present in request body")
     }
 
+    func testIncludeReasoningEncodedInRequest() async throws {
+        let capture = MockURLProtocol.RequestCapture()
+        let response = MockURLProtocol.makeResponse(
+            urlString: Self.baseURLString + "/chat/completions",
+            status: 200
+        )
+        MockURLProtocol.requestHandler = { req in
+            capture.request = req
+            return (response, "data: [DONE]\n".data(using: .utf8))
+        }
+
+        let request = ChatCompletionRequest(
+            model: "gpt-4o",
+            messages: [ChatMessage(role: "user", content: "Hello")],
+            includeReasoning: true
+        )
+        _ = try await collectChunks(from: makeProvider(), request: request)
+
+        let body = try XCTUnwrap(capture.request?.httpBody)
+        let json = try JSONDecoder().decode([String: JSONValue].self, from: body)
+        XCTAssertEqual(json["include_reasoning"], .bool(true))
+    }
+
     // MARK: - Tool result message encoding
 
     func testToolResultMessageEncodesCorrectly() throws {

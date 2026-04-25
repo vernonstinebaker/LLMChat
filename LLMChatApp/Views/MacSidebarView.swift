@@ -11,6 +11,7 @@
         @State private var searchText = ""
         @State private var renamingConversation: ConversationRecord?
         @State private var renameText = ""
+        let onNewConversation: () -> Void
 
         private var filteredConversations: [ConversationRecord] {
             guard !searchText.isEmpty else { return appState.conversationStore.conversations }
@@ -20,47 +21,57 @@
             }
         }
 
+        private var currentConversation: ConversationRecord? {
+            guard let id = appState.currentConversationID else { return nil }
+            return appState.conversationStore.conversations.first(where: { $0.id == id })
+        }
+
         var body: some View {
-            List(selection: $selectedConversationID) {
-                if filteredConversations.isEmpty {
-                    ContentUnavailableView(
-                        appState.conversationStore.conversations.isEmpty
-                            ? "No Conversations"
-                            : "No Matches",
-                        systemImage: appState.conversationStore.conversations
-                            .isEmpty ? "bubble.left" : "magnifyingglass",
-                        description: Text(
+            VStack(spacing: 0) {
+                sidebarHeader
+
+                List(selection: $selectedConversationID) {
+                    if filteredConversations.isEmpty {
+                        ContentUnavailableView(
                             appState.conversationStore.conversations.isEmpty
-                                ? "Your conversations will appear here."
-                                : "Try a different title or model search."
+                                ? "No Conversations"
+                                : "No Matches",
+                            systemImage: appState.conversationStore.conversations
+                                .isEmpty ? "bubble.left" : "magnifyingglass",
+                            description: Text(
+                                appState.conversationStore.conversations.isEmpty
+                                    ? "Your conversations will appear here."
+                                    : "Try a different title or model search."
+                            )
                         )
-                    )
-                    .listRowSeparator(.hidden)
-                } else {
-                    ForEach(filteredConversations, id: \.id) { conv in
-                        ConversationSidebarRow(
-                            conversation: conv,
-                            isSelected: conv.id == selectedConversationID
-                        )
-                        .tag(conv.id)
-                        .listRowInsets(EdgeInsets(top: 4, leading: 8, bottom: 4, trailing: 8))
-                        .listRowBackground(Color.clear)
-                        .contextMenu {
-                            Button {
-                                beginRename(conv)
-                            } label: {
-                                Label("Rename", systemImage: "pencil")
-                            }
-                            Button(role: .destructive) {
-                                appState.deleteConversation(conv)
-                            } label: {
-                                Label("Delete", systemImage: "trash")
+                        .listRowSeparator(.hidden)
+                    } else {
+                        ForEach(filteredConversations, id: \.id) { conv in
+                            ConversationSidebarRow(
+                                conversation: conv,
+                                isSelected: conv.id == selectedConversationID
+                            )
+                            .tag(conv.id)
+                            .listRowInsets(EdgeInsets(top: 4, leading: 8, bottom: 4, trailing: 8))
+                            .listRowBackground(Color.clear)
+                            .contextMenu {
+                                Button {
+                                    beginRename(conv)
+                                } label: {
+                                    Label("Rename", systemImage: "pencil")
+                                }
+                                Button(role: .destructive) {
+                                    appState.deleteConversation(conv)
+                                } label: {
+                                    Label("Delete", systemImage: "trash")
+                                }
                             }
                         }
                     }
                 }
+                .listStyle(.sidebar)
             }
-            .listStyle(.sidebar)
+            .background(.bar)
             .searchable(
                 text: $searchText,
                 placement: .sidebar,
@@ -95,6 +106,60 @@
         private func beginRename(_ conv: ConversationRecord) {
             renameText = conv.title
             renamingConversation = conv
+        }
+
+        private var sidebarHeader: some View {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(currentConversation?.title ?? "Unnamed Chat")
+                            .font(.headline)
+                            .lineLimit(1)
+
+                        if let currentConversation {
+                            HStack(spacing: 6) {
+                                if !currentConversation.selectedModel.isEmpty {
+                                    Text(shortModelName(currentConversation.selectedModel))
+                                        .lineLimit(1)
+                                }
+
+                                if !currentConversation.selectedModel.isEmpty {
+                                    Circle()
+                                        .fill(.tertiary)
+                                        .frame(width: 3, height: 3)
+                                }
+
+                                Text(currentConversation.updatedAt, style: .relative)
+                            }
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        }
+                    }
+
+                    Spacer(minLength: 12)
+
+                    Button {
+                        onNewConversation()
+                    } label: {
+                        Image(systemName: "square.and.pencil")
+                    }
+                    .buttonStyle(.plain)
+                    .help("New Conversation")
+                }
+
+                Text("Recent Chats")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .textCase(.uppercase)
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 14)
+            .padding(.bottom, 8)
+            .background(.bar)
+        }
+
+        private func shortModelName(_ id: String) -> String {
+            id.components(separatedBy: "/").last ?? id
         }
     }
 

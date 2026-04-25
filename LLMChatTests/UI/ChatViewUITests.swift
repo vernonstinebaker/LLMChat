@@ -1,186 +1,270 @@
-import LLMChatKit
 import XCTest
 
-// MARK: - ChatView UI Tests
-
+@MainActor
 final class ChatViewUITests: XCTestCase {
-    var app: XCUIApplication!
+    private var app: XCUIApplication!
+    private var server: MockLLMServer!
 
-    override func setUpWithError() throws {
+    override func setUp() async throws {
+        try await super.setUp()
         continueAfterFailure = false
-        app = XCUIApplication()
-        app.launchArguments = ["--uitesting"]
-        app.launch()
+        server = MockLLMServer()
     }
 
-    override func tearDownWithError() throws {
+    override func tearDown() async throws {
+        app?.terminate()
+        if let server {
+            await server.stop()
+        }
         app = nil
+        server = nil
+        try await super.tearDown()
     }
 
-    // MARK: - Launch
-
-    func testAppLaunchesSuccessfully() {
-        XCTAssertTrue(app.navigationBars["LLMChat"].exists)
+    func testAppLaunchesSuccessfully() async throws {
+        try await launchApp(events: TestFixtures.chatCompletionStreamEvents)
+        XCTAssertTrue(app.navigationBars["LLMChat"].waitForExistence(timeout: 5))
     }
 
-    // MARK: - Empty State
-
-    func testEmptyStateVisible() {
-        let emptyState = app.staticTexts["chat.emptyState"]
-        XCTAssertTrue(emptyState.waitForExistence(timeout: 2))
+    func testEmptyStateVisible() async throws {
+        try await launchApp(events: TestFixtures.chatCompletionStreamEvents)
+        XCTAssertTrue(app.staticTexts["chat.emptyState"].waitForExistence(timeout: 5))
     }
 
-    // MARK: - Model Selector
+    func testModelSelectorExists() async throws {
+        try await launchApp(events: TestFixtures.chatCompletionStreamEvents)
+        XCTAssertTrue(app.buttons["chat.modelSelector"].waitForExistence(timeout: 5))
+    }
 
-    func testModelSelectorExists() {
+    func testModelPickerOpensFromSelector() async throws {
+        try await launchApp(events: TestFixtures.chatCompletionStreamEvents)
+
         let selector = app.buttons["chat.modelSelector"]
-        XCTAssertTrue(selector.waitForExistence(timeout: 2))
-    }
-
-    func testModelPickerOpensFromSelector() {
-        let selector = app.buttons["chat.modelSelector"]
-        XCTAssertTrue(selector.waitForExistence(timeout: 2))
+        XCTAssertTrue(selector.waitForExistence(timeout: 5))
         selector.tap()
+
         let picker = app.descendants(matching: .any)["modelPicker.root"]
         XCTAssertTrue(picker.waitForExistence(timeout: 5))
     }
 
-    // MARK: - Input & Send
-
-    func testInputFieldHasAccessibilityId() {
-        let input = app.textFields.matching(identifier: "chat.input").firstMatch
-        XCTAssertTrue(input.waitForExistence(timeout: 2))
+    func testInputFieldHasAccessibilityId() async throws {
+        try await launchApp(events: TestFixtures.chatCompletionStreamEvents)
+        XCTAssertTrue(app.textFields.matching(identifier: "chat.input").firstMatch.waitForExistence(timeout: 5))
     }
 
-    func testSendButtonHasAccessibilityId() {
-        let button = app.buttons["chat.sendButton"]
-        XCTAssertTrue(button.waitForExistence(timeout: 2))
+    func testSendButtonHasAccessibilityId() async throws {
+        try await launchApp(events: TestFixtures.chatCompletionStreamEvents)
+        XCTAssertTrue(app.buttons["chat.sendButton"].waitForExistence(timeout: 5))
     }
 
-    func testSendButtonDisabledWithNoModel() {
-        // No model selected on fresh launch → send button disabled
+    func testSendButtonDisabledWithNoModel() async throws {
+        try await launchApp(events: TestFixtures.chatCompletionStreamEvents)
+
         let button = app.buttons["chat.sendButton"]
-        XCTAssertTrue(button.waitForExistence(timeout: 2))
+        XCTAssertTrue(button.waitForExistence(timeout: 5))
         XCTAssertFalse(button.isEnabled)
     }
 
-    // MARK: - New Conversation
+    func testStructuredReasoningRendersCollapsedThinkingAndResponse() async throws {
+        try await launchApp(
+            events: TestFixtures.structuredReasoningStreamEvents,
+            selectedModel: "mlx-community/Phi-4-mini-reasoning-MLX-4bit"
+        )
+        try sendMessage("Why is the sky blue?")
 
-    func testNewConversationButtonDisabledWhenEmpty() {
-        // On fresh launch with no messages, new-conversation button should be disabled
+        let thinkingToggle = thinkingToggleButton()
+        XCTAssertTrue(thinkingToggle.waitForExistence(timeout: 5))
+        XCTAssertFalse(element(containing: "step 1 step 2").exists)
+        XCTAssertTrue(element(containing: "final answer").waitForExistence(timeout: 5))
+
+        thinkingToggle.tap()
+        XCTAssertTrue(element(containing: "step 1 step 2").waitForExistence(timeout: 5))
+    }
+
+    func testGenericReasoningOnlyShowsExpandedThinkingWithoutToggle() async throws {
+        try await launchApp(
+            events: TestFixtures.genericReasoningOnlyStreamEvents,
+            selectedModel: "mlx-community/Phi-4-mini-reasoning-MLX-4bit"
+        )
+        try sendMessage("Say Hi!")
+
+        let visibleThinking = element(containing: "Okay, so the user wants me to say hi.")
+        XCTAssertTrue(visibleThinking.waitForExistence(timeout: 5))
+        XCTAssertFalse(thinkingToggleButton().exists)
+    }
+
+    func testInvertedReasoningShowsCollapsedThinkingAndSeparateResponse() async throws {
+        try await launchApp(
+            events: TestFixtures.invertedReasoningStreamEvents,
+            selectedModel: "mlx-community/Qwen3.5-9B-MLX-4bit"
+        )
+        try sendMessage("What is 2+2?")
+
+        let thinkingToggle = thinkingToggleButton()
+        XCTAssertTrue(thinkingToggle.waitForExistence(timeout: 5))
+        XCTAssertTrue(exactLabelElement("4").waitForExistence(timeout: 5))
+
+        thinkingToggle.tap()
+        let thinkingText = element(containing: "Thinking Process")
+        XCTAssertTrue(thinkingText.waitForExistence(timeout: 5))
+    }
+
+    func testNewConversationButtonDisabledWhenEmpty() async throws {
+        try await launchApp(events: TestFixtures.chatCompletionStreamEvents)
+
         let newConvButton = app.navigationBars["LLMChat"].buttons["square.and.pencil"]
         if newConvButton.exists {
             XCTAssertFalse(newConvButton.isEnabled)
         } else {
-            // Check by index (leading button is new-conv, trailing is gear)
             let leading = app.navigationBars["LLMChat"].buttons.element(boundBy: 0)
             XCTAssertFalse(leading.isEnabled)
         }
     }
 
-    // MARK: - Chat Settings (left sidebar)
-
-    func testChatSettingsSheetOpens() {
-        let sliderButton = app.navigationBars["LLMChat"].buttons["slider.horizontal.3"]
-        if sliderButton.exists {
-            sliderButton.tap()
-        } else {
-            app.navigationBars["LLMChat"].buttons.element(boundBy: 0).tap()
-        }
-        XCTAssertTrue(app.navigationBars["Chat Settings"].waitForExistence(timeout: 2))
+    func testChatSettingsSheetOpens() async throws {
+        try await launchApp(events: TestFixtures.chatCompletionStreamEvents)
+        openChatSettings()
+        XCTAssertTrue(app.navigationBars["Chat Settings"].waitForExistence(timeout: 5))
     }
 
-    func testChatSettingsSheetDismisses() {
-        let sliderButton = app.navigationBars["LLMChat"].buttons["slider.horizontal.3"]
-        if sliderButton.exists {
-            sliderButton.tap()
-        } else {
-            app.navigationBars["LLMChat"].buttons.element(boundBy: 0).tap()
-        }
-        XCTAssertTrue(app.navigationBars["Chat Settings"].waitForExistence(timeout: 2))
+    func testChatSettingsSheetDismisses() async throws {
+        try await launchApp(events: TestFixtures.chatCompletionStreamEvents)
+        openChatSettings()
+        XCTAssertTrue(app.navigationBars["Chat Settings"].waitForExistence(timeout: 5))
         app.navigationBars["Chat Settings"].buttons["Done"].tap()
-        XCTAssertTrue(app.navigationBars["LLMChat"].waitForExistence(timeout: 2))
+        XCTAssertTrue(app.navigationBars["LLMChat"].waitForExistence(timeout: 5))
     }
 
-    // MARK: - Settings
-
-    func testSettingsSheetOpens() {
-        let gearButton = app.navigationBars["LLMChat"].buttons["gear"]
-        if gearButton.exists {
-            gearButton.tap()
-        } else {
-            app.navigationBars["LLMChat"].buttons.element(boundBy: 1).tap()
-        }
-        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 2))
+    func testSettingsSheetOpens() async throws {
+        try await launchApp(events: TestFixtures.chatCompletionStreamEvents)
+        openSettings()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
     }
 
-    func testSettingsSheetDismisses() {
-        let gearButton = app.navigationBars["LLMChat"].buttons["gear"]
-        if gearButton.exists {
-            gearButton.tap()
-        } else {
-            app.navigationBars["LLMChat"].buttons.element(boundBy: 1).tap()
-        }
-        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 2))
+    func testSettingsSheetDismisses() async throws {
+        try await launchApp(events: TestFixtures.chatCompletionStreamEvents)
+        openSettings()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
         app.navigationBars["Settings"].buttons["Done"].tap()
-        XCTAssertTrue(app.navigationBars["LLMChat"].waitForExistence(timeout: 2))
+        XCTAssertTrue(app.navigationBars["LLMChat"].waitForExistence(timeout: 5))
     }
 
-    func testConfiguredMCPServerCanBeActivatedForConversation() {
+    func testConfiguredMCPServerCanBeActivatedForConversation() async throws {
+        try await launchApp(events: TestFixtures.chatCompletionStreamEvents)
+
         let serverName = "WeatherServer"
+        let mcpURL = "http://127.0.0.1:\(await server.port)/mcp"
 
         openSettings()
 
         let configuredServers = app.buttons["settings.configuredMCPServers"]
-        XCTAssertTrue(configuredServers.waitForExistence(timeout: 2))
+        XCTAssertTrue(configuredServers.waitForExistence(timeout: 5))
         configuredServers.tap()
 
         let addServerButton = app.buttons["mcp.addServer"]
-        XCTAssertTrue(addServerButton.waitForExistence(timeout: 2))
+        XCTAssertTrue(addServerButton.waitForExistence(timeout: 5))
         addServerButton.tap()
 
         let labelField = app.textFields["mcp.edit.label"]
-        XCTAssertTrue(labelField.waitForExistence(timeout: 2))
+        XCTAssertTrue(labelField.waitForExistence(timeout: 5))
         labelField.tap()
         labelField.typeText(serverName)
 
         let urlField = app.textFields["mcp.edit.url"]
-        XCTAssertTrue(urlField.waitForExistence(timeout: 2))
+        XCTAssertTrue(urlField.waitForExistence(timeout: 5))
         urlField.tap()
-        urlField.typeText("http://localhost:8123")
+        urlField.typeText(mcpURL)
+
+        let testConnectionButton = app.buttons["Test Connection"]
+        XCTAssertTrue(testConnectionButton.waitForExistence(timeout: 5))
+        testConnectionButton.tap()
+
+        let connectionSucceeded = app.staticTexts.containing(
+            NSPredicate(format: "label CONTAINS %@", "Connected successfully")
+        ).firstMatch
+        XCTAssertTrue(connectionSucceeded.waitForExistence(timeout: 5))
 
         let saveButton = app.buttons["mcp.edit.save"]
-        XCTAssertTrue(saveButton.waitForExistence(timeout: 2))
+        XCTAssertTrue(saveButton.waitForExistence(timeout: 5))
+        XCTAssertTrue(saveButton.isEnabled)
         saveButton.tap()
 
-        XCTAssertTrue(app.buttons["mcp.configured.\(serverName)"].waitForExistence(timeout: 2))
+        XCTAssertTrue(app.buttons["mcp.configured.\(serverName)"].waitForExistence(timeout: 5))
         app.navigationBars["MCP Servers"].buttons["Done"].tap()
         app.navigationBars["Settings"].buttons["Done"].tap()
 
+        openChatSettings()
+
+        let mcpToolsButton = app.buttons["chatSettings.mcpTools"]
+        XCTAssertTrue(mcpToolsButton.waitForExistence(timeout: 5))
+        mcpToolsButton.tap()
+
+        XCTAssertTrue(app.navigationBars["MCP Tools"].waitForExistence(timeout: 5))
+
+        let activateButton = app.buttons["mcp.activate.\(serverName)"]
+        XCTAssertTrue(activateButton.waitForExistence(timeout: 5))
+        activateButton.tap()
+
+        let activeCount = app.staticTexts["mcp.activeCount"]
+        XCTAssertTrue(activeCount.waitForExistence(timeout: 5))
+        let predicate = NSPredicate(format: "label == %@", "Active Servers: 1")
+        let expectation = XCTNSPredicateExpectation(predicate: predicate, object: activeCount)
+        XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: 5), .completed)
+    }
+
+    private func launchApp(events: [String], selectedModel: String? = nil) async throws {
+        await server.registerRoutes()
+        await server.setChatStreamEvents(events)
+        let port = try await server.start(onPort: 0)
+
+        app = XCUIApplication()
+        app.launchArguments = ["--uitesting"]
+        app.launchEnvironment["TEST_SERVER_URL"] = "http://127.0.0.1:\(port)"
+        if let selectedModel {
+            app.launchEnvironment["TEST_SELECTED_MODEL"] = selectedModel
+        }
+        app.launch()
+
+        XCTAssertTrue(app.navigationBars["LLMChat"].waitForExistence(timeout: 5))
+    }
+
+    private func sendMessage(_ text: String) throws {
+        let inputField = app.textFields["chat.input"]
+        XCTAssertTrue(inputField.waitForExistence(timeout: 5))
+        inputField.tap()
+        inputField.typeText(text)
+
+        let sendButton = app.buttons["chat.sendButton"]
+        XCTAssertTrue(sendButton.waitForExistence(timeout: 5))
+        XCTAssertTrue(sendButton.isEnabled)
+        sendButton.tap()
+    }
+
+    private func thinkingToggleButton() -> XCUIElement {
+        app.buttons.matching(
+            NSPredicate(format: "identifier == %@ OR label == %@", "chat.thinkingToggle", "Thinking")
+        ).firstMatch
+    }
+
+    private func element(containing text: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(
+            NSPredicate(format: "label CONTAINS %@", text)
+        ).firstMatch
+    }
+
+    private func exactLabelElement(_ text: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(
+            NSPredicate(format: "label == %@", text)
+        ).firstMatch
+    }
+
+    private func openChatSettings() {
         let sliderButton = app.navigationBars["LLMChat"].buttons["slider.horizontal.3"]
         if sliderButton.exists {
             sliderButton.tap()
         } else {
             app.navigationBars["LLMChat"].buttons.element(boundBy: 0).tap()
         }
-
-        XCTAssertTrue(app.navigationBars["Chat Settings"].waitForExistence(timeout: 2))
-
-        let mcpToolsButton = app.buttons["chatSettings.mcpTools"]
-        XCTAssertTrue(mcpToolsButton.waitForExistence(timeout: 2))
-        mcpToolsButton.tap()
-
-        XCTAssertTrue(app.navigationBars["MCP Tools"].waitForExistence(timeout: 2))
-
-        let activateButton = app.buttons["mcp.activate.\(serverName)"]
-        XCTAssertTrue(activateButton.waitForExistence(timeout: 2))
-        activateButton.tap()
-
-        let activeCount = app.staticTexts["mcp.activeCount"]
-        XCTAssertTrue(activeCount.waitForExistence(timeout: 2))
-        let predicate = NSPredicate(format: "label == %@", "Active Servers: 1")
-        let expectation = XCTNSPredicateExpectation(predicate: predicate, object: activeCount)
-        XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: 2), .completed)
     }
 
     private func openSettings() {
@@ -190,6 +274,5 @@ final class ChatViewUITests: XCTestCase {
         } else {
             app.navigationBars["LLMChat"].buttons.element(boundBy: 1).tap()
         }
-        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 2))
     }
 }

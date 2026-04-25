@@ -95,7 +95,8 @@ final class AppStateTests: XCTestCase {
             transportType: .http,
             url: "http://localhost:9000",
             command: "",
-            args: []
+            args: [],
+            environment: [:]
         )
 
         appState.updateConfiguredMCPServers([initialServer])
@@ -107,7 +108,8 @@ final class AppStateTests: XCTestCase {
             transportType: .http,
             url: "http://localhost:9001",
             command: "",
-            args: []
+            args: [],
+            environment: [:]
         )
         appState.updateConfiguredMCPServers([updatedServer])
 
@@ -121,7 +123,8 @@ final class AppStateTests: XCTestCase {
             transportType: .http,
             url: "http://localhost:7777",
             command: "",
-            args: []
+            args: [],
+            environment: [:]
         )
 
         appState.updateConfiguredMCPServers([server])
@@ -139,7 +142,8 @@ final class AppStateTests: XCTestCase {
             transportType: .http,
             url: "http://localhost:8123",
             command: "",
-            args: []
+            args: [],
+            environment: [:]
         )
         let conversation = try requireCurrentConversation(in: appState)
         let data = try JSONEncoder().encode([server])

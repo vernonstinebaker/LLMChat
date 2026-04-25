@@ -21,6 +21,12 @@ enum TestFixtures {
                 "object": "model",
                 "created": 0,
                 "owned_by": "llmserverplus"
+            },
+            {
+                "id": "mlx-community/Qwen3.5-9B-MLX-4bit",
+                "object": "model",
+                "created": 0,
+                "owned_by": "llmserverplus"
             }
         ]
     }

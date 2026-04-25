@@ -160,42 +160,13 @@ struct SettingsView: View {
                 }
                 .accessibilityIdentifier("settings.configuredMCPServers")
             #else
-                if configuredMCPServers.isEmpty {
-                    Text("No configured MCP servers yet.")
-                        .foregroundStyle(.secondary)
-                } else {
-                    ForEach(configuredMCPServers) { server in
-                        HStack(spacing: 12) {
-                            Button {
-                                editingMCPServer = server
-                            } label: {
-                                settingsServerRow(server)
-                            }
-                            .buttonStyle(.plain)
-
-                            Button(role: .destructive) {
-                                removeConfiguredMCPServer(server)
-                            } label: {
-                                Image(systemName: "minus.circle.fill")
-                                    .foregroundStyle(.secondary)
-                            }
-                            .buttonStyle(.plain)
-                            .help("Remove Server")
-                        }
-                    }
-                }
-
-                Button {
-                    editingMCPServer = MCPServerConfig()
-                } label: {
-                    Label("Add MCP Server", systemImage: "plus")
-                }
-                .accessibilityIdentifier("settings.configuredMCPServers")
+                Text("Manage integrations from the chat drawer's Integrations tab.")
+                    .foregroundStyle(.secondary)
             #endif
         } header: {
             Text("MCP Servers")
         } footer: {
-            Text("Configure reusable MCP servers here. Activate them per conversation from the inspector.")
+            Text("Reusable MCP servers are configured once and enabled per conversation from the chat composer.")
         }
     }
 

@@ -35,6 +35,18 @@ struct MCPServerConfig: Codable, Identifiable, Equatable {
     var command: String
     /// Command-line arguments for stdio servers.
     var args: [String]
+    /// Environment variables passed to stdio servers.
+    var environment: [String: String]
+
+    private enum CodingKeys: String, CodingKey {
+        case id
+        case label
+        case transportType
+        case url
+        case command
+        case args
+        case environment
+    }
 
     init(
         id: UUID = UUID(),
@@ -42,7 +54,8 @@ struct MCPServerConfig: Codable, Identifiable, Equatable {
         transportType: MCPTransportType = .http,
         url: String = "",
         command: String = "",
-        args: [String] = []
+        args: [String] = [],
+        environment: [String: String] = [:]
     ) {
         self.id = id
         self.label = label
@@ -50,6 +63,18 @@ struct MCPServerConfig: Codable, Identifiable, Equatable {
         self.url = url
         self.command = command
         self.args = args
+        self.environment = environment
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
+        label = try container.decodeIfPresent(String.self, forKey: .label) ?? ""
+        transportType = try container.decodeIfPresent(MCPTransportType.self, forKey: .transportType) ?? .http
+        url = try container.decodeIfPresent(String.self, forKey: .url) ?? ""
+        command = try container.decodeIfPresent(String.self, forKey: .command) ?? ""
+        args = try container.decodeIfPresent([String].self, forKey: .args) ?? []
+        environment = try container.decodeIfPresent([String: String].self, forKey: .environment) ?? [:]
     }
 
     // MARK: - Conversion
@@ -67,7 +92,11 @@ struct MCPServerConfig: Codable, Identifiable, Equatable {
             #if os(macOS)
                 guard !command.isEmpty else { return nil }
                 return LLMChatKit.MCPClient(
-                    transport: .stdio(command: command, arguments: args),
+                    transport: .stdio(
+                        command: command,
+                        arguments: args,
+                        environment: environment.isEmpty ? nil : environment
+                    ),
                     sessionConfiguration: sessionConfiguration
                 )
             #else

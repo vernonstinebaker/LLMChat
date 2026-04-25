@@ -13,6 +13,6 @@ public enum MCPTransportConfig: Sendable, Equatable {
     #if os(macOS)
         /// Subprocess transport.  Launches `command` with `arguments` and communicates
         /// over stdin/stdout using newline-delimited JSON-RPC.
-        case stdio(command: String, arguments: [String])
+        case stdio(command: String, arguments: [String], environment: [String: String]?)
     #endif
 }

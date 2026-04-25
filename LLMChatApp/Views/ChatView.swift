@@ -1,12 +1,13 @@
 import LLMChatKit
 import SwiftUI
 
-// MARK: - Chat View
-
 @MainActor
 struct ChatView: View {
     @Environment(AppState.self) private var appState
     @Bindable var viewModel: ChatViewModel
+    var onNewConversation: (() -> Void)?
+    var onShowConfiguration: (() -> Void)?
+    var onShowIntegrations: (() -> Void)?
 
     #if !os(macOS)
         @State private var showModelPicker = false
@@ -26,8 +27,20 @@ struct ChatView: View {
                 .safeAreaInset(edge: .bottom) {
                     inputArea
                 }
-                .background(Color(nsColor: .textBackgroundColor))
+                .background(macChatBackground)
                 .navigationTitle(conversationTitle)
+        }
+
+        private var macChatBackground: some View {
+            ZStack {
+                Color(nsColor: .windowBackgroundColor)
+
+                LinearGradient(
+                    colors: [Color.white.opacity(0.03), Color.clear],
+                    startPoint: .top,
+                    endPoint: .center
+                )
+            }
         }
 
         private var conversationTitle: String {
@@ -56,8 +69,6 @@ struct ChatView: View {
             }
         }
     #endif
-
-    // MARK: - Model Selector Bar
 
     #if !os(macOS)
         private var modelSelectorBar: some View {
@@ -98,12 +109,10 @@ struct ChatView: View {
         }
     #endif
 
-    // MARK: - Messages Area
-
     private var messagesArea: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(spacing: 16) {
+                LazyVStack(spacing: 18) {
                     if viewModel.messages.isEmpty, viewModel.streamingContent.isEmpty {
                         emptyChatView
                     }
@@ -143,7 +152,11 @@ struct ChatView: View {
                         }
                     }
                 }
-                .padding()
+                .padding(.horizontal, 24)
+                .padding(.top, 28)
+                .padding(.bottom, 24)
+                .frame(maxWidth: 1080)
+                .frame(maxWidth: .infinity)
             }
             .onChange(of: viewModel.messages.count) { _, _ in
                 scrollToLastMessage(proxy: proxy)
@@ -163,7 +176,7 @@ struct ChatView: View {
             systemImage: "bubble.left.and.bubble.right",
             description: Text("Select a model and send a message")
         )
-        .padding(.vertical, 60)
+        .padding(.vertical, 90)
         .accessibilityIdentifier("chat.emptyState")
     }
 
@@ -172,8 +185,6 @@ struct ChatView: View {
         if let reasoning = message.reasoningContent, !reasoning.isEmpty { return true }
         return ThinkingContentExtractor.extract(from: message.content).hasThinking
     }
-
-    // MARK: - Auto-scroll
 
     private func scrollToLastMessage(proxy: ScrollViewProxy) {
         withAnimation {
@@ -190,10 +201,8 @@ struct ChatView: View {
         withAnimation { proxy.scrollTo("streaming", anchor: .bottom) }
     }
 
-    // MARK: - Input Area
-
     private var inputArea: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 10) {
             if let error = viewModel.lastError, !error.isEmpty {
                 HStack(spacing: 6) {
                     Image(systemName: "exclamationmark.triangle.fill")
@@ -213,37 +222,18 @@ struct ChatView: View {
                     }
                     .buttonStyle(.plain)
                 }
-                .padding(.horizontal)
-                .padding(.top, 4)
-            }
-
-            if let tokens = viewModel.tokenCount {
-                HStack {
-                    Text(
-                        "Tokens: \(tokens.prompt) in / \(tokens.completion) out / \(tokens.total) total"
-                    )
-                    .font(.caption2)
-                    .foregroundStyle(.tertiary)
-                    .monospacedDigit()
-                    Spacer()
-                }
-                .padding(.horizontal)
             }
 
             #if os(macOS)
                 composerStatusRow
-                    .padding(.horizontal, 18)
             #endif
 
-            HStack(alignment: .bottom, spacing: 8) {
-                TextField("Message…", text: $viewModel.inputText, axis: .vertical)
+            HStack(alignment: .bottom, spacing: 10) {
+                TextField("Send a message to the model…", text: $viewModel.inputText, axis: .vertical)
                     .textFieldStyle(.plain)
-                    .lineLimit(1 ... 5)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 10)
-                #if !os(macOS)
-                    .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 12))
-                #endif
+                    .lineLimit(1 ... 6)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 11)
                     .onSubmit { sendOrStop() }
                     .accessibilityIdentifier("chat.input")
 
@@ -252,45 +242,36 @@ struct ChatView: View {
                 } label: {
                     Image(systemName: viewModel.isStreaming ? "stop.fill" : "arrow.up")
                         .font(.body.bold())
-                        .frame(width: 36, height: 36)
+                        .frame(width: 38, height: 38)
                         .background(
                             viewModel.isStreaming
-                                ? Color.red.opacity(0.85)
-                                : (canSend ? Color.accentColor : Color.secondary.opacity(0.16)),
+                                ? Color.white
+                                : (canSend ? Color.accentColor : Color.secondary.opacity(0.18)),
                             in: Circle()
                         )
-                        .foregroundStyle(viewModel.isStreaming || canSend ? .white : .secondary)
+                        .foregroundStyle(viewModel.isStreaming ? .black : (canSend ? .white : .secondary))
                 }
                 .disabled(!canSend && !viewModel.isStreaming)
                 .keyboardShortcut(.return, modifiers: [.command])
                 .accessibilityIdentifier("chat.sendButton")
             }
+
             #if os(macOS)
-            .padding(10)
-            .background(.thinMaterial, in: .rect(cornerRadius: 22))
-            .overlay {
-                RoundedRectangle(cornerRadius: 22, style: .continuous)
-                    .strokeBorder(.white.opacity(0.08))
-            }
-            .shadow(color: .black.opacity(0.10), radius: 10, y: 3)
-            .padding(.horizontal, 18)
-            .padding(.bottom, 14)
-            #else
-            .padding()
+                composerFooterRow
             #endif
         }
-        #if os(macOS)
+        .padding(.horizontal, 16)
         .padding(.top, 10)
+        .padding(.bottom, 14)
+        .frame(maxWidth: 1080)
+        .frame(maxWidth: .infinity)
         .background {
             Rectangle()
-                .fill(.ultraThinMaterial)
+                .fill(.bar)
                 .overlay(alignment: .top) {
                     Divider()
                 }
         }
-        #else
-        .background(.bar)
-        #endif
     }
 
     private var canSend: Bool {
@@ -328,7 +309,60 @@ struct ChatView: View {
                 .foregroundStyle(.secondary)
             }
             .font(.caption)
-            .padding(.horizontal, 2)
+        }
+
+        private var composerFooterRow: some View {
+            HStack(spacing: 12) {
+                Menu {
+                    if !appState.configuredMCPServers.isEmpty {
+                        ForEach(appState.configuredMCPServers) { server in
+                            Button {
+                                toggleMCPServer(server)
+                            } label: {
+                                if appState.currentConversationMCPServerIDs.contains(server.id) {
+                                    Label(serverTitle(server), systemImage: "checkmark")
+                                } else {
+                                    Text(serverTitle(server))
+                                }
+                            }
+                        }
+                    }
+                } label: {
+                    Image(systemName: "plus")
+                        .font(.body.weight(.medium))
+                        .foregroundStyle(.secondary)
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+                .help("Tools")
+                .disabled(appState.configuredMCPServers.isEmpty)
+
+                Button {
+                    viewModel.includeReasoning.toggle()
+                } label: {
+                    Label("Think", systemImage: "lightbulb")
+                        .font(.caption.weight(.medium))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(
+                            viewModel.includeReasoning
+                                ? Color.accentColor.opacity(0.16)
+                                : Color.secondary.opacity(0.08),
+                            in: Capsule()
+                        )
+                        .foregroundStyle(viewModel.includeReasoning ? Color.accentColor : .secondary)
+                }
+                .buttonStyle(.plain)
+
+                Spacer()
+
+                if let tokens = viewModel.tokenCount {
+                    Text("\(tokens.total) tok")
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
+                        .monospacedDigit()
+                }
+            }
         }
 
         private var statusSeparator: some View {
@@ -339,6 +373,20 @@ struct ChatView: View {
 
         private func shortModelName(_ id: String) -> String {
             id.components(separatedBy: "/").last ?? id
+        }
+
+        private func toggleMCPServer(_ server: MCPServerConfig) {
+            var selected = appState.currentConversationMCPServerIDs
+            if let index = selected.firstIndex(of: server.id) {
+                selected.remove(at: index)
+            } else {
+                selected.append(server.id)
+            }
+            appState.updateMCPServerSelection(selected)
+        }
+
+        private func serverTitle(_ server: MCPServerConfig) -> String {
+            server.label.isEmpty ? "Untitled" : server.label
         }
     #endif
 
@@ -370,8 +418,6 @@ struct ChatView: View {
     }
 }
 
-// MARK: - Streaming Bubble
-
 private struct StreamingBubble: View {
     let content: String
 
@@ -382,46 +428,38 @@ private struct StreamingBubble: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
-        #if os(macOS)
-            .background(.quaternary, in: .rect(cornerRadius: 16))
-        #else
-            .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 16))
-        #endif
+            .background(.regularMaterial, in: .rect(cornerRadius: 16))
             .foregroundStyle(.primary)
             .accessibilityIdentifier("chat.streamingBubble")
     }
 }
-
-// MARK: - Live Structured Bubble (reasoning + content streaming)
 
 private struct LiveStructuredBubble: View {
     let reasoning: String
     let content: String
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            if !reasoning.isEmpty {
-                LiveThinkingBubble(content: reasoning)
+        HStack(alignment: .top) {
+            VStack(alignment: .leading, spacing: 4) {
+                if !reasoning.isEmpty {
+                    LiveThinkingBubble(content: reasoning)
+                }
+
+                if !content.isEmpty {
+                    MarkdownText(content)
+                        .font(.subheadline)
+                        .textSelection(.enabled)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 10)
+                        .background(.regularMaterial, in: .rect(cornerRadius: 16))
+                        .foregroundStyle(.primary)
+                }
             }
-            if !content.isEmpty {
-                MarkdownText(content)
-                    .font(.subheadline)
-                    .textSelection(.enabled)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 10)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                #if os(macOS)
-                    .background(Color.secondary.opacity(0.06), in: .rect(cornerRadius: 16))
-                #else
-                    .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 16))
-                #endif
-                    .foregroundStyle(.primary)
-            }
+
+            Spacer(minLength: 40)
         }
     }
 }
-
-// MARK: - Live Thinking Bubble
 
 private struct LiveThinkingBubble: View {
     let content: String
@@ -444,23 +482,13 @@ private struct LiveThinkingBubble: View {
                 .textSelection(.enabled)
                 .padding(8)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            #if os(macOS)
-                .background(Color.secondary.opacity(0.05), in: .rect(cornerRadius: 8))
-            #else
-                .glassEffect(.regular, in: .rect(cornerRadius: 8))
-            #endif
+                .background(.ultraThinMaterial, in: .rect(cornerRadius: 8))
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
-        #if os(macOS)
-            .background(Color.secondary.opacity(0.07), in: .rect(cornerRadius: 16))
-        #else
-            .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 16))
-        #endif
+        .background(.regularMaterial.opacity(0.5), in: .rect(cornerRadius: 16))
     }
 }
-
-// MARK: - Final Message Bubble
 
 private struct FinalMessageBubble: View {
     let message: ChatMessage
@@ -478,48 +506,53 @@ private struct FinalMessageBubble: View {
     }
 
     var body: some View {
-        VStack(alignment: message.role == "user" ? .trailing : .leading, spacing: 4) {
-            if message.role == "assistant" {
-                let display = assistantDisplay
+        HStack(alignment: .top) {
+            if message.role == "user" {
+                Spacer(minLength: 40)
+            }
 
-                if let reasoningText = display.reasoning {
-                    ThinkingBubble(
-                        content: reasoningText,
-                        copyText: reasoningText,
-                        collapsible: !display.response.isEmpty
-                    )
-                }
+            VStack(alignment: message.role == "user" ? .trailing : .leading, spacing: 4) {
+                if message.role == "assistant" {
+                    let display = assistantDisplay
 
-                if !display.response.isEmpty {
+                    if let reasoningText = display.reasoning {
+                        ThinkingBubble(
+                            content: reasoningText,
+                            copyText: reasoningText,
+                            collapsible: !display.response.isEmpty
+                        )
+                    }
+
+                    if !display.response.isEmpty {
+                        HStack(alignment: .top, spacing: 8) {
+                            MarkdownText(display.response)
+                                .font(.subheadline)
+                                .textSelection(.enabled)
+                            CopyButton(text: display.response)
+                        }
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 10)
+                        .background(.regularMaterial, in: .rect(cornerRadius: 16))
+                        .foregroundStyle(.primary)
+                    }
+                } else {
                     HStack(alignment: .top, spacing: 8) {
-                        MarkdownText(display.response)
+                        Text(message.content)
                             .font(.subheadline)
                             .textSelection(.enabled)
-                        CopyButton(text: display.response)
+                        CopyButton(text: message.content, tint: .white.opacity(0.7))
                     }
                     .padding(.horizontal, 14)
                     .padding(.vertical, 10)
-                    #if os(macOS)
-                        .background(Color.secondary.opacity(0.06), in: .rect(cornerRadius: 16))
-                    #else
-                        .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 16))
-                    #endif
-                        .foregroundStyle(.primary)
+                    .background(Color.accentColor, in: .rect(cornerRadius: 16))
+                    .foregroundStyle(.white)
                 }
-            } else {
-                HStack(alignment: .top, spacing: 8) {
-                    Text(message.content)
-                        .font(.subheadline)
-                        .textSelection(.enabled)
-                    CopyButton(text: message.content, tint: .white.opacity(0.7))
-                }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 10)
-                .background(Color.accentColor, in: .rect(cornerRadius: 16))
-                .foregroundStyle(.white)
+            }
+
+            if message.role != "user" {
+                Spacer(minLength: 40)
             }
         }
-        .frame(maxWidth: .infinity, alignment: message.role == "user" ? .trailing : .leading)
         .contextMenu {
             if message.role == "assistant" {
                 Button {
@@ -555,15 +588,13 @@ private struct FinalMessageBubble: View {
     }
 }
 
-// MARK: - Thinking Bubble
-
 private struct ThinkingBubble: View {
     let content: String
     var copyText: String = ""
-    /// When `true` the bubble is collapsed by default and the user taps to expand.
-    /// When `false` (reasoning-only model), the content is always visible.
+    /// When `true` (default), the bubble is collapsed by default and the user taps to expand.
+    /// When `false` (reasoning-only: no separate response exists), the content is always shown.
     var collapsible: Bool = true
-    @State private var isExpanded = true
+    @State private var isExpanded = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -611,26 +642,16 @@ private struct ThinkingBubble: View {
                     .textSelection(.enabled)
                     .padding(8)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                #if os(macOS)
-                    .background(Color.secondary.opacity(0.05), in: .rect(cornerRadius: 8))
-                #else
-                    .glassEffect(.regular, in: .rect(cornerRadius: 8))
-                #endif
+                    .background(.ultraThinMaterial, in: .rect(cornerRadius: 8))
                     .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
-        #if os(macOS)
-            .background(Color.secondary.opacity(0.07), in: .rect(cornerRadius: 16))
-        #else
-            .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 16))
-        #endif
-            .accessibilityIdentifier("chat.thinkingBubble")
+        .background(.regularMaterial.opacity(0.5), in: .rect(cornerRadius: 16))
+        .accessibilityIdentifier("chat.thinkingBubble")
     }
 }
-
-// MARK: - Typing Indicator
 
 private struct TypingIndicatorView: View {
     @State private var animating = false
@@ -655,8 +676,6 @@ private struct TypingIndicatorView: View {
         .onDisappear { animating = false }
     }
 }
-
-// MARK: - Copy Button
 
 private struct CopyButton: View {
     let text: String
@@ -685,8 +704,6 @@ private struct CopyButton: View {
     }
 }
 
-// MARK: - Cross-Platform Clipboard
-
 private func copyToClipboard(_ text: String) {
     #if os(iOS)
         UIPasteboard.general.string = text
@@ -695,8 +712,6 @@ private func copyToClipboard(_ text: String) {
         NSPasteboard.general.setString(text, forType: .string)
     #endif
 }
-
-// MARK: - Markdown Text
 
 private struct MarkdownText: View {
     private let attributedString: AttributedString

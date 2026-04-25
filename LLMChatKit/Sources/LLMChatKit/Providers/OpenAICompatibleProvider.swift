@@ -281,12 +281,14 @@ private struct OpenAIRequestBody: Encodable {
     let maxTokens: Int?
     let temperature: Double?
     let stream: Bool
+    let includeReasoning: Bool?
     let tools: [OpenAITool]?
     let toolChoice: String?
 
     enum CodingKeys: String, CodingKey {
         case model, messages, stream, temperature, tools
         case maxTokens = "max_tokens"
+        case includeReasoning = "include_reasoning"
         case toolChoice = "tool_choice"
     }
 
@@ -296,6 +298,7 @@ private struct OpenAIRequestBody: Encodable {
         maxTokens = request.maxTokens
         temperature = request.temperature
         stream = true
+        includeReasoning = request.includeReasoning
         if let t = request.tools, !t.isEmpty {
             tools = t.map(OpenAITool.init)
             toolChoice = request.toolChoice ?? "auto"

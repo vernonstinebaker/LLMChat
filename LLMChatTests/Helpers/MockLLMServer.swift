@@ -180,6 +180,35 @@ actor MockLLMServer {
             }
             return HTTPResponse(status: 400, body: TestFixtures.errorResponseJSON)
         }
+
+        // Minimal MCP JSON-RPC endpoint for integration/UI tests.
+        on("POST", "/mcp") { request in
+            guard
+                let body = request.body,
+                let payload = try? JSONSerialization.jsonObject(with: body) as? [String: Any],
+                let method = payload["method"] as? String,
+                let id = payload["id"] as? Int
+            else {
+                return HTTPResponse(status: 400, body: TestFixtures.errorResponseJSON)
+            }
+
+            let resultBody: String
+            switch method {
+            case "initialize":
+                resultBody = #"{"protocolVersion":"2024-11-05","capabilities":{}}"#
+            case "tools/list":
+                resultBody = #"{"tools":[{"name":"get_weather","description":"A tool","inputSchema":{}}]}"#
+            case "tools/call":
+                resultBody = #"{"content":[{"type":"text","text":"Sunny"}]}"#
+            default:
+                return HTTPResponse(
+                    body: "{\"jsonrpc\":\"2.0\",\"id\":\(id),\"error\":{\"code\":-32601,\"message\":\"Method not found\"}}"
+                )
+            }
+
+            let responseBody = "{\"jsonrpc\":\"2.0\",\"id\":\(id),\"result\":\(resultBody)}"
+            return HTTPResponse(body: responseBody)
+        }
     }
 
     // MARK: - Route Helpers

@@ -92,6 +92,76 @@ final class MCPClientProviderTests: XCTestCase {
         }
     }
 
+    /// A provider that first narrates a tool plan, then emits a tool call only
+    /// after the wrapper asks it to stop narrating and actually call the tool.
+    private final class ToolPlanThenCallProvider: ChatProvider, @unchecked Sendable {
+        private let lock = NSLock()
+        private var requests: [ChatCompletionRequest] = []
+
+        var callCount: Int {
+            lock.withLock { requests.count }
+        }
+
+        var sawRepairPrompt: Bool {
+            lock.withLock {
+                requests.contains {
+                    $0.messages.last?.role == "user"
+                        && $0.messages.last?.content == MCPClientProvider.narratedToolRepairPrompt
+                }
+            }
+        }
+
+        func stream(_ request: ChatCompletionRequest) -> AsyncThrowingStream<ChatStreamChunk, Error> {
+            lock.withLock {
+                requests.append(request)
+            }
+
+            let hasToolResult = request.messages.contains {
+                $0.role == "tool" && $0.toolName == "get_weather"
+            }
+            let hasRepairPrompt = request.messages.last?.role == "user"
+                && request.messages.last?.content == MCPClientProvider.narratedToolRepairPrompt
+
+            let chunks: [ChatStreamChunk] = if hasToolResult {
+                [ChatStreamChunk(deltaContent: "The weather is Sunny")]
+            } else if hasRepairPrompt {
+                [ChatStreamChunk(
+                    toolCalls: [ToolCall(id: "call_1", name: "get_weather", argumentsJSON: "{}")],
+                    finishReason: "tool_calls"
+                )]
+            } else {
+                [ChatStreamChunk(deltaContent: "I'll use the get_weather tool to check that.")]
+            }
+
+            return AsyncThrowingStream { continuation in
+                for chunk in chunks {
+                    continuation.yield(chunk)
+                }
+                continuation.finish()
+            }
+        }
+    }
+
+    private final class DirectAnswerProvider: ChatProvider, @unchecked Sendable {
+        private let lock = NSLock()
+        private var requestCount = 0
+
+        var callCount: Int {
+            lock.withLock { requestCount }
+        }
+
+        func stream(_ request: ChatCompletionRequest) -> AsyncThrowingStream<ChatStreamChunk, Error> {
+            lock.withLock {
+                requestCount += 1
+            }
+
+            return AsyncThrowingStream { continuation in
+                continuation.yield(ChatStreamChunk(deltaContent: "Reddit is buzzing about the meme."))
+                continuation.finish()
+            }
+        }
+    }
+
     // MARK: - Tests: No Tools
 
     func testPassesThroughWhenNoMCPClients() async throws {
@@ -192,6 +262,50 @@ final class MCPClientProviderTests: XCTestCase {
         for try await _ in provider.stream(request) {}
         completed = true
         XCTAssertTrue(completed)
+    }
+
+    func testRetriesWhenAssistantPromisesNamedToolWithoutCallingIt() async throws {
+        let base = ToolPlanThenCallProvider()
+        let mcpClient = makeMCPClient(tools: ["get_weather"], toolResult: "Sunny")
+        let provider = MCPClientProvider(base: base, clients: [mcpClient])
+
+        var chunks: [ChatStreamChunk] = []
+        let request = ChatCompletionRequest(
+            model: "gpt-4o",
+            messages: [
+                ChatMessage(role: "system", content: "You are concise."),
+                ChatMessage(role: "user", content: "What's the weather in SF?")
+            ]
+        )
+        for try await chunk in provider.stream(request) {
+            chunks.append(chunk)
+        }
+
+        let content = chunks.compactMap(\.deltaContent).joined()
+        XCTAssertFalse(content.contains("I'll use the get_weather tool to check that."))
+        XCTAssertTrue(content.contains("Calling tool: get_weather"))
+        XCTAssertTrue(content.contains("The weather is Sunny"))
+        XCTAssertEqual(base.callCount, 3)
+        XCTAssertTrue(base.sawRepairPrompt)
+    }
+
+    func testDoesNotRetryWhenAssistantAnswersDirectly() async throws {
+        let base = DirectAnswerProvider()
+        let mcpClient = makeMCPClient(tools: ["get_weather"], toolResult: "Sunny")
+        let provider = MCPClientProvider(base: base, clients: [mcpClient])
+
+        var chunks: [ChatStreamChunk] = []
+        let request = ChatCompletionRequest(
+            model: "gpt-4o",
+            messages: [ChatMessage(role: "user", content: "What's trending?")]
+        )
+        for try await chunk in provider.stream(request) {
+            chunks.append(chunk)
+        }
+
+        let content = chunks.compactMap(\.deltaContent).joined()
+        XCTAssertEqual(content, "Reddit is buzzing about the meme.")
+        XCTAssertEqual(base.callCount, 1)
     }
 
     // MARK: - Teardown

@@ -1,5 +1,56 @@
 import SwiftUI
 
+private struct MCPArgumentDraft: Identifiable, Equatable {
+    let id: UUID
+    var value: String
+
+    init(id: UUID = UUID(), value: String) {
+        self.id = id
+        self.value = value
+    }
+}
+
+private struct MCPEnvironmentVariableDraft: Identifiable, Equatable {
+    let id: UUID
+    var key: String
+    var value: String
+
+    init(id: UUID = UUID(), key: String, value: String) {
+        self.id = id
+        self.key = key
+        self.value = value
+    }
+}
+
+private struct MCPEnvironmentVariableRow: View {
+    @Binding var variable: MCPEnvironmentVariableDraft
+
+    var body: some View {
+        HStack(spacing: 8) {
+            TextField("Key", text: $variable.key)
+                .autocorrectionDisabled()
+            #if os(iOS)
+                .textInputAutocapitalization(.never)
+            #endif
+            TextField("Value", text: $variable.value)
+                .autocorrectionDisabled()
+        }
+    }
+}
+
+private struct MCPArgumentRow: View {
+    @Binding var argument: MCPArgumentDraft
+
+    var body: some View {
+        TextField("Argument", text: $argument.value)
+            .autocorrectionDisabled()
+            .font(.system(.caption, design: .monospaced))
+        #if os(iOS)
+            .textInputAutocapitalization(.never)
+        #endif
+    }
+}
+
 // MARK: - MCP Settings View
 
 /// Sheet for managing globally configured MCP servers or per-conversation activation.
@@ -195,13 +246,22 @@ struct MCPServerEditView: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var server: MCPServerConfig
-    @State private var argsText: String
+    @State private var arguments: [MCPArgumentDraft]
+    @State private var environmentVars: [MCPEnvironmentVariableDraft]
+    @State private var validationMessage: String?
+    @State private var isTestingConnection = false
+    @State private var testSucceeded = false
 
     let onSave: (MCPServerConfig) -> Void
 
     init(server: MCPServerConfig, onSave: @escaping (MCPServerConfig) -> Void) {
         _server = State(initialValue: server)
-        _argsText = State(initialValue: server.args.joined(separator: " "))
+        _arguments = State(initialValue: server.args.map { MCPArgumentDraft(value: $0) })
+        _environmentVars = State(
+            initialValue: server.environment
+                .map { MCPEnvironmentVariableDraft(key: $0.key, value: $0.value) }
+                .sorted { $0.key < $1.key }
+        )
         self.onSave = onSave
     }
 
@@ -218,8 +278,49 @@ struct MCPServerEditView: View {
                     transportPicker
                     transportFields
                 }
+
+                if server.transportType == .stdio {
+                    Section("Environment Variables") {
+                        ForEach($environmentVars) { $variable in
+                            MCPEnvironmentVariableRow(variable: $variable)
+                        }
+                        .onDelete { offsets in
+                            environmentVars.remove(atOffsets: offsets)
+                        }
+
+                        Button {
+                            environmentVars.append(MCPEnvironmentVariableDraft(key: "", value: ""))
+                        } label: {
+                            Label("Add Variable", systemImage: "plus.circle")
+                        }
+                    }
+                }
+
+                Section("Connection Test") {
+                    Button {
+                        Task { await testConnection() }
+                    } label: {
+                        HStack {
+                            if isTestingConnection {
+                                ProgressView()
+                                    .controlSize(.small)
+                            }
+                            Text(isTestingConnection ? "Testing…" : "Test Connection")
+                        }
+                    }
+                    .disabled(isTestingConnection || !isValid)
+
+                    if let validationMessage {
+                        Text(validationMessage)
+                            .font(.caption)
+                            .foregroundStyle(testSucceeded ? .green : .secondary)
+                    }
+                }
             }
             .navigationTitle(server.label.isEmpty ? "New Server" : server.label)
+            .onChange(of: server) { _, _ in resetValidationState() }
+            .onChange(of: arguments) { _, _ in resetValidationState() }
+            .onChange(of: environmentVars) { _, _ in resetValidationState() }
             #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)
             #endif
@@ -229,7 +330,7 @@ struct MCPServerEditView: View {
                     }
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Save") { save() }
-                            .disabled(!isValid)
+                            .disabled(!isValid || !testSucceeded)
                             .accessibilityIdentifier("mcp.edit.save")
                     }
                 }
@@ -269,13 +370,20 @@ struct MCPServerEditView: View {
             #if os(iOS)
                 .textInputAutocapitalization(.never)
             #endif
-            TextField("Arguments (space-separated)", text: $argsText)
-                .autocorrectionDisabled()
-                .accessibilityIdentifier("mcp.edit.args")
-            #if os(iOS)
-                .textInputAutocapitalization(.never)
-            #endif
-                .font(.system(.caption, design: .monospaced))
+
+            ForEach($arguments) { $argument in
+                MCPArgumentRow(argument: $argument)
+                    .accessibilityIdentifier("mcp.edit.args.\(argument.id.uuidString)")
+            }
+            .onDelete { offsets in
+                arguments.remove(atOffsets: offsets)
+            }
+
+            Button {
+                arguments.append(MCPArgumentDraft(value: ""))
+            } label: {
+                Label("Add Argument", systemImage: "plus.circle")
+            }
         }
     }
 
@@ -290,10 +398,71 @@ struct MCPServerEditView: View {
 
     private func save() {
         var toSave = server
-        toSave.args = argsText
-            .split(separator: " ", omittingEmptySubsequences: true)
-            .map(String.init)
+        toSave.args = arguments
+            .map { $0.value.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+        toSave.environment = Dictionary(
+            uniqueKeysWithValues: environmentVars
+                .map {
+                    (
+                        $0.key.trimmingCharacters(in: .whitespacesAndNewlines),
+                        $0.value
+                    )
+                }
+                .filter { !$0.0.isEmpty }
+        )
         onSave(toSave)
         dismiss()
+    }
+
+    private func testConnection() async {
+        isTestingConnection = true
+        validationMessage = nil
+        testSucceeded = false
+
+        let candidate = validatedServerCandidate()
+
+        do {
+            guard let client = candidate.makeClient() else {
+                throw NSError(
+                    domain: "MCPSettings",
+                    code: 1,
+                    userInfo: [NSLocalizedDescriptionKey: "Configuration is incomplete."]
+                )
+            }
+            let tools = try await client.listTools()
+            testSucceeded = true
+            validationMessage = tools.isEmpty
+                ? "Connected successfully. No tools were reported."
+                : "Connected successfully. \(tools.count) tool\(tools.count == 1 ? "" : "s") available."
+        } catch {
+            validationMessage = error.localizedDescription
+        }
+
+        isTestingConnection = false
+    }
+
+    private func validatedServerCandidate() -> MCPServerConfig {
+        var candidate = server
+        candidate.args = arguments
+            .map { $0.value.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+        candidate.environment = Dictionary(
+            uniqueKeysWithValues: environmentVars
+                .map {
+                    (
+                        $0.key.trimmingCharacters(in: .whitespacesAndNewlines),
+                        $0.value
+                    )
+                }
+                .filter { !$0.0.isEmpty }
+        )
+        return candidate
+    }
+
+    private func resetValidationState() {
+        guard !isTestingConnection else { return }
+        testSucceeded = false
+        validationMessage = nil
     }
 }
