@@ -444,15 +444,13 @@ private struct LiveStructuredBubble: View {
                 if !reasoning.isEmpty {
                     LiveThinkingBubble(content: reasoning)
                 }
-
                 if !content.isEmpty {
-                    MarkdownText(content)
+                    CodeBlockView(content: content)
                         .font(.subheadline)
-                        .textSelection(.enabled)
+                        .foregroundStyle(.primary)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 10)
                         .background(.regularMaterial, in: .rect(cornerRadius: 16))
-                        .foregroundStyle(.primary)
                 }
             }
 
@@ -525,9 +523,8 @@ private struct FinalMessageBubble: View {
 
                     if !display.response.isEmpty {
                         HStack(alignment: .top, spacing: 8) {
-                            MarkdownText(display.response)
+                            CodeBlockView(content: display.response)
                                 .font(.subheadline)
-                                .textSelection(.enabled)
                             CopyButton(text: display.response)
                         }
                         .padding(.horizontal, 14)
@@ -713,7 +710,7 @@ private func copyToClipboard(_ text: String) {
     #endif
 }
 
-private struct MarkdownText: View {
+struct MarkdownText: View {
     private let attributedString: AttributedString
 
     init(_ content: String) {

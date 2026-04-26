@@ -83,6 +83,13 @@ enum TestFixtures {
         "data: [DONE]\n\n"
     ]
 
+    static let codeBlockStreamEvents: [String] = [
+        "data: {\"id\":\"chatcmpl-code\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"mlx-community/Llama-3.2-3B-4bit\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\"},\"finish_reason\":null}]}\n\n",
+        "data: {\"id\":\"chatcmpl-code\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"mlx-community/Llama-3.2-3B-4bit\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Here is Swift code:\\n```swift\\nlet greeting = \\\"Hello\\\"\\nprint(greeting)\\n```\"},\"finish_reason\":null}]}\n\n",
+        "data: {\"id\":\"chatcmpl-code\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"mlx-community/Llama-3.2-3B-4bit\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\n",
+        "data: [DONE]\n\n"
+    ]
+
     // MARK: - Errors
 
     static let errorResponseJSON = """

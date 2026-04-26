@@ -1,634 +1,484 @@
-# LLMChat Runtime Refactor Plan
+# LLMChat PiChat Borrow Plan
 
-This file is the authoritative implementation checklist for the runtime and agent refactor.
+This file is the authoritative implementation checklist for borrowing the best parts of `../PiChat` into `LLMChat` without weakening the current `LLMChatKit` runtime/provider architecture.
 
 Use it as a strict execution sequence.
+
+## Goal
+
+- [ ] Keep everything `LLMChat` already does well: multi-provider chat, MCP integration, runtime-based orchestration, transcript fidelity, persisted conversations, and current validation quality.
+- [ ] Borrow the parts PiChat does better: simpler UI, code-aware assistant rendering, first-class tool UX, optional agent trace UI, project/workspace context, and carefully-scoped local workspace tools.
+- [ ] Implement the work phase-by-phase with TDD and full validation discipline.
+
+## Non-Goals
+
+- [ ] Do not replace `LLMChatKit` with PiChat's architecture.
+- [ ] Do not regress or remove Anthropic / Gemini / OpenAI-compatible provider support.
+- [ ] Do not replace external MCP support with only local tools.
+- [ ] Do not switch conversation persistence away from SwiftData.
+- [ ] Do not use prompt-parsed tool calling as the primary orchestration path when structured tool calling already works.
 
 ## Global Execution Rules
 
 - [ ] Keep `LLMChatKit` free of SwiftUI and UIKit imports.
 - [ ] Keep `ChatViewModel` as `@MainActor @Observable`.
-- [x] Keep `ChatViewModel.send(provider:)` public and working.
-- [x] Add `ChatViewModel.send(runtime:)` without removing the provider path.
+- [ ] Keep `ChatViewModel.send(provider:)` public and working.
+- [ ] Keep `ChatViewModel.send(runtime:)` as the app/runtime execution path.
 - [ ] Preserve `ChatMessage.reasoningContent`, `toolCalls`, `toolCallId`, and `toolName` end-to-end.
-- [ ] Do not make broad UI changes unless tests prove they are required.
-- [ ] Do not delete `MCPClientProvider` until the app no longer depends on it and replacement tests are green.
-- [ ] Use TDD for every behavior change.
+- [ ] Preserve current multi-provider support and its settings flows.
+- [ ] Preserve external MCP server configuration, activation, and execution flows.
+- [ ] Preserve current SwiftData conversation history and loading/saving behavior.
+- [ ] Prefer the smallest correct change in each phase.
+- [ ] Do not start a new phase until the current phase has been tested, validated, committed, and pushed.
+- [ ] Use TDD for every new behavior change: tests first, then minimal production code.
 - [ ] Run focused tests before broader tests.
-- [ ] Run full validation for the phase before committing.
-- [ ] Create one commit per phase using `phase N: ...`.
+- [ ] Run full lint / format / test gates before each phase commit.
+- [ ] Use one commit per phase using `phase N: ...`.
 - [ ] Push after each successful phase commit before starting the next phase.
-- [ ] Do not start the next phase until the current phase has been fully tested, validated, committed, and pushed.
+- [ ] If a phase reveals that the chosen approach is wrong, update this plan before continuing.
 
-## Already Completed Before This Plan
+## Architecture Guardrails
 
-- [x] Baseline cleanup commit was created and pushed.
-- [x] MCP setup validation and related UI/test hardening were completed.
-- [x] Narrated-tool recovery exists in `MCPClientProvider`.
-- [x] `ChatViewModel.send` transcript metadata preservation bug was fixed.
-- [x] Regression coverage was added for transcript fidelity.
+- [ ] Runtime orchestration continues to live behind `ChatRuntime` / `AgentRuntime`.
+- [ ] App orchestration selection continues to happen in `AppState.makeChatRuntime()`.
+- [ ] Local workspace tools, if added, must plug into runtime seams (`ToolCatalog`, `ToolExecutor`) rather than creating a parallel agent stack.
+- [ ] UI-only improvements stay in `LLMChatApp` unless the code is genuinely reusable and UI-free.
+- [ ] Do not add fallback prompt-parsed tool calling to `LLMChat` unless a specific provider or test proves it is required.
+- [ ] macOS-first desktop features are acceptable when the feature is inherently desktop-oriented (trace pane, workspace tools, shell tools, folder attachments).
+- [ ] iOS must remain clean and fully functional even if desktop-only power features are unavailable there.
 
-Do not redo those items unless a later phase requires touching the same code.
+## Borrow Scope From PiChat
 
-## Done Definition
+- [ ] Borrow code-aware assistant rendering.
+- [ ] Borrow simpler message/composer visual structure where it improves clarity.
+- [ ] Borrow first-class live tool execution UI.
+- [ ] Borrow transcript-visible tool call/result presentation.
+- [ ] Borrow an optional trace/debug view for agent execution.
+- [ ] Borrow project/workspace attachment and prompt context.
+- [ ] Borrow local workspace tools only through `LLMChat` runtime seams.
 
-- [ ] Simple chat is unchanged.
-- [ ] Thinking and response bubble UX is unchanged.
-- [ ] MCP tool orchestration lives in `AgentRuntime`.
-- [ ] MCP tool listing and execution are separate seams.
-- [ ] App runtime selection happens in `AppState`.
-- [ ] Transcript metadata is preserved across all providers and tool turns.
-- [ ] Narrated repair text never appears in visible UI.
-- [ ] Unit, integration, and UI regressions pass.
-- [ ] Full lint, format, and test gates pass.
+## Keep From Current LLMChat
 
-## Target Architecture
+- [ ] Keep `LLMChatKit` as a reusable library.
+- [ ] Keep `AgentRuntime` as the orchestration core.
+- [ ] Keep provider-specific transcript correctness.
+- [ ] Keep external MCP support over HTTP and stdio.
+- [ ] Keep conversation persistence and history UI.
+- [ ] Keep current reasoning extraction behavior unless tests prove a change is better.
 
-- [x] Introduce `ChatRuntime` as the generic runtime abstraction.
-- [x] Introduce `ProviderChatRuntime` as the simple adapter over `ChatProvider`.
-- [x] Introduce `AgentRuntime` as the tool-orchestration runtime.
-- [x] Introduce `ToolCatalog` for tool discovery.
-- [x] Introduce `ToolExecutor` for tool execution.
-- [x] Introduce `MCPToolCatalog` for tool discovery from MCP clients.
-- [x] Introduce `MCPToolExecutor` for tool execution through MCP clients.
-- [x] Introduce `AppState.makeChatRuntime(...)` for runtime selection.
+## Recommended Commit Sequence
 
-## Recommended New Files
+- [ ] `phase 1: add code-aware assistant rendering`
+- [ ] `phase 2: simplify chat shell and composer UI`
+- [ ] `phase 3: add first-class live tool activity state`
+- [ ] `phase 4: surface tool calls and tool results in chat`
+- [ ] `phase 5: add macOS agent trace view`
+- [ ] `phase 6: add per-conversation project context attachment`
+- [ ] `phase 7: add local read-only workspace tools`
+- [ ] `phase 8: add guarded local mutating tools`
 
-- [x] `LLMChatKit/Sources/LLMChatKit/Runtime/ChatRuntime.swift`
-- [x] `LLMChatKit/Sources/LLMChatKit/Runtime/ProviderChatRuntime.swift`
-- [x] `LLMChatKit/Sources/LLMChatKit/Runtime/ToolCatalog.swift`
-- [x] `LLMChatKit/Sources/LLMChatKit/Runtime/ToolExecutor.swift`
-- [x] `LLMChatKit/Sources/LLMChatKit/Runtime/MCPToolCatalog.swift`
-- [x] `LLMChatKit/Sources/LLMChatKit/Runtime/MCPToolExecutor.swift`
-- [x] `LLMChatKit/Sources/LLMChatKit/Runtime/AgentRuntime.swift`
-- [x] `LLMChatTests/Unit/ProviderChatRuntimeTests.swift`
-- [x] `LLMChatTests/Unit/AgentRuntimeTests.swift`
-- [x] `LLMChatTests/Unit/MCPToolRuntimeTests.swift`
-- [x] `LLMChatTests/Integration/AgentRuntimeIntegrationTests.swift`
-
-## Minimal Runtime Contract
-
-- [x] Start with this minimal runtime contract:
-
-```swift
-public enum ChatRuntimeEvent: Sendable, Equatable {
-    case reasoningDelta(String)
-    case contentDelta(String)
-    case usage(ChatUsage)
-    case error(String)
-}
-
-public protocol ChatRuntime: Sendable {
-    func stream(_ request: ChatCompletionRequest) -> AsyncThrowingStream<ChatRuntimeEvent, Error>
-}
-```
-
-- [ ] Do not add tool-specific UI event types unless tests force it.
-- [ ] Emit tool-status text as `.contentDelta("Calling tool: ...")` if needed.
-- [ ] Keep the contract minimal until tests require more.
-
----
-
-## Phase 1: Runtime Contract And Provider Adapter
+## Phase 1: Add Code-Aware Assistant Rendering
 
 ### Goal
 
-- [ ] Introduce the runtime seam without changing application behavior.
+- [ ] Make assistant responses render code blocks and inline code more clearly, inspired by PiChat, while preserving current reasoning bubble behavior and transcript data.
 
 ### Read First
 
-- [ ] Read `LLMChatKit/Sources/LLMChatKit/Providers/ChatProvider.swift`.
-- [ ] Read `LLMChatKit/Sources/LLMChatKit/ViewModels/ChatViewModel.swift`.
-- [ ] Read `LLMChatKit/Sources/LLMChatKit/Models/ChatMessage.swift`.
-- [ ] Read `LLMChatKit/Sources/LLMChatKit/Models/ChatCompletionRequest.swift`.
-
-### Files To Create
-
-- [ ] Create `LLMChatKit/Sources/LLMChatKit/Runtime/ChatRuntime.swift`.
-- [ ] Create `LLMChatKit/Sources/LLMChatKit/Runtime/ProviderChatRuntime.swift`.
-- [ ] Create `LLMChatTests/Unit/ProviderChatRuntimeTests.swift`.
-
-### Implementation Steps
-
-- [x] Define `ChatRuntimeEvent`.
-- [x] Define `ChatRuntime`.
-- [x] Implement `ProviderChatRuntime` as a thin wrapper over `any ChatProvider`.
-- [x] Map `deltaReasoning` to `.reasoningDelta`.
-- [x] Map `deltaContent` to `.contentDelta`.
-- [x] Map `usage` to `.usage`.
-- [x] Map `errorMessage` to `.error`.
-- [x] Do not add tool-loop logic here.
-- [x] Do not change `ChatViewModel` in this phase.
-
-### Tests To Add
-
-- [x] Add `testForwardsContentDeltasInOrder`.
-- [x] Add `testForwardsReasoningDeltasInOrder`.
-- [x] Add `testForwardsUsage`.
-- [x] Add `testForwardsErrorChunkAsRuntimeErrorEvent`.
-- [x] Add `testForwardsMixedReasoningAndContentWithoutDroppingEither`.
-
-### Focused Validation
-
-- [ ] Run:
-
-```bash
-xcodebuild test \
-  -project LLMChat.xcodeproj \
-  -scheme LLMChat \
-  -destination 'platform=iOS Simulator,id=18E23DEC-8282-4FE5-B61E-E6B5E6401B95' \
-  -only-testing:LLMChatUnitTests/ProviderChatRuntimeTests
-```
-
-### Phase Completion Requirements
-
-- [x] New runtime files compile.
-- [x] Provider runtime unit tests pass.
-- [x] No app behavior has changed.
-- [x] Review diff for accidental unrelated changes.
-- [x] Commit with `phase N: add runtime contract and provider adapter`.
-- [x] Push the phase commit.
-
----
-
-## Phase 2: Move ChatViewModel Onto Runtime Consumption
-
-### Goal
-
-- [ ] Make `ChatViewModel` consume `ChatRuntime` while preserving all current simple-chat behavior and bubble behavior.
-
-### Files To Edit
-
-- [ ] Edit `LLMChatKit/Sources/LLMChatKit/ViewModels/ChatViewModel.swift`.
-- [ ] Edit `LLMChatTests/Unit/ChatViewModelUnitTests.swift`.
-
-### Implementation Steps
-
-- [x] Add `public func send(runtime: any ChatRuntime)`.
-- [x] Keep `public func send(provider: any ChatProvider)`.
-- [x] Make `send(provider:)` create a `ProviderChatRuntime` and delegate.
-- [x] Reuse the existing request-building code.
-- [x] Reuse the existing stream-state and finalization logic.
-- [x] Replace direct iteration over `provider.stream(request)` with iteration over `runtime.stream(request)`.
-- [x] Map runtime events onto the same view-model state transitions used today.
-- [x] Do not change `finalizeStructuredMessage()` behavior.
-- [x] Do not change `finalizeCompatibilityMessage()` behavior.
-- [x] Do not change `ChatView.swift` in this phase.
-
-### Tests To Add
-
-- [x] Add `testSendRuntimeAppendsUserMessage`.
-- [x] Add `testSendRuntimeAppendsAssistantReply`.
-- [x] Add `testSendRuntimeHandlesStructuredReasoning`.
-- [x] Add `testSendRuntimeHandlesErrorEvent`.
-- [x] Add `testSendProviderStillWorksViaRuntimeAdapter`.
-- [x] Add a minimal `MockRuntime` helper.
-
-### Focused Validation
-
-- [ ] Run:
-
-```bash
-xcodebuild test \
-  -project LLMChat.xcodeproj \
-  -scheme LLMChat \
-  -destination 'platform=iOS Simulator,id=18E23DEC-8282-4FE5-B61E-E6B5E6401B95' \
-  -only-testing:LLMChatUnitTests/ChatViewModelUnitTests
-```
-
-- [ ] Run:
-
-```bash
-xcodebuild test \
-  -project LLMChat.xcodeproj \
-  -scheme LLMChat \
-  -destination 'platform=iOS Simulator,id=18E23DEC-8282-4FE5-B61E-E6B5E6401B95' \
-  -only-testing:LLMChatUITests/ChatViewUITests
-```
-
-### Phase Completion Requirements
-
-- [x] Existing `ChatViewModel` behavior is preserved.
-- [x] New runtime-path tests pass.
-- [x] Existing UI bubble tests still pass.
-- [x] Review diff for accidental unrelated changes.
-- [x] Commit with `phase N: move chat view model onto runtime consumption`.
-- [x] Push the phase commit.
-
----
-
-## Phase 3: Separate Tool Discovery And Tool Execution
-
-### Goal
-
-- [ ] Introduce explicit tool seams independent of orchestration.
+- [ ] Read `LLMChatApp/Views/ChatView.swift`.
+- [ ] Read `LLMChatTests/UI/ChatViewUITests.swift`.
+- [ ] Read `LLMChatTests/Helpers/TestFixtures.swift`.
+- [ ] Read `../PiChat/Sources/PiChat/Core/Models/CodeBlockParser.swift`.
+- [ ] Read `../PiChat/Sources/PiChat/UI/CodeBlockView.swift`.
 
 ### Files To Create Or Edit
 
-- [x] Create `LLMChatKit/Sources/LLMChatKit/Runtime/ToolCatalog.swift`.
-- [x] Create `LLMChatKit/Sources/LLMChatKit/Runtime/ToolExecutor.swift`.
-- [x] Create `LLMChatKit/Sources/LLMChatKit/Runtime/MCPToolCatalog.swift`.
-- [x] Create `LLMChatKit/Sources/LLMChatKit/Runtime/MCPToolExecutor.swift`.
-- [x] Create `LLMChatTests/Unit/MCPToolRuntimeTests.swift`.
+- [ ] Create `LLMChatApp/Models/CodeBlockParser.swift` or move the parser to a more appropriate UI-free location if reuse justifies it.
+- [ ] Create a code-aware rendering view in `LLMChatApp/Views/`.
+- [ ] Edit `LLMChatApp/Views/ChatView.swift`.
+- [ ] Add unit tests for the parser.
+- [ ] Add or extend UI coverage for code-aware rendering.
 
 ### Implementation Steps
 
-- [x] Add `ToolCatalog`.
-- [x] Add `ToolExecutor`.
-- [x] Implement `MCPToolCatalog` over `[MCPClient]`.
-- [x] Implement `MCPToolExecutor` over `[MCPClient]`.
-- [x] Preserve current first-match-by-tool-name behavior.
-- [x] Keep the first discovered definition for duplicate tool names.
-- [x] Return the same JSON error string used today when a tool is missing.
-- [x] Do not wire these seams into app flow yet.
-- [x] Do not change `MCPClientProvider` yet.
+- [ ] Add a lightweight parser for text blocks, inline code, and fenced code blocks.
+- [ ] Keep the parser UI-free and `Sendable`/`Equatable` where useful.
+- [ ] Replace plain assistant `MarkdownText` rendering with the new code-aware renderer for final assistant responses.
+- [ ] Preserve existing user bubble rendering.
+- [ ] Preserve current thinking bubble behavior.
+- [ ] Preserve copy affordances.
+- [ ] Do not change runtime behavior in this phase.
+- [ ] Do not change tool orchestration in this phase.
 
-### Tests To Add
+### Tests To Add First
 
-- [x] Add `testCatalogAggregatesToolsAcrossClients`.
-- [x] Add `testCatalogKeepsFirstDefinitionForDuplicateToolNames`.
-- [x] Add `testExecutorRoutesToolCallToMatchingClient`.
-- [x] Add `testExecutorReturnsErrorStringForUnknownTool`.
-
-### Focused Validation
-
-- [ ] Run:
-
-```bash
-xcodebuild test \
-  -project LLMChat.xcodeproj \
-  -scheme LLMChat \
-  -destination 'platform=iOS Simulator,id=18E23DEC-8282-4FE5-B61E-E6B5E6401B95' \
-  -only-testing:LLMChatUnitTests/MCPToolRuntimeTests
-```
-
-### Phase Completion Requirements
-
-- [x] Tool listing and execution are isolated seams.
-- [x] No app wiring has changed.
-- [x] Existing MCP behavior remains intact.
-- [x] Review diff for accidental unrelated changes.
-- [x] Commit with `phase N: split MCP tool catalog and execution`.
-- [x] Push the phase commit.
-
----
-
-## Phase 4: Implement AgentRuntime Core Loop
-
-### Goal
-
-- [ ] Build a dedicated runtime for tool orchestration, without narrated-tool repair yet.
-
-### Files To Create Or Edit
-
-- [x] Create `LLMChatKit/Sources/LLMChatKit/Runtime/AgentRuntime.swift`.
-- [x] Create `LLMChatTests/Unit/AgentRuntimeTests.swift`.
-
-### Implementation Steps
-
-- [x] Accept `base`, `toolCatalog`, `toolExecutor`, and `maxIterations`.
-- [x] Fetch available tools when a stream begins.
-- [x] Fall back to `ProviderChatRuntime` behavior when no tools are available.
-- [x] Build mutable transcript from `request.messages`.
-- [x] For each iteration, rebuild request from transcript plus tools.
-- [x] Stream from the base provider.
-- [x] Buffer per-turn runtime events.
-- [x] Accumulate assistant text.
-- [x] Accumulate emitted tool calls.
-- [x] If the turn ends without tool calls, flush buffered events and finish.
-- [x] If the turn ends with tool calls, suppress buffered assistant narration from UI.
-- [x] Append assistant transcript message with `content` and `toolCalls`.
-- [x] Emit `Calling tool: <name>` before each tool execution.
-- [x] Execute each tool call.
-- [x] Append tool transcript message with `role`, `content`, `toolCallId`, and `toolName`.
-- [x] Preserve `model`, `maxTokens`, `temperature`, and `includeReasoning`.
-- [x] Stop at `maxIterations` gracefully.
-- [x] Preserve cancellation behavior.
-
-### Tests To Add
-
-- [x] Add `testFallsBackToSimplePathWhenNoToolsAvailable`.
-- [x] Add `testExecutesSingleToolCallAndContinuesConversation`.
-- [x] Add `testExecutesMultipleToolCallsInOneTurn`.
-- [x] Add `testAppendsAssistantToolCallMessageToTranscript`.
-- [x] Add `testAppendsToolResultMessageWithToolCallIDAndToolName`.
-- [x] Add `testSuppressesAssistantNarrationWhenTurnEndsInToolCalls`.
-- [x] Add `testPassesThroughDirectAnswerWhenNoToolCallIsRequested`.
-- [x] Add `testStopsAfterMaxIterations`.
-- [x] Add `testForwardsUsageEvents`.
-- [x] Add `testPropagatesProviderThrownError`.
-- [x] Add `testCancellationStopsLoop`.
+- [ ] Add `CodeBlockParserTests.testDetectsFencedCodeBlock`.
+- [ ] Add `CodeBlockParserTests.testDetectsLanguageHint`.
+- [ ] Add `CodeBlockParserTests.testDetectsMultipleCodeBlocks`.
+- [ ] Add `CodeBlockParserTests.testDetectsInlineCode`.
+- [ ] Add `CodeBlockParserTests.testPlainTextRemainsSingleTextBlock`.
+- [ ] Add a UI test or view-level behavioral test proving a response with a fenced block still appears correctly in chat.
 
 ### Focused Validation
 
-- [x] Run:
-
-```bash
-xcodebuild test \
-  -project LLMChat.xcodeproj \
-  -scheme LLMChat \
-  -destination 'platform=iOS Simulator,id=18E23DEC-8282-4FE5-B61E-E6B5E6401B95' \
-  -only-testing:LLMChatUnitTests/AgentRuntimeTests
-```
+- [ ] Run parser-focused tests.
+- [ ] Run `ChatViewUITests`.
 
 ### Phase Completion Requirements
 
-- [x] `AgentRuntime` works in isolation.
-- [x] Tool orchestration behavior is covered by unit tests.
-- [x] No app wiring has changed yet.
-- [x] Review diff for accidental unrelated changes.
-- [ ] Commit with `phase N: add agent runtime tool loop`.
+- [ ] Assistant code blocks render more clearly than plain text.
+- [ ] Inline code renders distinctly.
+- [ ] Thinking bubbles still work.
+- [ ] No chat/runtime behavior changed.
+- [ ] Review diff for accidental unrelated changes.
+- [ ] Commit with `phase 1: add code-aware assistant rendering`.
 - [ ] Push the phase commit.
 
 ---
 
-## Phase 5: Wire AppState And Send Flow To Runtime Selection
+## Phase 2: Simplify Chat Shell And Composer UI
 
 ### Goal
 
-- [ ] Switch application chat execution from provider wrapping to runtime selection.
+- [ ] Make the chat shell feel simpler and calmer, closer to PiChat's chat surface, without dropping current LLMChat capabilities.
+
+### Read First
+
+- [ ] Read `LLMChatApp/Views/ChatView.swift`.
+- [ ] Read `LLMChatApp/Views/ContentView.swift`.
+- [ ] Read `LLMChatApp/Views/ChatSettingsSheet.swift`.
+- [ ] Read PiChat's `Sources/PiChat/UI/ChatView.swift` and `Sources/PiChat/UI/ChatBubbles.swift`.
 
 ### Files To Edit
 
-- [ ] Edit `LLMChatApp/AppState.swift`.
+- [ ] Edit `LLMChatApp/Views/ChatView.swift`.
 - [ ] Edit `LLMChatApp/Views/ContentView.swift`.
-- [ ] Edit any send-action caller still invoking provider-only flow.
-- [ ] Edit `LLMChatTests/Unit/AppStateTests.swift`.
-- [ ] Edit `LLMChatTests/Integration/AgentRuntimeIntegrationTests.swift`.
+- [ ] Edit `LLMChatApp/Views/ChatSettingsSheet.swift` as needed.
+- [ ] Edit UI tests affected by layout/accessibility changes.
 
 ### Implementation Steps
 
-- [x] Add `makeChatRuntime(...)` to `AppState`.
-- [x] Build the base provider exactly as today.
-- [x] Determine active MCP servers for the current conversation.
-- [x] Create `MCPClient`s from active servers.
-- [x] Return `ProviderChatRuntime` when there are no active MCP servers.
-- [x] Return `AgentRuntime` with `MCPToolCatalog` and `MCPToolExecutor` when active MCP servers exist.
-- [x] Update send call sites to use `viewModel.send(runtime: ...)`.
-- [x] Do not change visible UI layout.
-- [x] Do not remove old provider construction until runtime wiring is green.
-- [x] Once runtime wiring is proven, stop using `MCPClientProvider` in the app path.
+- [ ] Reduce visual complexity in the model selector / composer area.
+- [ ] Adopt PiChat-style chip/button language where it improves clarity.
+- [ ] Preserve access to settings, history, and per-conversation MCP activation.
+- [ ] Preserve existing accessibility identifiers or update UI tests alongside intentional changes.
+- [ ] Keep iOS and macOS idiomatic to each platform.
+- [ ] Do not change orchestration or transcript logic in this phase.
 
-### Tests To Add
+### Tests To Add First
 
-- [x] Add `testMakeChatRuntimeReturnsProviderRuntimeWhenNoActiveMCPServers`.
-- [x] Add `testMakeChatRuntimeReturnsAgentRuntimeWhenActiveMCPServersExist`.
-- [x] Add `testChatViewModelWithAppStateRuntimeExecutesToolLoop`.
+- [ ] Add or update UI tests for model selection access.
+- [ ] Add or update UI tests for settings access.
+- [ ] Add or update UI tests for history access.
+- [ ] Add or update UI tests for send/stop affordances.
 
 ### Focused Validation
 
-- [x] Run:
-
-```bash
-xcodebuild test \
-  -project LLMChat.xcodeproj \
-  -scheme LLMChat \
-  -destination 'platform=iOS Simulator,id=18E23DEC-8282-4FE5-B61E-E6B5E6401B95' \
-  -only-testing:LLMChatUnitTests/AppStateTests
-```
-
-- [x] Run:
-
-```bash
-xcodebuild test \
-  -project LLMChat.xcodeproj \
-  -scheme LLMChat \
-  -destination 'platform=iOS Simulator,id=18E23DEC-8282-4FE5-B61E-E6B5E6401B95' \
-  -only-testing:LLMChatIntegrationTests/AgentRuntimeIntegrationTests
-```
+- [ ] Run `ChatViewUITests`.
 
 ### Phase Completion Requirements
 
-- [x] App now selects a runtime instead of relying on the MCP provider wrapper.
-- [x] Simple conversations use `ProviderChatRuntime`.
-- [x] MCP-enabled conversations use `AgentRuntime`.
-- [x] Review diff for accidental unrelated changes.
-- [ ] Commit with `phase N: wire app state to select chat runtime`.
+- [ ] The chat surface is visually simpler.
+- [ ] All existing primary actions remain easy to reach.
+- [ ] UI regressions are green.
+- [ ] Review diff for accidental unrelated changes.
+- [ ] Commit with `phase 2: simplify chat shell and composer UI`.
 - [ ] Push the phase commit.
 
 ---
 
-## Phase 6: Move Narrated-Tool Repair Into AgentRuntime Policy
+## Phase 3: Add First-Class Live Tool Activity State
 
 ### Goal
 
-- [x] Port the narrated-tool repair logic from `MCPClientProvider` into `AgentRuntime`.
+- [ ] Stop flattening live tool execution into plain assistant text and expose structured tool activity to the UI.
 
-### Files To Edit
+### Read First
 
+- [ ] Read `LLMChatKit/Sources/LLMChatKit/Runtime/ChatRuntime.swift`.
+- [ ] Read `LLMChatKit/Sources/LLMChatKit/Runtime/AgentRuntime.swift`.
+- [ ] Read `LLMChatKit/Sources/LLMChatKit/ViewModels/ChatViewModel.swift`.
+- [ ] Read PiChat's `ChatViewModel.swift` and `LiveToolCallBubble` implementation.
+
+### Files To Create Or Edit
+
+- [ ] Edit `LLMChatKit/Sources/LLMChatKit/Runtime/ChatRuntime.swift`.
 - [ ] Edit `LLMChatKit/Sources/LLMChatKit/Runtime/AgentRuntime.swift`.
-- [ ] Edit `LLMChatTests/Unit/AgentRuntimeTests.swift`.
-- [ ] Edit `LLMChatKit/Sources/LLMChatKit/Providers/MCPClientProvider.swift` only after parity is green.
-- [ ] Edit `LLMChatTests/Unit/MCPClientProviderTests.swift` only after parity is green.
+- [ ] Edit `LLMChatKit/Sources/LLMChatKit/ViewModels/ChatViewModel.swift`.
+- [ ] Edit `LLMChatApp/Views/ChatView.swift`.
+- [ ] Edit runtime, view-model, and integration tests.
 
 ### Implementation Steps
 
-- [x] Move narrated-tool detection logic into `AgentRuntime`.
-- [x] Move the repair prompt constant into `AgentRuntime`.
-- [x] Preserve one-retry-only behavior.
-- [x] Use actual runtime tool names when detecting narrated tool plans.
-- [x] Preserve output buffering so narrated repair text never leaks into visible chat.
-- [x] Reset repair state after a real tool-call turn.
-- [ ] After parity is confirmed, stop using `MCPClientProvider` in app flow if not already removed.
-- [ ] Decide whether to keep, adapt, or later delete `MCPClientProvider`.
+- [ ] Introduce the smallest runtime event(s) required for live tool activity.
+- [ ] Add view-model state for in-flight tool calls.
+- [ ] Show a dedicated live tool execution bubble in the streaming area.
+- [ ] Preserve current content/reasoning streaming.
+- [ ] Remove reliance on plain `Calling tool: ...` content for the primary live UX.
+- [ ] Keep compatibility if tests prove some fallback text is still needed.
 
-### Tests To Add
+### Tests To Add First
 
-- [x] Add `testRetriesWhenAssistantPromisesNamedToolWithoutCallingIt`.
-- [x] Add `testDoesNotRetryWhenAssistantAnswersDirectly`.
-- [x] Add `testNarratedRepairTextDoesNotAppearInOutput`.
-- [x] Add `testRealToolCallDoesNotTriggerRepairRetry`.
+- [ ] Add runtime unit tests for live tool activity events.
+- [ ] Add view-model unit tests for storing/clearing streaming tool state.
+- [ ] Add integration tests proving live tool activity appears before the final answer.
 
 ### Focused Validation
 
-- [x] Run:
-
-```bash
-xcodebuild test \
-  -project LLMChat.xcodeproj \
-  -scheme LLMChat \
-  -destination 'platform=iOS Simulator,id=18E23DEC-8282-4FE5-B61E-E6B5E6401B95' \
-  -only-testing:LLMChatUnitTests/AgentRuntimeTests
-```
-
-- [x] Run:
-
-```bash
-xcodebuild test \
-  -project LLMChat.xcodeproj \
-  -scheme LLMChat \
-  -destination 'platform=iOS Simulator,id=18E23DEC-8282-4FE5-B61E-E6B5E6401B95' \
-  -only-testing:LLMChatUnitTests/MCPClientProviderTests
-```
+- [ ] Run `AgentRuntimeTests`.
+- [ ] Run `ChatViewModelUnitTests`.
+- [ ] Run `AgentRuntimeIntegrationTests`.
 
 ### Phase Completion Requirements
 
-- [ ] Narrated-tool repair lives in runtime policy.
-- [ ] App path no longer depends on provider-wrapper orchestration.
-- [ ] No repair narration leaks into chat output.
+- [ ] Live tool execution is visible as structured UI state.
+- [ ] Final assistant content no longer depends on mashed-in tool-status text.
+- [ ] Direct-answer and narrated-repair paths still behave correctly.
 - [ ] Review diff for accidental unrelated changes.
-- [ ] Commit with `phase N: move narrated tool repair into agent runtime`.
+- [ ] Commit with `phase 3: add first-class live tool activity state`.
 - [ ] Push the phase commit.
 
 ---
 
-## Phase 7: Harden Provider Compatibility
+## Phase 4: Surface Tool Calls And Tool Results In Chat
 
 ### Goal
 
-- [ ] Ensure provider-specific tool and reasoning handling remains correct after the runtime refactor.
+- [ ] Make completed tool calls and tool results visible in chat as first-class UI elements, similar to PiChat, while keeping transcripts correct and compact.
 
-### Files To Audit And Edit If Needed
+### Read First
 
-- [ ] Audit `LLMChatKit/Sources/LLMChatKit/Providers/OpenAICompatibleProvider.swift`.
-- [ ] Audit `LLMChatKit/Sources/LLMChatKit/Providers/AnthropicProvider.swift`.
-- [ ] Audit `LLMChatKit/Sources/LLMChatKit/Providers/GeminiProvider.swift`.
-- [ ] Audit `LLMChatKit/Sources/LLMChatKit/Models/ChatMessage.swift`.
-- [ ] Edit `LLMChatTests/Unit/OpenAIToolCallingTests.swift`.
-- [ ] Edit `LLMChatTests/Unit/AnthropicToolCallingTests.swift`.
-- [ ] Edit `LLMChatTests/Unit/GeminiToolCallingTests.swift`.
-
-### Implementation Steps
-
-- [ ] Add missing tests before editing provider code.
-- [ ] Verify OpenAI `include_reasoning` encoding.
-- [ ] Verify OpenAI assistant `tool_calls` encoding.
-- [ ] Verify OpenAI tool result encoding.
-- [ ] Verify OpenAI streaming tool-call accumulation.
-- [ ] Verify Anthropic assistant tool-use mapping to `ChatMessage.toolCalls`.
-- [ ] Verify Anthropic tool result encoding.
-- [ ] Verify Anthropic mixed text and tool-use transcript fidelity.
-- [ ] Verify Gemini tool results preserve `toolName`.
-- [ ] Verify Gemini function response matching still works.
-- [ ] Verify Gemini simple text-only path remains unchanged.
-- [ ] Verify shared transcript fidelity across providers.
-- [ ] Fix only what tests prove broken.
-
-### Tests To Add
-
-- [ ] Add `OpenAIToolCallingTests.testAssistantToolCallRoundTripsThroughTranscript`.
-- [ ] Add `OpenAIToolCallingTests.testToolResultPreservesToolNameWhenPresent`.
-- [ ] Add `AnthropicToolCallingTests.testAssistantToolUseMapsToToolCalls`.
-- [ ] Add `AnthropicToolCallingTests.testToolResultMessageEncodesCorrectly`.
-- [ ] Add `GeminiToolCallingTests.testToolResultRequiresAndPreservesToolName`.
-- [ ] Add `GeminiToolCallingTests.testSimpleResponsePathUnaffectedByToolSupport`.
-
-### Focused Validation
-
-- [ ] Run:
-
-```bash
-xcodebuild test \
-  -project LLMChat.xcodeproj \
-  -scheme LLMChat \
-  -destination 'platform=iOS Simulator,id=18E23DEC-8282-4FE5-B61E-E6B5E6401B95' \
-  -only-testing:LLMChatUnitTests/OpenAIToolCallingTests \
-  -only-testing:LLMChatUnitTests/AnthropicToolCallingTests \
-  -only-testing:LLMChatUnitTests/GeminiToolCallingTests
-```
-
-### Phase Completion Requirements
-
-- [ ] Provider transcript and tool behavior are proven across all supported providers.
-- [ ] No provider regression remains.
-- [ ] Review diff for accidental unrelated changes.
-- [ ] Commit with `phase N: harden provider compatibility for tool transcripts`.
-- [ ] Push the phase commit.
-
----
-
-## Phase 8: Add Integration And UI Runtime Regression Coverage
-
-### Goal
-
-- [ ] Prove end-to-end behavior for both simple and agent chat without visual regressions.
+- [ ] Read `LLMChatKit/Sources/LLMChatKit/Models/ChatMessage.swift`.
+- [ ] Read `LLMChatKit/Sources/LLMChatKit/ViewModels/ChatViewModel.swift`.
+- [ ] Read PiChat's `ToolCallChip` and `ToolResultBubble` UI.
 
 ### Files To Edit
 
-- [ ] Edit `LLMChatTests/UI/ChatViewUITests.swift`.
-- [ ] Edit `LLMChatTests/Helpers/MockLLMServer.swift` as needed.
-- [ ] Edit `LLMChatTests/Helpers/TestFixtures.swift` as needed.
-- [ ] Edit `LLMChatTests/Integration/AgentRuntimeIntegrationTests.swift`.
-- [ ] Edit `LLMChatApp/Views/ChatView.swift` only if a test proves it is necessary.
-- [ ] Edit `LLMChatKit/Sources/LLMChatKit/AssistantStreamState.swift` only if a test proves it is necessary.
-- [ ] Edit `LLMChatKit/Sources/LLMChatKit/ThinkingContentExtractor.swift` only if a test proves it is necessary.
+- [ ] Edit `LLMChatApp/Views/ChatView.swift`.
+- [ ] Edit `LLMChatKit/Sources/LLMChatKit/ViewModels/ChatViewModel.swift` only if required by tests.
+- [ ] Edit integration / UI tests.
 
-### Behaviors That Must Be Covered
+### Implementation Steps
 
-- [ ] Simple text-only chat still works.
-- [ ] Structured reasoning still shows collapsed thinking and separate response.
-- [ ] Agent tool-call flow shows tool-status text and then final answer.
-- [ ] Narrated repair text never appears.
-- [ ] Direct-answer path with active MCP still works without forced tool use.
-- [ ] Streaming bubble behavior remains coherent while runtime loops internally.
+- [ ] Render assistant `toolCalls` as expandable/collapsible chips or rows.
+- [ ] Render tool result messages as dedicated collapsible tool result UI.
+- [ ] Keep transcript metadata unchanged.
+- [ ] Keep direct-answer chats uncluttered.
+- [ ] Keep tool details discoverable but collapsed by default when appropriate.
 
-### Tests To Add Or Extend
+### Tests To Add First
 
-- [ ] Add `testSimpleChatStillShowsResponse`.
-- [ ] Add `testStructuredReasoningStillShowsCollapsedThinkingAndResponse`.
-- [ ] Add `testAgentToolCallShowsToolStatusThenFinalAnswer`.
-- [ ] Add `testNarratedToolRepairTextNeverAppearsInChat`.
-- [ ] Add `testActiveMCPConversationCanStillReceiveDirectAnswerWithoutToolCall`.
+- [ ] Add integration coverage proving assistant tool-call transcript messages render tool call UI.
+- [ ] Add integration/UI coverage proving tool result messages render dedicated tool result UI.
+- [ ] Add regression coverage for direct-answer path and reasoning path.
 
 ### Focused Validation
 
-- [ ] Run:
-
-```bash
-xcodebuild test \
-  -project LLMChat.xcodeproj \
-  -scheme LLMChat \
-  -destination 'platform=iOS Simulator,id=18E23DEC-8282-4FE5-B61E-E6B5E6401B95' \
-  -only-testing:LLMChatIntegrationTests/AgentRuntimeIntegrationTests
-```
-
-- [ ] Run:
-
-```bash
-xcodebuild test \
-  -project LLMChat.xcodeproj \
-  -scheme LLMChat \
-  -destination 'platform=iOS Simulator,id=18E23DEC-8282-4FE5-B61E-E6B5E6401B95' \
-  -only-testing:LLMChatUITests/ChatViewUITests
-```
+- [ ] Run `AgentRuntimeIntegrationTests`.
+- [ ] Run `ChatViewUITests`.
 
 ### Phase Completion Requirements
 
-- [ ] Simple bubble UX is unchanged.
-- [ ] Agent/tool UX is covered and acceptable.
-- [ ] No internal repair narration leaks into visible UI.
+- [ ] Tool calls and results are visible in chat.
+- [ ] Chat remains readable for non-tool conversations.
+- [ ] Transcript fidelity remains intact.
 - [ ] Review diff for accidental unrelated changes.
-- [ ] Commit with `phase N: add end-to-end runtime and UI regressions`.
+- [ ] Commit with `phase 4: surface tool calls and tool results in chat`.
 - [ ] Push the phase commit.
 
 ---
 
-## Phase 9: Cleanup And Full Validation
+## Phase 5: Add macOS Agent Trace View
 
 ### Goal
 
-- [ ] Remove dead wiring, validate the whole repository, and finalize the refactor.
+- [ ] Add an optional macOS-first trace/debug view for agent execution, inspired by PiChat's `AgentTraceView`, without cluttering the main chat surface.
 
-### Files To Audit
+### Read First
 
-- [ ] Audit `LLMChatApp/AppState.swift`.
-- [ ] Audit `LLMChatKit/Sources/LLMChatKit/Providers/MCPClientProvider.swift`.
-- [ ] Audit any runtime or provider call sites still using old orchestration paths.
-- [ ] Audit any obsolete tests that cover dead behavior only.
+- [ ] Read `LLMChatApp/Views/ContentView.swift`.
+- [ ] Read PiChat's `UI/AgentTraceView.swift`.
+
+### Files To Create Or Edit
+
+- [ ] Create `LLMChatApp/Views/AgentTraceView.swift`.
+- [ ] Edit `LLMChatApp/Views/ContentView.swift`.
+- [ ] Edit `LLMChatApp/Views/ChatView.swift` if required for access points.
+- [ ] Add macOS UI coverage where feasible.
 
 ### Implementation Steps
 
-- [ ] Search for all references to `MCPClientProvider`.
-- [ ] Decide whether to keep, adapt, or delete it once app code no longer uses it.
-- [ ] Search for old provider-wrapping orchestration flow in `AppState`.
-- [ ] Remove dead code only after replacement paths are fully green.
-- [ ] Run lint.
-- [ ] Run format lint.
-- [ ] Run full tests.
-- [ ] Fix any failure before final cleanup commit.
+- [ ] Add a trace pane, inspector section, or sheet on macOS.
+- [ ] Show assistant turns, tool calls, and tool results in execution order.
+- [ ] Keep it optional and out of the main chat flow.
+- [ ] Do not change runtime behavior in this phase.
 
-### Full Validation Commands
+### Tests To Add First
+
+- [ ] Add UI coverage for opening/closing the trace view if feasible.
+- [ ] Add lightweight state/view tests if UI automation is too awkward.
+
+### Focused Validation
+
+- [ ] Run relevant UI coverage.
+
+### Phase Completion Requirements
+
+- [ ] Trace UI exists and is optional.
+- [ ] Main chat remains uncluttered.
+- [ ] Review diff for accidental unrelated changes.
+- [ ] Commit with `phase 5: add macOS agent trace view`.
+- [ ] Push the phase commit.
+
+---
+
+## Phase 6: Add Per-Conversation Project Context Attachment
+
+### Goal
+
+- [ ] Add optional project/workspace context attachment per conversation, inspired by PiChat, while keeping it bounded and deterministic.
+
+### Read First
+
+- [ ] Read PiChat's `ProjectContext.swift`.
+- [ ] Read `LLMChatApp/AppState.swift`.
+- [ ] Read `LLMChatApp/Models/ConversationRecord.swift`.
+- [ ] Read conversation persistence tests.
+
+### Files To Create Or Edit
+
+- [ ] Create a project-context helper.
+- [ ] Edit `LLMChatApp/AppState.swift`.
+- [ ] Edit `LLMChatApp/Models/ConversationRecord.swift`.
+- [ ] Edit `LLMChatApp/Views/ChatView.swift` or settings UI to attach/clear a folder.
+- [ ] Add persistence/unit/UI tests.
+
+### Implementation Steps
+
+- [ ] Add per-conversation storage for an attached workspace path or bookmark as appropriate.
+- [ ] Add a bounded project summary generator.
+- [ ] Inject project context into the request-building path without overwhelming prompts.
+- [ ] Keep the feature optional.
+- [ ] Prefer macOS-first folder picking if platform constraints require it.
+
+### Tests To Add First
+
+- [ ] Add unit tests for bounded file listing / summary generation.
+- [ ] Add persistence tests for attached workspace metadata.
+- [ ] Add UI coverage for attach/clear project flow where feasible.
+
+### Focused Validation
+
+- [ ] Run new unit tests.
+- [ ] Run conversation persistence tests.
+- [ ] Run impacted UI tests.
+
+### Phase Completion Requirements
+
+- [ ] Conversations can optionally carry workspace context.
+- [ ] Context injection is bounded and deterministic.
+- [ ] History persistence still works.
+- [ ] Review diff for accidental unrelated changes.
+- [ ] Commit with `phase 6: add per-conversation project context attachment`.
+- [ ] Push the phase commit.
+
+---
+
+## Phase 7: Add Local Read-Only Workspace Tools
+
+### Goal
+
+- [ ] Add local read-only workspace tools through the existing runtime seams.
+
+### Read First
+
+- [ ] Read `ToolCatalog`, `ToolExecutor`, `AgentRuntime`, and MCP tool implementations.
+- [ ] Read PiChat's `ReadTool` and related local tools.
+
+### Files To Create Or Edit
+
+- [ ] Create local read-only tool implementations and their catalog/executor integration.
+- [ ] Edit `LLMChatApp/AppState.swift`.
+- [ ] Edit chat settings/UI for per-conversation enablement.
+- [ ] Add unit and integration tests.
+
+### Implementation Steps
+
+- [ ] Add read-only tools such as file read, directory list, and safe search.
+- [ ] Scope all operations to the attached project/workspace.
+- [ ] Compose local tool availability with existing external MCP tools.
+- [ ] Keep the feature off unless explicitly enabled.
+- [ ] Start macOS-only if required.
+
+### Tests To Add First
+
+- [ ] Add tool unit tests.
+- [ ] Add runtime integration tests using local read-only tools.
+- [ ] Add negative-path tests for out-of-scope access.
+
+### Focused Validation
+
+- [ ] Run tool unit tests.
+- [ ] Run `AgentRuntimeIntegrationTests`.
+
+### Phase Completion Requirements
+
+- [ ] Local read-only tools work through `AgentRuntime`.
+- [ ] Workspace scoping is enforced.
+- [ ] MCP support still works unchanged.
+- [ ] Review diff for accidental unrelated changes.
+- [ ] Commit with `phase 7: add local read-only workspace tools`.
+- [ ] Push the phase commit.
+
+---
+
+## Phase 8: Add Guarded Local Mutating Tools
+
+### Goal
+
+- [ ] Add higher-risk local tools only after the UI, trace, project context, and read-only path are stable.
+
+### Read First
+
+- [ ] Read PiChat's `WriteTool`, `EditTool`, and `ZshTool`.
+- [ ] Audit any security and scoping implications in `LLMChat`.
+
+### Files To Create Or Edit
+
+- [ ] Create mutating local tool implementations.
+- [ ] Edit runtime/tool configuration UI.
+- [ ] Edit trace UI if needed for visibility.
+- [ ] Add targeted unit/integration tests.
+
+### Implementation Steps
+
+- [ ] Add file write / edit tools with strict workspace scoping.
+- [ ] Optionally add shell execution with strong guardrails.
+- [ ] Require explicit enablement.
+- [ ] Ensure all mutating actions remain visible in chat and/or trace UI.
+- [ ] Keep the feature unavailable on unsupported platforms.
+
+### Tests To Add First
+
+- [ ] Add unit tests for each mutating tool.
+- [ ] Add failure-path tests for invalid paths / denied operations.
+- [ ] Add integration coverage for successful and failed mutating runs.
+
+### Focused Validation
+
+- [ ] Run new tool tests.
+- [ ] Run `AgentRuntimeIntegrationTests`.
+
+### Phase Completion Requirements
+
+- [ ] Mutating local tools are explicitly gated and scoped.
+- [ ] Tool activity is visible to the user.
+- [ ] Failures surface clearly.
+- [ ] Review diff for accidental unrelated changes.
+- [ ] Commit with `phase 8: add guarded local mutating tools`.
+- [ ] Push the phase commit.
+
+## Full Validation Commands For Every Phase Commit
 
 - [ ] Run:
 
@@ -651,59 +501,23 @@ xcodebuild test \
   -destination 'platform=iOS Simulator,name=iPhone 17 Pro Max'
 ```
 
-- [ ] If the named simulator is unreliable, use the stable UDID destination instead.
-
-### Phase Completion Requirements
-
-- [ ] App no longer depends on obsolete orchestration wiring.
-- [ ] Full lint, format, and test gates pass.
-- [ ] Refactor is complete and validated.
-- [ ] Review diff for accidental unrelated changes.
-- [ ] Commit with `phase N: remove dead MCP wrapper wiring and validate full suite`.
-- [ ] Push the phase commit.
-
-## Exact Commit Sequence
-
-- [ ] `phase N: add runtime contract and provider adapter`
-- [ ] `phase N: move chat view model onto runtime consumption`
-- [ ] `phase N: split MCP tool catalog and execution`
-- [ ] `phase N: add agent runtime tool loop`
-- [ ] `phase N: wire app state to select chat runtime`
-- [ ] `phase N: move narrated tool repair into agent runtime`
-- [ ] `phase N: harden provider compatibility for tool transcripts`
-- [ ] `phase N: add end-to-end runtime and UI regressions`
-- [ ] `phase N: remove dead MCP wrapper wiring and validate full suite`
-
-## Dumb-Agent Safety Rules
-
-- [ ] Never start a phase without reading the target files first.
-- [ ] Never implement two phases in one batch.
-- [ ] Never skip writing tests for a new behavior.
-- [ ] Never remove `send(provider:)`.
-- [ ] Never strip transcript metadata from `ChatMessage`.
-- [ ] Never let narrated repair text appear in visible chat bubbles.
-- [ ] Never change `ChatView.swift` unless a failing test forces it.
-- [ ] Never delete `MCPClientProvider` before app wiring is fully migrated.
-- [ ] Never continue to the next phase if focused tests are failing.
-- [ ] Always run focused tests before broader tests.
-- [ ] Only run the full suite after focused slices are green.
-- [ ] Prefer the smallest correct change in each phase.
-
 ## Per-Phase Workflow
 
-- [ ] Read target files.
+- [ ] Read the target files first.
 - [ ] Add or update tests first.
-- [ ] Run focused tests and observe expected failure when adding new behavior.
+- [ ] Run focused tests and observe the expected failure for new behavior.
 - [ ] Implement the minimal production change.
 - [ ] Re-run focused tests.
-- [ ] Re-run nearby regression tests.
+- [ ] Re-run nearby regressions.
 - [ ] If UI-impacting, run relevant UI tests.
-- [ ] Validate the phase is complete.
+- [ ] Run full validation for the phase.
+- [ ] Review the diff for accidental unrelated changes.
 - [ ] Commit the phase.
 - [ ] Push the phase.
 - [ ] Only then start the next phase.
 
 ## Final Reminder
 
-- [ ] Preserve boringly identical simple-chat behavior while changing runtime internals.
-- [ ] If architecture purity conflicts with user-visible stability, prefer user-visible stability and refactor incrementally.
+- [ ] Borrow from PiChat where it is actually better.
+- [ ] Keep `LLMChat`'s stronger provider/runtime/MCP foundations.
+- [ ] If PiChat's approach conflicts with current provider/runtime correctness, prefer correctness and adapt only the UX / safe architectural pieces.
