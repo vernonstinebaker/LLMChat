@@ -69,6 +69,17 @@ final class ProviderChatRuntimeTests: XCTestCase {
         XCTAssertEqual(events, [.usage(usage)])
     }
 
+    func testForwardsToolCalls() async throws {
+        let toolCall = ToolCall(id: "call_1", name: "get_weather", argumentsJSON: "{}")
+        let runtime = ProviderChatRuntime(provider: MockProvider(chunks: [
+            ChatStreamChunk(toolCalls: [toolCall])
+        ]))
+
+        let events = try await collectEvents(from: runtime)
+
+        XCTAssertEqual(events, [.toolCalls([toolCall])])
+    }
+
     func testForwardsErrorChunkAsRuntimeErrorEvent() async throws {
         let runtime = ProviderChatRuntime(provider: MockProvider(chunks: [
             ChatStreamChunk(errorMessage: "Rate limit exceeded")

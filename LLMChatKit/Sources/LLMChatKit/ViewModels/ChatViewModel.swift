@@ -35,6 +35,7 @@ public final class ChatViewModel {
     public var isStreaming: Bool = false
     /// The text currently being streamed in the live bubble.
     public var streamingContent: String = ""
+    public var streamingToolCalls: [ToolCall] = []
     public var tokenCount: TokenCount?
     public var lastError: String?
     /// Structured streaming sub-state (reasoning mode detection).
@@ -75,6 +76,7 @@ public final class ChatViewModel {
             messages.append(ChatMessage(role: "assistant", content: content))
         }
         streamingContent = ""
+        streamingToolCalls = []
         streamState.reset()
     }
 
@@ -97,6 +99,7 @@ public final class ChatViewModel {
         inputText = ""
         isStreaming = true
         streamingContent = ""
+        streamingToolCalls = []
         tokenCount = nil
         lastError = nil
         streamState.reset()
@@ -139,6 +142,7 @@ public final class ChatViewModel {
                         streamingContent = streamState.reasoning
 
                     case let .contentDelta(content) where !content.isEmpty:
+                        streamingToolCalls = []
                         if accumulated.count < maxAccumulated {
                             accumulated += content
                         }
@@ -159,9 +163,14 @@ public final class ChatViewModel {
                             total: usage.totalTokens
                         )
 
+                    case let .toolCalls(toolCalls) where !toolCalls.isEmpty:
+                        streamingToolCalls = toolCalls
+                        streamingContent = ""
+
                     case let .error(errMsg):
                         guard isActiveStream(streamID) else { break }
                         streamingContent = ""
+                        streamingToolCalls = []
                         streamState.reset()
                         messages.append(ChatMessage(role: "assistant", content: "⚠️ \(errMsg)"))
                         lastError = errMsg
@@ -205,6 +214,7 @@ public final class ChatViewModel {
 
             guard isActiveStream(streamID) else { return }
             streamingContent = ""
+            streamingToolCalls = []
             isStreaming = false
             streamingTask = nil
             streamState.reset()
@@ -345,6 +355,7 @@ public final class ChatViewModel {
         messages.removeAll()
         inputText = ""
         streamingContent = ""
+        streamingToolCalls = []
         tokenCount = nil
         lastError = nil
         isStreaming = false

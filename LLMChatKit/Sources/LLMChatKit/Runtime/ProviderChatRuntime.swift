@@ -18,6 +18,9 @@ public struct ProviderChatRuntime: ChatRuntime {
                         if let content = chunk.deltaContent {
                             continuation.yield(.contentDelta(content))
                         }
+                        if let toolCalls = chunk.toolCalls, !toolCalls.isEmpty {
+                            continuation.yield(.toolCalls(toolCalls))
+                        }
                         if let usage = chunk.usage {
                             continuation.yield(.usage(usage))
                         }

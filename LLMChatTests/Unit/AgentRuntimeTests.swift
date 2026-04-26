@@ -162,7 +162,7 @@ final class AgentRuntimeTests: XCTestCase {
         let events = try await collectEvents(from: runtime)
 
         XCTAssertEqual(events, [
-            .contentDelta("Calling tool: get_weather"),
+            .toolCalls([toolCall]),
             .contentDelta("The weather is Sunny")
         ])
         XCTAssertEqual(executor.calls, [toolCall])
@@ -192,11 +192,30 @@ final class AgentRuntimeTests: XCTestCase {
         let events = try await collectEvents(from: runtime)
 
         XCTAssertEqual(events, [
-            .contentDelta("Calling tool: get_weather"),
-            .contentDelta("Calling tool: search"),
+            .toolCalls([weatherCall, searchCall]),
             .contentDelta("Done")
         ])
         XCTAssertEqual(executor.calls, [weatherCall, searchCall])
+    }
+
+    func testEmitsToolCallEventBeforeFinalAnswer() async throws {
+        let tool = makeTool(name: "get_weather")
+        let toolCall = makeToolCall(id: "call_1", name: "get_weather")
+        let provider = MockProvider(steps: [
+            .chunks([ChatStreamChunk(toolCalls: [toolCall], finishReason: "tool_calls")]),
+            .chunks([ChatStreamChunk(deltaContent: "The weather is Sunny")])
+        ])
+        let runtime = AgentRuntime(
+            base: provider,
+            toolCatalog: MockToolCatalog(tools: [tool]),
+            toolExecutor: MockToolExecutor(resultsByName: ["get_weather": "Sunny"]),
+            maxIterations: 3
+        )
+
+        let events = try await collectEvents(from: runtime)
+
+        XCTAssertEqual(events.first, .toolCalls([toolCall]))
+        XCTAssertEqual(events.last, .contentDelta("The weather is Sunny"))
     }
 
     func testAppendsAssistantToolCallMessageToTranscript() async throws {
@@ -282,7 +301,7 @@ final class AgentRuntimeTests: XCTestCase {
 
         XCTAssertFalse(content.contains("Let me check."))
         XCTAssertFalse(reasoning.contains("Thinking..."))
-        XCTAssertTrue(content.contains("Calling tool: get_weather"))
+        XCTAssertFalse(content.contains("Calling tool: get_weather"))
         XCTAssertTrue(content.contains("It is Sunny"))
     }
 
@@ -330,11 +349,13 @@ final class AgentRuntimeTests: XCTestCase {
             guard case let .contentDelta(text) = event else { return nil }
             return text
         }
+        let toolEvents = events.compactMap { event -> [ToolCall]? in
+            guard case let .toolCalls(calls) = event else { return nil }
+            return calls
+        }
 
-        XCTAssertEqual(statusEvents, [
-            "Calling tool: loop_tool",
-            "Calling tool: loop_tool"
-        ])
+        XCTAssertTrue(statusEvents.isEmpty)
+        XCTAssertEqual(toolEvents, [[toolCall], [toolCall]])
         XCTAssertEqual(executor.calls.count, 2)
         XCTAssertEqual(provider.callCount, 2)
     }
@@ -365,7 +386,7 @@ final class AgentRuntimeTests: XCTestCase {
 
         XCTAssertEqual(events, [
             .usage(firstUsage),
-            .contentDelta("Calling tool: get_weather"),
+            .toolCalls([toolCall]),
             .usage(secondUsage),
             .contentDelta("Done")
         ])
@@ -393,8 +414,9 @@ final class AgentRuntimeTests: XCTestCase {
         }
 
         XCTAssertFalse(content.contains("I'll use the get_weather tool to check that."))
-        XCTAssertTrue(content.contains("Calling tool: get_weather"))
+        XCTAssertFalse(content.contains("Calling tool: get_weather"))
         XCTAssertTrue(content.contains("The weather is Sunny"))
+        XCTAssertTrue(events.contains(.toolCalls([toolCall])))
         XCTAssertEqual(provider.callCount, 3)
 
         let repairRequest = try XCTUnwrap(provider.requests.dropFirst().first)

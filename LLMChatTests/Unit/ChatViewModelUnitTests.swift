@@ -161,6 +161,42 @@ final class ChatViewModelUnitTests: XCTestCase {
         XCTAssertEqual(assistant?.reasoningContent, "step 1 step 2")
     }
 
+    func testSendRuntimeStoresAndClearsStreamingToolCalls() async throws {
+        let vm = makeVM()
+        vm.inputText = "What is the weather?"
+        let toolCall = ToolCall(id: "call_1", name: "get_weather", argumentsJSON: "{}")
+        let runtime = BlockingMockRuntime(events: [
+            .toolCalls([toolCall]),
+            .contentDelta("The weather is Sunny")
+        ], holdAfterEventCount: 1)
+
+        vm.send(runtime: runtime)
+        try await waitForCondition { vm.streamingToolCalls == [toolCall] }
+
+        runtime.finish()
+        try await waitForNotStreaming(vm)
+
+        XCTAssertTrue(vm.streamingToolCalls.isEmpty)
+        XCTAssertEqual(vm.messages.last?.content, "The weather is Sunny")
+    }
+
+    func testSendRuntimeClearsStreamingToolCallsOnStop() async throws {
+        let vm = makeVM()
+        vm.inputText = "What is the weather?"
+        let toolCall = ToolCall(id: "call_1", name: "get_weather", argumentsJSON: "{}")
+        let runtime = BlockingMockRuntime(events: [
+            .toolCalls([toolCall])
+        ], holdAfterEventCount: 1)
+
+        vm.send(runtime: runtime)
+        try await waitForCondition { vm.streamingToolCalls == [toolCall] }
+
+        vm.stop()
+
+        XCTAssertTrue(vm.streamingToolCalls.isEmpty)
+        XCTAssertFalse(vm.isStreaming)
+    }
+
     // MARK: - Error Chunk
 
     func testServerErrorChunkAppendsWarning() async throws {
@@ -302,6 +338,17 @@ final class ChatViewModelUnitTests: XCTestCase {
             try await Task.sleep(nanoseconds: 10_000_000)
         }
     }
+
+    private func waitForCondition(
+        timeout: TimeInterval = 5,
+        _ condition: @escaping @MainActor () -> Bool
+    ) async throws {
+        let deadline = Date().addingTimeInterval(timeout)
+        while !condition() {
+            if Date() > deadline { throw XCTSkip("Timed out waiting for condition") }
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+    }
 }
 
 // MARK: - Mock Provider
@@ -333,6 +380,74 @@ private struct MockRuntime: ChatRuntime {
                 continuation.yield(event)
             }
             continuation.finish()
+        }
+    }
+}
+
+private actor BlockingMockRuntimeGate {
+    private var canFinish = false
+
+    func release() {
+        canFinish = true
+    }
+
+    func finishRequested() -> Bool {
+        canFinish
+    }
+}
+
+private final class BlockingMockRuntime: ChatRuntime, @unchecked Sendable {
+    private let events: [ChatRuntimeEvent]
+    private let holdAfterEventCount: Int
+    private let gate = BlockingMockRuntimeGate()
+
+    init(events: [ChatRuntimeEvent], holdAfterEventCount: Int) {
+        self.events = events
+        self.holdAfterEventCount = holdAfterEventCount
+    }
+
+    func stream(_ request: ChatCompletionRequest) -> AsyncThrowingStream<ChatRuntimeEvent, Error> {
+        AsyncThrowingStream { continuation in
+            let emissionTask = Task.detached { [events, holdAfterEventCount, gate] in
+                let immediateEvents = Array(events.prefix(holdAfterEventCount))
+                let trailingEvents = Array(events.dropFirst(holdAfterEventCount))
+
+                for event in immediateEvents {
+                    continuation.yield(event)
+                }
+
+                while !Task.isCancelled {
+                    if await gate.finishRequested() {
+                        break
+                    }
+
+                    try? await Task.sleep(nanoseconds: 10_000_000)
+                }
+
+                guard !Task.isCancelled else {
+                    continuation.finish()
+                    return
+                }
+
+                for event in trailingEvents {
+                    continuation.yield(event)
+                }
+
+                continuation.finish()
+            }
+
+            continuation.onTermination = { [gate] _ in
+                emissionTask.cancel()
+                Task {
+                    await gate.release()
+                }
+            }
+        }
+    }
+
+    func finish() {
+        Task {
+            await gate.release()
         }
     }
 }

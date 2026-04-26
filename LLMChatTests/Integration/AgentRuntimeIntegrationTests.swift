@@ -64,9 +64,48 @@ final class AgentRuntimeIntegrationTests: XCTestCase {
 
         let assistant = try XCTUnwrap(appState.chatViewModel.messages.last)
         XCTAssertEqual(assistant.role, "assistant")
-        XCTAssertTrue(assistant.content.contains("Calling tool: get_weather"))
-        XCTAssertTrue(assistant.content.contains("The weather is Sunny"))
+        XCTAssertEqual(assistant.content, "The weather is Sunny")
+        XCTAssertTrue(appState.chatViewModel.streamingToolCalls.isEmpty)
         XCTAssertNil(appState.chatViewModel.lastError)
+    }
+
+    func testChatViewModelTracksLiveToolActivityBeforeFinalAnswer() async throws {
+        let serverPort = try XCTUnwrap(serverPort)
+        let serverURL = "http://127.0.0.1:\(serverPort)"
+        let configData = try JSONEncoder().encode(ServerConnectionConfig(serverURL: serverURL))
+        UserDefaults.standard.set(configData, forKey: configKey)
+
+        let server = try XCTUnwrap(server)
+        await server.setChatStreamEventBatches([
+            toolCallStreamEvents,
+            finalAnswerStreamEvents
+        ])
+        await server.setChatStreamResponseDelay(milliseconds: 1500)
+
+        let appState = AppState()
+        let mcpServer = MCPServerConfig(
+            label: "Weather",
+            transportType: .http,
+            url: "\(serverURL)/mcp",
+            command: "",
+            args: [],
+            environment: [:]
+        )
+
+        appState.updateConfiguredMCPServers([mcpServer])
+        appState.updateMCPServerSelection([mcpServer.id])
+        appState.chatViewModel.selectedModel = "test-model"
+        appState.chatViewModel.inputText = "What is the weather?"
+
+        appState.chatViewModel.send(runtime: appState.makeChatRuntime())
+        try await waitForToolCalls(appState.chatViewModel)
+
+        XCTAssertEqual(appState.chatViewModel.streamingToolCalls.map(\.name), ["get_weather"])
+
+        try await waitForNotStreaming(appState.chatViewModel)
+
+        XCTAssertTrue(appState.chatViewModel.streamingToolCalls.isEmpty)
+        XCTAssertEqual(appState.chatViewModel.messages.last?.content, "The weather is Sunny")
     }
 
     func testNarratedToolRepairTextNeverAppearsInChat() async throws {
@@ -102,8 +141,7 @@ final class AgentRuntimeIntegrationTests: XCTestCase {
 
         let assistant = try XCTUnwrap(appState.chatViewModel.messages.last)
         XCTAssertEqual(assistant.role, "assistant")
-        XCTAssertTrue(assistant.content.contains("Calling tool: get_weather"))
-        XCTAssertTrue(assistant.content.contains("The weather is Sunny"))
+        XCTAssertEqual(assistant.content, "The weather is Sunny")
         XCTAssertFalse(assistant.content.contains("I'll use get_weather"))
         XCTAssertFalse(assistant.content.contains(AgentRuntime.narratedToolRepairPrompt))
         XCTAssertNil(appState.chatViewModel.lastError)
@@ -185,6 +223,17 @@ final class AgentRuntimeIntegrationTests: XCTestCase {
         while viewModel.isStreaming {
             if Date() > deadline {
                 XCTFail("Timed out waiting for stream to finish")
+                return
+            }
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+    }
+
+    private func waitForToolCalls(_ viewModel: ChatViewModel, timeout: TimeInterval = 10) async throws {
+        let deadline = Date().addingTimeInterval(timeout)
+        while viewModel.streamingToolCalls.isEmpty {
+            if Date() > deadline {
+                XCTFail("Timed out waiting for live tool activity")
                 return
             }
             try await Task.sleep(nanoseconds: 10_000_000)

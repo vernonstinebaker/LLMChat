@@ -283,7 +283,15 @@ final class ChatViewUITests: XCTestCase {
         try await configureAndActivateMCPServer(named: "WeatherServer")
         try sendMessage("What is the weather?")
 
+        let liveToolBubble = app.otherElements["chat.liveToolBubble"]
+        XCTAssertTrue(liveToolBubble.waitForExistence(timeout: 5))
+
+        let toolStatusLabel = NSPredicate(format: "label == %@", "Executing")
+        let toolStatusExpectation = XCTNSPredicateExpectation(predicate: toolStatusLabel, object: liveToolBubble)
+        XCTAssertEqual(XCTWaiter.wait(for: [toolStatusExpectation], timeout: 5), .completed)
+
         XCTAssertTrue(element(containing: "The weather is Sunny").waitForExistence(timeout: 5))
+        XCTAssertFalse(element(containing: "Calling tool:").exists)
     }
 
     func testNarratedToolRepairTextNeverAppearsInChat() async throws {

@@ -119,10 +119,10 @@ public struct AgentRuntime: ChatRuntime {
                         ))
                         hasAttemptedNarratedToolRepair = false
 
+                        continuation.yield(.toolCalls(toolCalls))
+
                         for toolCall in toolCalls {
                             if Task.isCancelled { break outerLoop }
-
-                            continuation.yield(.contentDelta("Calling tool: \(toolCall.name)"))
 
                             let result = try await toolExecutor.executeToolCall(toolCall)
                             messages.append(ChatMessage(

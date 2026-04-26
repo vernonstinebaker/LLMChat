@@ -110,6 +110,10 @@ struct ChatView: View {
                             StreamingBubble(content: viewModel.streamingContent)
                                 .id("streaming")
                                 .transition(.identity)
+                        } else if !viewModel.streamingToolCalls.isEmpty {
+                            LiveToolCallBubble(toolCalls: viewModel.streamingToolCalls)
+                                .id("streaming")
+                                .transition(.identity)
                         }
                     }
                 }
@@ -449,6 +453,47 @@ private struct LiveThinkingBubble: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
         .background(.regularMaterial.opacity(0.5), in: .rect(cornerRadius: 16))
+    }
+}
+
+private struct LiveToolCallBubble: View {
+    let toolCalls: [ToolCall]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                Image(systemName: "hammer")
+                    .font(.caption)
+                Text("Executing")
+                    .font(.caption)
+                    .fontWeight(.medium)
+                Spacer()
+                ProgressView()
+                    .scaleEffect(0.7)
+            }
+            .foregroundStyle(.secondary)
+
+            ForEach(toolCalls, id: \.id) { call in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(call.name)
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(.secondary)
+                    Text(call.argumentsJSON)
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
+                        .lineLimit(3)
+                }
+                .padding(6)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(.ultraThinMaterial, in: .rect(cornerRadius: 6))
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .background(.regularMaterial.opacity(0.5), in: .rect(cornerRadius: 16))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Executing")
+        .accessibilityIdentifier("chat.liveToolBubble")
     }
 }
 
