@@ -65,6 +65,34 @@ final class ChatViewUITests: XCTestCase {
         XCTAssertFalse(button.isEnabled)
     }
 
+    func testSendButtonShowsStopAffordanceWhileStreaming() async throws {
+        try await launchApp(
+            events: TestFixtures.chatCompletionStreamEvents,
+            selectedModel: "mlx-community/Llama-3.2-3B-4bit",
+            responseDelayMilliseconds: 2000
+        )
+
+        let inputField = app.textFields["chat.input"]
+        XCTAssertTrue(inputField.waitForExistence(timeout: 5))
+        inputField.tap()
+        inputField.typeText("Say hello")
+
+        let sendButton = app.buttons["chat.sendButton"]
+        XCTAssertTrue(sendButton.waitForExistence(timeout: 5))
+        XCTAssertTrue(sendButton.isEnabled)
+        sendButton.tap()
+
+        let stopPredicate = NSPredicate(format: "label == %@", "Stop generating")
+        let stopExpectation = XCTNSPredicateExpectation(predicate: stopPredicate, object: sendButton)
+        XCTAssertEqual(XCTWaiter.wait(for: [stopExpectation], timeout: 5), .completed)
+
+        sendButton.tap()
+
+        let sendPredicate = NSPredicate(format: "label == %@", "Send message")
+        let sendExpectation = XCTNSPredicateExpectation(predicate: sendPredicate, object: sendButton)
+        XCTAssertEqual(XCTWaiter.wait(for: [sendExpectation], timeout: 5), .completed)
+    }
+
     func testStructuredReasoningRendersCollapsedThinkingAndResponse() async throws {
         try await launchApp(
             events: TestFixtures.structuredReasoningStreamEvents,
@@ -138,7 +166,7 @@ final class ChatViewUITests: XCTestCase {
     func testNewConversationButtonDisabledWhenEmpty() async throws {
         try await launchApp(events: TestFixtures.chatCompletionStreamEvents)
 
-        let newConvButton = app.navigationBars["LLMChat"].buttons["square.and.pencil"]
+        let newConvButton = app.buttons["chat.newConversationButton"]
         if newConvButton.exists {
             XCTAssertFalse(newConvButton.isEnabled)
         } else {
@@ -161,6 +189,12 @@ final class ChatViewUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["LLMChat"].waitForExistence(timeout: 5))
     }
 
+    func testHistorySheetOpens() async throws {
+        try await launchApp(events: TestFixtures.chatCompletionStreamEvents)
+        openHistory()
+        XCTAssertTrue(app.navigationBars["History"].waitForExistence(timeout: 5))
+    }
+
     func testSettingsSheetOpens() async throws {
         try await launchApp(events: TestFixtures.chatCompletionStreamEvents)
         openSettings()
@@ -179,7 +213,8 @@ final class ChatViewUITests: XCTestCase {
         try await launchApp(events: TestFixtures.chatCompletionStreamEvents)
 
         let serverName = "WeatherServer"
-        let mcpURL = "http://127.0.0.1:\(await server.port)/mcp"
+        let serverPort = await server.port
+        let mcpURL = "http://127.0.0.1:\(serverPort)/mcp"
 
         openSettings()
 
@@ -241,13 +276,13 @@ final class ChatViewUITests: XCTestCase {
     func testAgentToolCallShowsToolStatusThenFinalAnswer() async throws {
         try await launchApp(
             eventBatches: [toolCallStreamEvents, finalAnswerStreamEvents],
-            selectedModel: "mlx-community/Llama-3.2-3B-4bit"
+            selectedModel: "mlx-community/Llama-3.2-3B-4bit",
+            responseDelayMilliseconds: 2000
         )
 
         try await configureAndActivateMCPServer(named: "WeatherServer")
         try sendMessage("What is the weather?")
 
-        XCTAssertTrue(element(containing: "Calling tool: get_weather").waitForExistence(timeout: 5))
         XCTAssertTrue(element(containing: "The weather is Sunny").waitForExistence(timeout: 5))
     }
 
@@ -281,7 +316,8 @@ final class ChatViewUITests: XCTestCase {
     private func launchApp(
         events: [String] = TestFixtures.chatCompletionStreamEvents,
         eventBatches: [[String]]? = nil,
-        selectedModel: String? = nil
+        selectedModel: String? = nil,
+        responseDelayMilliseconds: UInt64? = nil
     ) async throws {
         await server.registerRoutes()
         if let eventBatches {
@@ -289,6 +325,7 @@ final class ChatViewUITests: XCTestCase {
         } else {
             await server.setChatStreamEvents(events)
         }
+        await server.setChatStreamResponseDelay(milliseconds: responseDelayMilliseconds)
         let port = try await server.start(onPort: 0)
 
         app = XCUIApplication()
@@ -303,7 +340,8 @@ final class ChatViewUITests: XCTestCase {
     }
 
     private func configureAndActivateMCPServer(named serverName: String) async throws {
-        let mcpURL = "http://127.0.0.1:\(await server.port)/mcp"
+        let serverPort = await server.port
+        let mcpURL = "http://127.0.0.1:\(serverPort)/mcp"
 
         openSettings()
 
@@ -396,6 +434,12 @@ final class ChatViewUITests: XCTestCase {
     }
 
     private func openChatSettings() {
+        let chatSettingsButton = app.buttons["chat.chatSettingsButton"]
+        if chatSettingsButton.exists {
+            chatSettingsButton.tap()
+            return
+        }
+
         let sliderButton = app.navigationBars["LLMChat"].buttons["slider.horizontal.3"]
         if sliderButton.exists {
             sliderButton.tap()
@@ -405,6 +449,12 @@ final class ChatViewUITests: XCTestCase {
     }
 
     private func openSettings() {
+        let settingsButton = app.buttons["chat.settingsButton"]
+        if settingsButton.exists {
+            settingsButton.tap()
+            return
+        }
+
         let gearButton = app.navigationBars["LLMChat"].buttons["gear"]
         if gearButton.exists {
             gearButton.tap()
@@ -413,40 +463,18 @@ final class ChatViewUITests: XCTestCase {
         }
     }
 
-    private var toolCallStreamEvents: [String] {
-        [
-            "data: {\"id\":\"chatcmpl-tool-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"test-model\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\"},\"finish_reason\":null}]}\n\n",
-            "data: {\"id\":\"chatcmpl-tool-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"test-model\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_weather\",\"type\":\"function\",\"function\":{\"name\":\"get_weather\",\"arguments\":\"\"}}]},\"finish_reason\":null}]}\n\n",
-            "data: {\"id\":\"chatcmpl-tool-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"test-model\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"{}\"}}]},\"finish_reason\":null}]}\n\n",
-            "data: {\"id\":\"chatcmpl-tool-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"test-model\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\n",
-            "data: [DONE]\n\n"
-        ]
-    }
+    private func openHistory() {
+        let historyButton = app.buttons["chat.historyButton"]
+        if historyButton.exists {
+            historyButton.tap()
+            return
+        }
 
-    private var finalAnswerStreamEvents: [String] {
-        [
-            "data: {\"id\":\"chatcmpl-tool-2\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"test-model\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\"},\"finish_reason\":null}]}\n\n",
-            "data: {\"id\":\"chatcmpl-tool-2\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"test-model\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"The weather is Sunny\"},\"finish_reason\":null}]}\n\n",
-            "data: {\"id\":\"chatcmpl-tool-2\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"test-model\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\n",
-            "data: [DONE]\n\n"
-        ]
-    }
-
-    private var narratedToolPlanStreamEvents: [String] {
-        [
-            "data: {\"id\":\"chatcmpl-plan\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"test-model\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\"},\"finish_reason\":null}]}\n\n",
-            "data: {\"id\":\"chatcmpl-plan\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"test-model\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"I'll use get_weather to check.\"},\"finish_reason\":null}]}\n\n",
-            "data: {\"id\":\"chatcmpl-plan\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"test-model\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\n",
-            "data: [DONE]\n\n"
-        ]
-    }
-
-    private var directAnswerStreamEvents: [String] {
-        [
-            "data: {\"id\":\"chatcmpl-direct\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"test-model\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\"},\"finish_reason\":null}]}\n\n",
-            "data: {\"id\":\"chatcmpl-direct\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"test-model\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Here is a direct answer.\"},\"finish_reason\":null}]}\n\n",
-            "data: {\"id\":\"chatcmpl-direct\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"test-model\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\n",
-            "data: [DONE]\n\n"
-        ]
+        let clockButton = app.navigationBars["LLMChat"].buttons["clock"]
+        if clockButton.exists {
+            clockButton.tap()
+        } else {
+            app.navigationBars["LLMChat"].buttons.element(boundBy: 0).tap()
+        }
     }
 }

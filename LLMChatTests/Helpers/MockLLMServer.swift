@@ -75,6 +75,7 @@ actor MockLLMServer {
     private var connections: [NWConnection] = []
     private var chatStreamEvents = TestFixtures.chatCompletionStreamEvents
     private var chatStreamEventBatches: [[String]] = []
+    private var chatStreamResponseDelayMilliseconds: UInt64?
 
     // MARK: - Lifecycle
 
@@ -134,6 +135,7 @@ actor MockLLMServer {
         handlers.removeAll()
         chatStreamEvents = TestFixtures.chatCompletionStreamEvents
         chatStreamEventBatches = []
+        chatStreamResponseDelayMilliseconds = nil
     }
 
     // MARK: - Route Registration
@@ -145,6 +147,10 @@ actor MockLLMServer {
 
     func setChatStreamEventBatches(_ batches: [[String]]) {
         chatStreamEventBatches = batches
+    }
+
+    func setChatStreamResponseDelay(milliseconds: UInt64?) {
+        chatStreamResponseDelayMilliseconds = milliseconds
     }
 
     func registerRoutes() {
@@ -162,7 +168,8 @@ actor MockLLMServer {
                 return HTTPResponse(status: 503, body: TestFixtures.errorResponseJSON)
             }
             if requestWantsStream(request.body) {
-                let events = await self.nextChatStreamEvents()
+                await applyChatStreamResponseDelay()
+                let events = await nextChatStreamEvents()
                 return HTTPResponse(
                     status: 200,
                     body: events.joined(),
@@ -177,7 +184,8 @@ actor MockLLMServer {
                 return HTTPResponse(status: 503, body: TestFixtures.errorResponseJSON)
             }
             if requestWantsStream(request.body) {
-                let events = await self.nextChatStreamEvents()
+                await applyChatStreamResponseDelay()
+                let events = await nextChatStreamEvents()
                 return HTTPResponse(
                     status: 200,
                     body: events.joined(),
@@ -194,8 +202,8 @@ actor MockLLMServer {
                 let body = request.body,
                 let payload = try? JSONSerialization.jsonObject(with: body) as? [String: Any],
                 let method = payload["method"] as? String,
-                let id = payload["id"] as? Int
-            else {
+                let id = payload["id"] as? Int else
+            {
                 return HTTPResponse(status: 400, body: TestFixtures.errorResponseJSON)
             }
 
@@ -234,6 +242,11 @@ actor MockLLMServer {
         }
 
         return chatStreamEventBatches.removeFirst()
+    }
+
+    private func applyChatStreamResponseDelay() async {
+        guard let delay = chatStreamResponseDelayMilliseconds, delay > 0 else { return }
+        try? await Task.sleep(nanoseconds: delay * 1_000_000)
     }
 
     private nonisolated func requestWantsStream(_ body: Data?) -> Bool {
@@ -340,13 +353,11 @@ actor MockLLMServer {
 
         // Normalise /v1 prefix
         var normalised = path
-        for prefix in ["/v1/api", "/v1beta", "/v1", "/api"] {
-            if normalised.hasPrefix(prefix) {
-                let remainder = String(normalised.dropFirst(prefix.count))
-                if remainder.isEmpty || remainder.hasPrefix("/") {
-                    normalised = remainder.isEmpty ? "/" : remainder
-                    break
-                }
+        for prefix in ["/v1/api", "/v1beta", "/v1", "/api"] where normalised.hasPrefix(prefix) {
+            let remainder = String(normalised.dropFirst(prefix.count))
+            if remainder.isEmpty || remainder.hasPrefix("/") {
+                normalised = remainder.isEmpty ? "/" : remainder
+                break
             }
         }
 

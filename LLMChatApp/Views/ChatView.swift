@@ -6,11 +6,14 @@ struct ChatView: View {
     @Environment(AppState.self) private var appState
     @Bindable var viewModel: ChatViewModel
     var onNewConversation: (() -> Void)?
+    var onShowHistory: (() -> Void)?
+    var onShowSettings: (() -> Void)?
+    var onShowChatSettings: (() -> Void)?
     var onShowConfiguration: (() -> Void)?
     var onShowIntegrations: (() -> Void)?
 
     #if !os(macOS)
-        @State private var showModelPicker = false
+        @State var showModelPicker = false
     #endif
 
     var body: some View {
@@ -51,10 +54,7 @@ struct ChatView: View {
     #else
         private var iosChatBody: some View {
             VStack(spacing: 0) {
-                modelSelectorBar
-                Divider()
                 messagesArea
-                Divider()
                 inputArea
             }
             .sheet(isPresented: $showModelPicker) {
@@ -67,45 +67,6 @@ struct ChatView: View {
                     selectedModel: $viewModel.selectedModel
                 )
             }
-        }
-    #endif
-
-    #if !os(macOS)
-        private var modelSelectorBar: some View {
-            Button { showModelPicker = true } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: "cpu")
-                        .foregroundStyle(.secondary)
-                        .font(.caption)
-
-                    if viewModel.selectedModel.isEmpty {
-                        Text("Select Model")
-                            .foregroundStyle(.secondary)
-                    } else {
-                        Text(viewModel.selectedModel)
-                            .foregroundStyle(.primary)
-                            .lineLimit(1)
-                    }
-
-                    Spacer()
-
-                    Image(systemName: "chevron.up.chevron.down")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-
-                    if viewModel.isStreaming {
-                        TypingIndicatorView()
-                    }
-                }
-                .contentShape(Rectangle())
-                .padding(.leading)
-                .padding(.trailing, 4)
-                .padding(.vertical, 10)
-            }
-            .buttonStyle(.plain)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityIdentifier("chat.modelSelector")
-            .background(.bar)
         }
     #endif
 
@@ -226,6 +187,8 @@ struct ChatView: View {
 
             #if os(macOS)
                 composerStatusRow
+            #else
+                iosComposerActionRow
             #endif
 
             HStack(alignment: .bottom, spacing: 10) {
@@ -254,6 +217,7 @@ struct ChatView: View {
                 .disabled(!canSend && !viewModel.isStreaming)
                 .keyboardShortcut(.return, modifiers: [.command])
                 .accessibilityIdentifier("chat.sendButton")
+                .accessibilityLabel(viewModel.isStreaming ? "Stop generating" : "Send message")
             }
 
             #if os(macOS)
@@ -650,7 +614,7 @@ private struct ThinkingBubble: View {
     }
 }
 
-private struct TypingIndicatorView: View {
+struct TypingIndicatorView: View {
     @State private var animating = false
 
     var body: some View {

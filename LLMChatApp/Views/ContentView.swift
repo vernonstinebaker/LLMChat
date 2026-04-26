@@ -36,60 +36,25 @@ struct ContentView: View {
     #else
         private var platformContent: some View {
             NavigationStack {
-                ChatView(viewModel: appState.chatViewModel)
-                    .navigationTitle("LLMChat")
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbar {
-                        ToolbarItem(placement: .navigationBarLeading) {
-                            chatSettingsButton
-                        }
-                        ToolbarItem(placement: .navigationBarTrailing) {
-                            trailingButtons
-                        }
-                    }
-                    .sheet(isPresented: $showSettings) {
-                        SettingsView()
-                            .environment(appState)
-                    }
-                    .sheet(isPresented: $showChatSettings) {
-                        ChatSettingsSheet(viewModel: appState.chatViewModel)
-                    }
-                    .sheet(isPresented: $showHistory) {
-                        ConversationHistoryView()
-                            .environment(appState)
-                    }
-            }
-        }
-
-        private var chatSettingsButton: some View {
-            Button { showChatSettings = true } label: {
-                Image(systemName: "slider.horizontal.3")
-            }
-        }
-
-        private var trailingButtons: some View {
-            HStack(spacing: 4) {
-                Button {
-                    showHistory = true
-                } label: {
-                    Image(systemName: "clock")
-                        .foregroundStyle(.secondary)
-                }
-
-                Button {
-                    appState.newConversation()
-                } label: {
-                    Image(systemName: "square.and.pencil")
-                        .foregroundStyle(.secondary)
-                }
-                .disabled(
-                    appState.chatViewModel.messages.isEmpty || appState.chatViewModel.isStreaming
+                ChatView(
+                    viewModel: appState.chatViewModel,
+                    onNewConversation: { appState.newConversation() },
+                    onShowHistory: { showHistory = true },
+                    onShowSettings: { showSettings = true },
+                    onShowChatSettings: { showChatSettings = true }
                 )
-
-                Button {
-                    showSettings = true
-                } label: {
-                    Image(systemName: "gear")
+                .navigationTitle("LLMChat")
+                .navigationBarTitleDisplayMode(.inline)
+                .sheet(isPresented: $showSettings) {
+                    SettingsView()
+                        .environment(appState)
+                }
+                .sheet(isPresented: $showChatSettings) {
+                    ChatSettingsSheet(viewModel: appState.chatViewModel)
+                }
+                .sheet(isPresented: $showHistory) {
+                    ConversationHistoryView()
+                        .environment(appState)
                 }
             }
         }
