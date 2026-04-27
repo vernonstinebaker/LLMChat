@@ -67,6 +67,7 @@ struct ContentView: View {
     private enum MacInspectorPane: String, CaseIterable, Identifiable {
         case integrations
         case parameters
+        case trace
 
         var id: Self {
             self
@@ -76,6 +77,7 @@ struct ContentView: View {
             switch self {
             case .integrations: "Integrations"
             case .parameters: "Parameters"
+            case .trace: "Trace"
             }
         }
     }
@@ -129,6 +131,17 @@ struct ContentView: View {
                             .foregroundStyle(showInspector ? .primary : .secondary)
                     }
                     .help("Configuration")
+                }
+
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        inspectorPane = .trace
+                        showInspector = true
+                    } label: {
+                        Image(systemName: "list.bullet.rectangle")
+                            .foregroundStyle(showInspector && inspectorPane == .trace ? .primary : .secondary)
+                    }
+                    .help("Agent Trace")
                 }
 
                 ToolbarItem(placement: .primaryAction) {
@@ -261,8 +274,10 @@ struct ContentView: View {
 
                     if selectedPane == .integrations {
                         integrationsPane
-                    } else {
+                    } else if selectedPane == .parameters {
                         parametersPane
+                    } else {
+                        tracePane
                     }
                 }
                 .padding(16)
@@ -388,6 +403,33 @@ struct ContentView: View {
                     }
                 }
             }
+        }
+
+        private var tracePane: some View {
+            MacInspectorCard(
+                title: "Agent Trace",
+                subtitle: traceSubtitle
+            ) {
+                AgentTraceView(
+                    entries: AgentTraceEntry.build(from: viewModel.messages),
+                    isStreaming: viewModel.isStreaming,
+                    streamingToolCalls: viewModel.streamingToolCalls
+                )
+                .frame(minHeight: 260)
+            }
+        }
+
+        private var traceSubtitle: String {
+            let entryCount = AgentTraceEntry.build(from: viewModel.messages).count
+            if viewModel.isStreaming, !viewModel.streamingToolCalls.isEmpty {
+                return "\(entryCount) recorded step\(entryCount == 1 ? "" : "s"), \(viewModel.streamingToolCalls.count) running tool\(viewModel.streamingToolCalls.count == 1 ? "" : "s")"
+            }
+
+            if entryCount == 0 {
+                return "Inspect assistant turns, tool calls, and tool results here."
+            }
+
+            return "\(entryCount) recorded execution step\(entryCount == 1 ? "" : "s")"
         }
 
         private var filteredConfiguredServers: [MCPServerConfig] {
