@@ -352,6 +352,36 @@ struct ChatView: View {
                 )
                 .accessibilityIdentifier("chat.workspaceToolsButton")
 
+                Button {
+                    appState.updateWorkspaceMutatingToolsEnabled(
+                        !appState.currentConversationWorkspaceMutatingToolsEnabled
+                    )
+                } label: {
+                    Label("Edit", systemImage: "pencil.and.scribble")
+                        .font(.caption.weight(.medium))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(
+                            appState.currentConversationWorkspaceMutatingToolsEnabled
+                                ? Color.accentColor.opacity(0.16)
+                                : Color.secondary.opacity(0.08),
+                            in: Capsule()
+                        )
+                        .foregroundStyle(
+                            appState.currentConversationWorkspaceMutatingToolsEnabled
+                                ? Color.accentColor
+                                : .secondary
+                        )
+                }
+                .buttonStyle(.plain)
+                .disabled(appState.currentConversationProjectRootPath == nil)
+                .help(
+                    appState.currentConversationProjectRootPath == nil
+                        ? "Attach a project folder before enabling mutating workspace tools"
+                        : "Enable write and edit workspace tools for this conversation"
+                )
+                .accessibilityIdentifier("chat.workspaceMutatingToolsButton")
+
                 Spacer()
 
                 if let tokens = viewModel.tokenCount {

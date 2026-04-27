@@ -100,9 +100,24 @@ import SwiftUI
                 )
                 .disabled(appState.currentConversationProjectRootPath == nil)
                 .accessibilityIdentifier("chatSettings.workspaceTools")
+
+                Toggle(
+                    "Enable Mutating Workspace Tools",
+                    isOn: Binding(
+                        get: { appState.currentConversationWorkspaceMutatingToolsEnabled },
+                        set: { appState.updateWorkspaceMutatingToolsEnabled($0) }
+                    )
+                )
+                .disabled(appState.currentConversationProjectRootPath == nil)
+                .accessibilityIdentifier("chatSettings.workspaceMutatingTools")
             } footer: {
                 if appState.currentConversationProjectRootPath == nil {
                     Text("Attach a project on macOS before enabling local workspace tools for this conversation.")
+                } else if appState.currentConversationWorkspaceMutatingToolsEnabled {
+                    Text(
+                        "Allow read, write, and exact text replacement tools inside the attached project " +
+                            "for this conversation."
+                    )
                 } else {
                     Text("Allow read-only local workspace tools inside the attached project for this conversation.")
                 }

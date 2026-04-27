@@ -118,6 +118,64 @@ struct WorkspaceToolCatalog: ToolCatalog {
     }
 }
 
+struct WorkspaceMutatingToolCatalog: ToolCatalog {
+    let projectRootPath: String
+
+    static let definitions: [ToolDefinition] = [
+        ToolDefinition(
+            name: "write_file",
+            description: "Write a text file inside the attached project.",
+            inputSchema: [
+                "type": "object",
+                "properties": [
+                    "filePath": [
+                        "type": "string",
+                        "description": "Relative path to the file inside the attached project"
+                    ],
+                    "content": [
+                        "type": "string",
+                        "description": "Text content to write"
+                    ]
+                ],
+                "required": ["filePath", "content"]
+            ]
+        ),
+        ToolDefinition(
+            name: "edit_file",
+            description: "Replace exact text in a file inside the attached project.",
+            inputSchema: [
+                "type": "object",
+                "properties": [
+                    "filePath": [
+                        "type": "string",
+                        "description": "Relative path to the file inside the attached project"
+                    ],
+                    "oldString": [
+                        "type": "string",
+                        "description": "Exact text to find"
+                    ],
+                    "newString": [
+                        "type": "string",
+                        "description": "Replacement text"
+                    ],
+                    "replaceAll": [
+                        "type": "boolean",
+                        "description": "Replace all matches instead of just the first"
+                    ]
+                ],
+                "required": ["filePath", "oldString", "newString"]
+            ]
+        )
+    ]
+
+    static let toolNames = definitions.map(\.name)
+
+    func listTools() async throws -> [ToolDefinition] {
+        _ = projectRootPath
+        return Self.definitions
+    }
+}
+
 struct WorkspaceToolExecutor: ToolExecutor {
     let projectRootPath: String
 
@@ -131,6 +189,10 @@ struct WorkspaceToolExecutor: ToolExecutor {
             return readFile(arguments: arguments)
         case "search_files":
             return searchFiles(arguments: arguments)
+        case "write_file":
+            return writeFile(arguments: arguments)
+        case "edit_file":
+            return editFile(arguments: arguments)
         default:
             return #"{"error":"Tool not found: \#(toolCall.name)"}"#
         }
@@ -237,6 +299,75 @@ struct WorkspaceToolExecutor: ToolExecutor {
             return outsideProjectError
         } catch {
             return #"{"error":"Unable to search files"}"#
+        }
+    }
+
+    private func writeFile(arguments: [String: Any]) -> String {
+        guard let filePath = arguments["filePath"] as? String, !filePath.isEmpty else {
+            return #"{"error":"Missing required argument: filePath"}"#
+        }
+        guard let content = arguments["content"] as? String else {
+            return #"{"error":"Missing required argument: content"}"#
+        }
+
+        do {
+            let fileURL = try scopedURL(for: filePath)
+            try FileManager.default.createDirectory(
+                at: fileURL.deletingLastPathComponent(),
+                withIntermediateDirectories: true
+            )
+            try content.write(to: fileURL, atomically: true, encoding: .utf8)
+            return "Wrote \(content.lengthOfBytes(using: .utf8)) bytes to \(relativePath(from: projectRootURL, to: fileURL))"
+        } catch WorkspaceToolError.outsideProject {
+            return outsideProjectError
+        } catch {
+            return #"{"error":"Unable to write file"}"#
+        }
+    }
+
+    private func editFile(arguments: [String: Any]) -> String {
+        guard let filePath = arguments["filePath"] as? String, !filePath.isEmpty else {
+            return #"{"error":"Missing required argument: filePath"}"#
+        }
+        guard let oldString = arguments["oldString"] as? String else {
+            return #"{"error":"Missing required argument: oldString"}"#
+        }
+        guard let newString = arguments["newString"] as? String else {
+            return #"{"error":"Missing required argument: newString"}"#
+        }
+
+        do {
+            let fileURL = try scopedURL(for: filePath)
+            let content = try String(contentsOf: fileURL, encoding: .utf8)
+            let replaceAll = arguments["replaceAll"] as? Bool ?? false
+
+            let updatedContent: String
+            let replacementCount: Int
+
+            if replaceAll {
+                replacementCount = content.components(separatedBy: oldString).count - 1
+                guard replacementCount > 0 else {
+                    return #"{"error":"Target text not found in file"}"#
+                }
+                updatedContent = content.replacingOccurrences(of: oldString, with: newString)
+            } else {
+                guard let range = content.range(of: oldString) else {
+                    return #"{"error":"Target text not found in file"}"#
+                }
+                updatedContent = content.replacingCharacters(in: range, with: newString)
+                replacementCount = 1
+            }
+
+            try updatedContent.write(to: fileURL, atomically: true, encoding: .utf8)
+            let relativeFilePath = relativePath(from: projectRootURL, to: fileURL)
+            if replacementCount == 1 {
+                return "Replaced 1 occurrence in \(relativeFilePath)"
+            }
+            return "Replaced \(replacementCount) occurrences in \(relativeFilePath)"
+        } catch WorkspaceToolError.outsideProject {
+            return outsideProjectError
+        } catch {
+            return #"{"error":"Unable to edit file"}"#
         }
     }
 

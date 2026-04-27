@@ -189,4 +189,18 @@ final class ConversationStoreTests: XCTestCase {
 
         XCTAssertFalse(conv.workspaceToolsEnabled)
     }
+
+    func testWorkspaceMutatingToolsEnabledRoundTripPersistsOnConversation() {
+        let conv = store.createConversation(selectedModel: "gpt-4")
+
+        store.setWorkspaceMutatingToolsEnabled(true, for: conv)
+
+        XCTAssertEqual(store.conversations.first?.workspaceMutatingToolsEnabled, true)
+    }
+
+    func testWorkspaceMutatingToolsDisabledByDefault() {
+        let conv = store.createConversation(selectedModel: "gpt-4")
+
+        XCTAssertFalse(conv.workspaceMutatingToolsEnabled)
+    }
 }

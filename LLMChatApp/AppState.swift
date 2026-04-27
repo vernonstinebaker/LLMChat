@@ -106,22 +106,30 @@ final class AppState {
     func makeChatRuntime(baseOverride: (any ChatRuntime)? = nil) -> any ChatRuntime {
         let baseProvider = makeBaseProvider()
         let clients = currentConversationMCPServers.compactMap { $0.makeClient() }
-        let workspaceCatalog = makeWorkspaceToolCatalog()
-        let workspaceExecutor = workspaceCatalog.map { _ in
-            WorkspaceToolExecutor(projectRootPath: currentConversationProjectRootPath ?? "")
-        }
+        let workspaceCatalogs = makeWorkspaceToolCatalogs()
+        let workspaceExecutor = workspaceCatalogs.isEmpty ? nil : WorkspaceToolExecutor(
+            projectRootPath: currentConversationProjectRootPath ?? ""
+        )
 
         let runtime: any ChatRuntime
         if let baseOverride {
             runtime = baseOverride
-        } else if let workspaceCatalog, let workspaceExecutor {
+        } else if !workspaceCatalogs.isEmpty, let workspaceExecutor {
             let mcpCatalog = clients.isEmpty ? nil : MCPToolCatalog(clients: clients)
             let compositeCatalog = CompositeToolCatalog(
-                catalogs: [workspaceCatalog] + (mcpCatalog.map { [$0] } ?? [])
+                catalogs: workspaceCatalogs + (mcpCatalog.map { [$0] } ?? [])
             )
+            var workspaceToolNames: [String] = []
+            for catalog in workspaceCatalogs {
+                if catalog is WorkspaceToolCatalog {
+                    workspaceToolNames.append(contentsOf: WorkspaceToolCatalog.toolNames)
+                } else if catalog is WorkspaceMutatingToolCatalog {
+                    workspaceToolNames.append(contentsOf: WorkspaceMutatingToolCatalog.toolNames)
+                }
+            }
             let routes = [
                 CompositeToolExecutor.Route(
-                    toolNames: WorkspaceToolCatalog.toolNames,
+                    toolNames: workspaceToolNames,
                     executor: workspaceExecutor
                 )
             ] + (clients.isEmpty ? [] : [CompositeToolExecutor.Route(executor: MCPToolExecutor(clients: clients))])
@@ -172,6 +180,10 @@ final class AppState {
         currentConversation?.workspaceToolsEnabled == true
     }
 
+    var currentConversationWorkspaceMutatingToolsEnabled: Bool {
+        currentConversation?.workspaceMutatingToolsEnabled == true
+    }
+
     func updateMCPServerSelection(_ serverIDs: [UUID]) {
         guard let conversation = currentConversation else { return }
         conversationStore.setMCPServerSelection(uniqueServerIDs(serverIDs), for: conversation)
@@ -185,6 +197,11 @@ final class AppState {
     func updateWorkspaceToolsEnabled(_ isEnabled: Bool) {
         guard let conversation = currentConversation else { return }
         conversationStore.setWorkspaceToolsEnabled(isEnabled, for: conversation)
+    }
+
+    func updateWorkspaceMutatingToolsEnabled(_ isEnabled: Bool) {
+        guard let conversation = currentConversation else { return }
+        conversationStore.setWorkspaceMutatingToolsEnabled(isEnabled, for: conversation)
     }
 
     func updateConfiguredMCPServers(_ servers: [MCPServerConfig]) {
@@ -329,12 +346,17 @@ final class AppState {
         return ids.filter { seen.insert($0).inserted }
     }
 
-    private func makeWorkspaceToolCatalog() -> WorkspaceToolCatalog? {
-        guard currentConversationWorkspaceToolsEnabled else { return nil }
+    private func makeWorkspaceToolCatalogs() -> [any ToolCatalog] {
+        guard currentConversationWorkspaceToolsEnabled else { return [] }
         guard let projectRootPath = currentConversationProjectRootPath, !projectRootPath.isEmpty else {
-            return nil
+            return []
         }
-        return WorkspaceToolCatalog(projectRootPath: projectRootPath)
+
+        var catalogs: [any ToolCatalog] = [WorkspaceToolCatalog(projectRootPath: projectRootPath)]
+        if currentConversationWorkspaceMutatingToolsEnabled {
+            catalogs.append(WorkspaceMutatingToolCatalog(projectRootPath: projectRootPath))
+        }
+        return catalogs
     }
 
     private func decodeMCPServerSelection(from json: String) -> [UUID] {

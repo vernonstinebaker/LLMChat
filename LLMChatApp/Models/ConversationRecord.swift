@@ -17,6 +17,7 @@ final class ConversationRecord {
     var mcpServersJSON: String = "[]"
     var projectRootPath: String?
     var workspaceToolsEnabled: Bool
+    var workspaceMutatingToolsEnabled: Bool
 
     @Relationship(deleteRule: .cascade) var messages: [MessageRecord] = []
 
@@ -25,7 +26,8 @@ final class ConversationRecord {
         title: String,
         selectedModel: String,
         projectRootPath: String? = nil,
-        workspaceToolsEnabled: Bool = false
+        workspaceToolsEnabled: Bool = false,
+        workspaceMutatingToolsEnabled: Bool = false
     ) {
         self.id = id
         self.title = title
@@ -34,5 +36,6 @@ final class ConversationRecord {
         self.selectedModel = selectedModel
         self.projectRootPath = projectRootPath
         self.workspaceToolsEnabled = workspaceToolsEnabled
+        self.workspaceMutatingToolsEnabled = workspaceMutatingToolsEnabled
     }
 }

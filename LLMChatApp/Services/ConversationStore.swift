@@ -72,6 +72,19 @@ final class ConversationStore {
 
     func setWorkspaceToolsEnabled(_ isEnabled: Bool, for conversation: ConversationRecord) {
         conversation.workspaceToolsEnabled = isEnabled
+        if !isEnabled {
+            conversation.workspaceMutatingToolsEnabled = false
+        }
+        conversation.updatedAt = Date()
+        save()
+        fetchConversations()
+    }
+
+    func setWorkspaceMutatingToolsEnabled(_ isEnabled: Bool, for conversation: ConversationRecord) {
+        conversation.workspaceMutatingToolsEnabled = isEnabled
+        if isEnabled {
+            conversation.workspaceToolsEnabled = true
+        }
         conversation.updatedAt = Date()
         save()
         fetchConversations()

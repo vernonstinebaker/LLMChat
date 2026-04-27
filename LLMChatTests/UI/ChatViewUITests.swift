@@ -198,6 +198,15 @@ final class ChatViewUITests: XCTestCase {
         XCTAssertFalse(workspaceToggle.isEnabled)
     }
 
+    func testChatSettingsShowsWorkspaceMutatingToolsToggle() async throws {
+        try await launchApp(events: TestFixtures.chatCompletionStreamEvents)
+        openChatSettings()
+
+        let workspaceToggle = app.switches["chatSettings.workspaceMutatingTools"]
+        XCTAssertTrue(workspaceToggle.waitForExistence(timeout: 5))
+        XCTAssertFalse(workspaceToggle.isEnabled)
+    }
+
     func testHistorySheetOpens() async throws {
         try await launchApp(events: TestFixtures.chatCompletionStreamEvents)
         openHistory()

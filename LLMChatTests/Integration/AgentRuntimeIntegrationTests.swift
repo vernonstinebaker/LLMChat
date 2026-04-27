@@ -277,6 +277,44 @@ final class AgentRuntimeIntegrationTests: XCTestCase {
         XCTAssertNil(appState.chatViewModel.lastError)
     }
 
+    func testWorkspaceMutatingToolsCanWriteFilesWhenExplicitlyEnabled() async throws {
+        let serverPort = try XCTUnwrap(serverPort)
+        let serverURL = "http://127.0.0.1:\(serverPort)"
+        let configData = try JSONEncoder().encode(ServerConnectionConfig(serverURL: serverURL))
+        UserDefaults.standard.set(configData, forKey: configKey)
+
+        let projectRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("LLMChatWorkspaceWrite_\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: projectRoot, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: projectRoot) }
+
+        let server = try XCTUnwrap(server)
+        await server.setChatStreamEventBatches([
+            localWriteToolCallStreamEvents,
+            finalWriteAnswerStreamEvents
+        ])
+
+        let appState = AppState()
+        appState.updateProjectRootPath(projectRoot.path)
+        appState.updateWorkspaceMutatingToolsEnabled(true)
+        appState.chatViewModel.selectedModel = "test-model"
+        appState.chatViewModel.inputText = "Create a todo file"
+
+        appState.chatViewModel.send(runtime: appState.makeChatRuntime())
+        try await waitForNotStreaming(appState.chatViewModel)
+
+        XCTAssertEqual(appState.chatViewModel.messages[1].toolCalls?.map(\.name), ["write_file"])
+        XCTAssertEqual(appState.chatViewModel.messages[2].toolName, "write_file")
+        XCTAssertEqual(appState.chatViewModel.messages[2].content, "Wrote 7 bytes to todo.txt")
+        XCTAssertEqual(appState.chatViewModel.messages.last?.content, "Created todo.txt")
+
+        let fileContents = try String(
+            contentsOf: projectRoot.appendingPathComponent("todo.txt"),
+            encoding: .utf8
+        )
+        XCTAssertEqual(fileContents, "ship it")
+    }
+
     private var narratedToolPlanStreamEvents: [String] {
         [
             "data: {\"id\":\"chatcmpl-tool-plan\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"test-model\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\"},\"finish_reason\":null}]}\n\n",
@@ -329,6 +367,25 @@ final class AgentRuntimeIntegrationTests: XCTestCase {
             "data: {\"id\":\"chatcmpl-local-read-2\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"test-model\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\"},\"finish_reason\":null}]}\n\n",
             "data: {\"id\":\"chatcmpl-local-read-2\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"test-model\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"The file prints 42\"},\"finish_reason\":null}]}\n\n",
             "data: {\"id\":\"chatcmpl-local-read-2\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"test-model\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\n",
+            "data: [DONE]\n\n"
+        ]
+    }
+
+    private var localWriteToolCallStreamEvents: [String] {
+        [
+            "data: {\"id\":\"chatcmpl-local-write-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"test-model\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\"},\"finish_reason\":null}]}\n\n",
+            "data: {\"id\":\"chatcmpl-local-write-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"test-model\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_write\",\"type\":\"function\",\"function\":{\"name\":\"write_file\",\"arguments\":\"\"}}]},\"finish_reason\":null}]}\n\n",
+            "data: {\"id\":\"chatcmpl-local-write-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"test-model\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"{\\\"filePath\\\":\\\"todo.txt\\\",\\\"content\\\":\\\"ship it\\\"}\"}}]},\"finish_reason\":null}]}\n\n",
+            "data: {\"id\":\"chatcmpl-local-write-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"test-model\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\n",
+            "data: [DONE]\n\n"
+        ]
+    }
+
+    private var finalWriteAnswerStreamEvents: [String] {
+        [
+            "data: {\"id\":\"chatcmpl-local-write-2\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"test-model\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\"},\"finish_reason\":null}]}\n\n",
+            "data: {\"id\":\"chatcmpl-local-write-2\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"test-model\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Created todo.txt\"},\"finish_reason\":null}]}\n\n",
+            "data: {\"id\":\"chatcmpl-local-write-2\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"test-model\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\n",
             "data: [DONE]\n\n"
         ]
     }

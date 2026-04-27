@@ -193,6 +193,12 @@ final class AppStateTests: XCTestCase {
         XCTAssertFalse(appState.currentConversationWorkspaceToolsEnabled)
     }
 
+    func testWorkspaceMutatingToolsAreDisabledByDefault() {
+        let appState = AppState()
+
+        XCTAssertFalse(appState.currentConversationWorkspaceMutatingToolsEnabled)
+    }
+
     func testUpdateWorkspaceToolsEnabledPersistsOnCurrentConversation() throws {
         let appState = AppState()
 
@@ -200,6 +206,30 @@ final class AppStateTests: XCTestCase {
 
         XCTAssertEqual(try requireCurrentConversation(in: appState).workspaceToolsEnabled, true)
         XCTAssertTrue(appState.currentConversationWorkspaceToolsEnabled)
+    }
+
+    func testUpdateWorkspaceMutatingToolsEnabledPersistsAndEnablesWorkspaceTools() throws {
+        let appState = AppState()
+
+        appState.updateWorkspaceMutatingToolsEnabled(true)
+
+        let conversation = try requireCurrentConversation(in: appState)
+        XCTAssertTrue(conversation.workspaceToolsEnabled)
+        XCTAssertTrue(conversation.workspaceMutatingToolsEnabled)
+        XCTAssertTrue(appState.currentConversationWorkspaceToolsEnabled)
+        XCTAssertTrue(appState.currentConversationWorkspaceMutatingToolsEnabled)
+    }
+
+    func testDisablingWorkspaceToolsClearsMutatingWorkspaceTools() throws {
+        let appState = AppState()
+        appState.updateWorkspaceMutatingToolsEnabled(true)
+
+        appState.updateWorkspaceToolsEnabled(false)
+
+        let conversation = try requireCurrentConversation(in: appState)
+        XCTAssertFalse(conversation.workspaceToolsEnabled)
+        XCTAssertFalse(conversation.workspaceMutatingToolsEnabled)
+        XCTAssertFalse(appState.currentConversationWorkspaceMutatingToolsEnabled)
     }
 
     func testMakeChatRuntimeReturnsProviderRuntimeWhenWorkspaceToolsNeedProjectAttachment() {
@@ -249,6 +279,22 @@ final class AppStateTests: XCTestCase {
         XCTAssertNotNil(agentRuntime)
         XCTAssertTrue(agentRuntime?.toolCatalog is CompositeToolCatalog)
         XCTAssertTrue(agentRuntime?.toolExecutor is CompositeToolExecutor)
+    }
+
+    func testMakeChatRuntimeIncludesMutatingWorkspaceToolsWhenEnabled() async throws {
+        let appState = AppState()
+        appState.updateProjectRootPath("/tmp/MyProject")
+        appState.updateWorkspaceMutatingToolsEnabled(true)
+
+        let runtime = appState.makeChatRuntime()
+        let wrappedRuntime = try XCTUnwrap(runtime as? ProjectContextChatRuntime)
+        let agentRuntime = try XCTUnwrap(wrappedRuntime.base as? AgentRuntime)
+        let compositeCatalog = try XCTUnwrap(agentRuntime.toolCatalog as? CompositeToolCatalog)
+
+        let toolNames = try await compositeCatalog.listTools().map(\.name)
+        XCTAssertTrue(toolNames.contains("read_file"))
+        XCTAssertTrue(toolNames.contains("write_file"))
+        XCTAssertTrue(toolNames.contains("edit_file"))
     }
 
     func testMakeChatRuntimeInjectsProjectContextIntoSystemPrompt() async throws {
