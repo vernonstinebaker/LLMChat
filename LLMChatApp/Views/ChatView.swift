@@ -322,6 +322,8 @@ struct ChatView: View {
                 }
                 .buttonStyle(.plain)
 
+                ProjectAttachmentButton()
+
                 Spacer()
 
                 if let tokens = viewModel.tokenCount {

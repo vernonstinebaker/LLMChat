@@ -62,6 +62,14 @@ final class ConversationStore {
         fetchConversations()
     }
 
+    func setProjectRootPath(_ path: String?, for conversation: ConversationRecord) {
+        let trimmedPath = path?.trimmingCharacters(in: .whitespacesAndNewlines)
+        conversation.projectRootPath = trimmedPath?.isEmpty == false ? trimmedPath : nil
+        conversation.updatedAt = Date()
+        save()
+        fetchConversations()
+    }
+
     /// Derive a title from the first user message in `messages`.
     ///
     /// No-ops when there is no user message.

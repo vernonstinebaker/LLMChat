@@ -158,4 +158,21 @@ final class ConversationStoreTests: XCTestCase {
         let restored = conv.messages.sorted { $0.order < $1.order }.map(\.asChatMessage)
         XCTAssertEqual(restored.first?.toolCalls, [toolCall])
     }
+
+    func testProjectRootPathRoundTripPersistsOnConversation() {
+        let conv = store.createConversation(selectedModel: "gpt-4")
+
+        store.setProjectRootPath("/tmp/MyProject", for: conv)
+
+        XCTAssertEqual(store.conversations.first?.projectRootPath, "/tmp/MyProject")
+    }
+
+    func testEmptyProjectRootPathClearsConversationValue() {
+        let conv = store.createConversation(selectedModel: "gpt-4")
+        store.setProjectRootPath("/tmp/MyProject", for: conv)
+
+        store.setProjectRootPath("   ", for: conv)
+
+        XCTAssertNil(store.conversations.first?.projectRootPath)
+    }
 }

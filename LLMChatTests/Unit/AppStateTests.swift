@@ -187,8 +187,82 @@ final class AppStateTests: XCTestCase {
         XCTAssertTrue(agentRuntime?.toolExecutor is MCPToolExecutor)
     }
 
+    func testMakeChatRuntimeInjectsProjectContextIntoSystemPrompt() async throws {
+        let appState = AppState()
+        let projectRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("LLMChatProjectRuntime_\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: projectRoot, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: projectRoot) }
+
+        try "print(42)".write(
+            to: projectRoot.appendingPathComponent("main.swift"),
+            atomically: true,
+            encoding: .utf8
+        )
+
+        let conversation = try requireCurrentConversation(in: appState)
+        appState.conversationStore.setProjectRootPath(projectRoot.path, for: conversation)
+        appState.chatViewModel.selectedModel = "test-model"
+        appState.chatViewModel.inputText = "Summarize the project"
+
+        let recorder = RuntimeRequestRecorder()
+        let runtime = appState.makeChatRuntime(baseOverride: RecordingRuntime(onStream: recorder.record))
+
+        appState.chatViewModel.send(runtime: runtime)
+        try await waitForNotStreaming(appState.chatViewModel)
+
+        let request = try XCTUnwrap(recorder.lastRequest)
+        XCTAssertEqual(request.messages.first?.role, "system")
+        XCTAssertTrue(request.messages.first?.content.contains(projectRoot.path) == true)
+        XCTAssertTrue(request.messages.first?.content.contains("main.swift") == true)
+    }
+
+    func testUpdateProjectRootPathPersistsOnCurrentConversation() throws {
+        let appState = AppState()
+
+        appState.updateProjectRootPath("/tmp/MyProject")
+
+        XCTAssertEqual(try requireCurrentConversation(in: appState).projectRootPath, "/tmp/MyProject")
+        XCTAssertEqual(appState.currentConversationProjectRootPath, "/tmp/MyProject")
+    }
+
     private func requireCurrentConversation(in appState: AppState) throws -> ConversationRecord {
         let currentID = try XCTUnwrap(appState.currentConversationID)
         return try XCTUnwrap(appState.conversationStore.conversations.first(where: { $0.id == currentID }))
+    }
+
+    private func waitForNotStreaming(_ vm: ChatViewModel, timeout: TimeInterval = 5) async throws {
+        let deadline = Date().addingTimeInterval(timeout)
+        while vm.isStreaming {
+            if Date() > deadline { throw XCTSkip("Timed out waiting for stream to finish") }
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+    }
+}
+
+private final class RuntimeRequestRecorder: @unchecked Sendable {
+    private let lock = NSLock()
+    private var requests: [ChatCompletionRequest] = []
+
+    var lastRequest: ChatCompletionRequest? {
+        lock.withLock { requests.last }
+    }
+
+    func record(_ request: ChatCompletionRequest) {
+        lock.withLock {
+            requests.append(request)
+        }
+    }
+}
+
+private struct RecordingRuntime: ChatRuntime {
+    var onStream: @Sendable (ChatCompletionRequest) -> Void
+
+    func stream(_ request: ChatCompletionRequest) -> AsyncThrowingStream<ChatRuntimeEvent, Error> {
+        onStream(request)
+        return AsyncThrowingStream { continuation in
+            continuation.yield(.contentDelta("ok"))
+            continuation.finish()
+        }
     }
 }

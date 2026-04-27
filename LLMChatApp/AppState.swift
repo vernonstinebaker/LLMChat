@@ -103,17 +103,29 @@ final class AppState {
         didSet { keychain.store(geminiAPIKey, for: .geminiAPIKey) }
     }
 
-    func makeChatRuntime() -> any ChatRuntime {
+    func makeChatRuntime(baseOverride: (any ChatRuntime)? = nil) -> any ChatRuntime {
         let baseProvider = makeBaseProvider()
         let clients = currentConversationMCPServers.compactMap { $0.makeClient() }
-        guard !clients.isEmpty else {
-            return ProviderChatRuntime(provider: baseProvider)
+        let runtime: any ChatRuntime = if let baseOverride {
+            baseOverride
+        } else if clients.isEmpty {
+            ProviderChatRuntime(provider: baseProvider)
+        } else {
+            AgentRuntime(
+                base: baseProvider,
+                toolCatalog: MCPToolCatalog(clients: clients),
+                toolExecutor: MCPToolExecutor(clients: clients)
+            )
         }
 
-        return AgentRuntime(
-            base: baseProvider,
-            toolCatalog: MCPToolCatalog(clients: clients),
-            toolExecutor: MCPToolExecutor(clients: clients)
+        guard let projectRootPath = currentConversation?.projectRootPath, !projectRootPath.isEmpty else {
+            return runtime
+        }
+
+        return ProjectContextChatRuntime(
+            base: runtime,
+            projectRootPath: projectRootPath,
+            baseSystemPrompt: chatViewModel.systemPrompt
         )
     }
 
@@ -129,9 +141,18 @@ final class AppState {
         return currentConversationMCPServerIDs.compactMap { configuredByID[$0] }
     }
 
+    var currentConversationProjectRootPath: String? {
+        currentConversation?.projectRootPath
+    }
+
     func updateMCPServerSelection(_ serverIDs: [UUID]) {
         guard let conversation = currentConversation else { return }
         conversationStore.setMCPServerSelection(uniqueServerIDs(serverIDs), for: conversation)
+    }
+
+    func updateProjectRootPath(_ path: String?) {
+        guard let conversation = currentConversation else { return }
+        conversationStore.setProjectRootPath(path, for: conversation)
     }
 
     func updateConfiguredMCPServers(_ servers: [MCPServerConfig]) {

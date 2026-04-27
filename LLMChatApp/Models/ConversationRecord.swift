@@ -15,14 +15,16 @@ final class ConversationRecord {
     var selectedModel: String
     /// JSON-encoded `[UUID]` for this conversation's active MCP server selections.
     var mcpServersJSON: String = "[]"
+    var projectRootPath: String?
 
     @Relationship(deleteRule: .cascade) var messages: [MessageRecord] = []
 
-    init(id: UUID = UUID(), title: String, selectedModel: String) {
+    init(id: UUID = UUID(), title: String, selectedModel: String, projectRootPath: String? = nil) {
         self.id = id
         self.title = title
         createdAt = Date()
         updatedAt = Date()
         self.selectedModel = selectedModel
+        self.projectRootPath = projectRootPath
     }
 }
