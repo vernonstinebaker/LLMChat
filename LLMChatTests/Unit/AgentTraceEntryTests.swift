@@ -46,4 +46,67 @@ final class AgentTraceEntryTests: XCTestCase {
             .assistant("4", reasoning: "step 1 step 2")
         ])
     }
+
+    func testPresentationShowsEmptyStateOnlyWithoutEntriesOrRunningTools() {
+        XCTAssertTrue(AgentTracePresentation.showsEmptyState(entries: [], streamingToolCalls: []))
+
+        let runningTool = ToolCall(id: "call_1", name: "search_files", argumentsJSON: "{}")
+        XCTAssertFalse(AgentTracePresentation.showsEmptyState(entries: [], streamingToolCalls: [runningTool]))
+        XCTAssertFalse(AgentTracePresentation.showsEmptyState(entries: [.user("Hello")], streamingToolCalls: []))
+    }
+
+    func testPresentationShowsWaitingStateOnlyWhileStreamingWithoutRunningTools() {
+        XCTAssertTrue(AgentTracePresentation.showsWaitingState(
+            entries: [.assistant("Working")],
+            isStreaming: true,
+            streamingToolCalls: []
+        ))
+
+        let runningTool = ToolCall(id: "call_1", name: "read_file", argumentsJSON: "{}")
+        XCTAssertFalse(AgentTracePresentation.showsWaitingState(
+            entries: [.assistant("Working")],
+            isStreaming: true,
+            streamingToolCalls: [runningTool]
+        ))
+        XCTAssertFalse(AgentTracePresentation.showsWaitingState(
+            entries: [],
+            isStreaming: true,
+            streamingToolCalls: []
+        ))
+        XCTAssertFalse(AgentTracePresentation.showsWaitingState(
+            entries: [.assistant("Working")],
+            isStreaming: false,
+            streamingToolCalls: []
+        ))
+    }
+
+    func testPresentationSubtitleIncludesRunningToolCounts() {
+        let toolCalls = [
+            ToolCall(id: "call_1", name: "read_file", argumentsJSON: "{}"),
+            ToolCall(id: "call_2", name: "search_files", argumentsJSON: "{}")
+        ]
+
+        let subtitle = AgentTracePresentation.subtitle(
+            for: [.user("Summarize"), .toolCall(toolCalls[0])],
+            isStreaming: true,
+            streamingToolCalls: toolCalls
+        )
+
+        XCTAssertEqual(subtitle, "2 recorded steps, 2 running tools")
+    }
+
+    func testPresentationSubtitleUsesEmptyAndRecordedStates() {
+        XCTAssertEqual(
+            AgentTracePresentation.subtitle(for: [], isStreaming: false, streamingToolCalls: []),
+            "Inspect assistant turns, tool calls, and tool results here."
+        )
+        XCTAssertEqual(
+            AgentTracePresentation.subtitle(
+                for: [.assistant("Done")],
+                isStreaming: false,
+                streamingToolCalls: []
+            ),
+            "1 recorded execution step"
+        )
+    }
 }

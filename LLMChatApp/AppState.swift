@@ -264,6 +264,8 @@ final class AppState {
             currentConversation?.selectedModel = uiTestSelectedModel
         }
 
+        applyUITestWorkspaceOverridesIfNeeded()
+
         // Load keychain-backed keys after init properties are set.
         anthropicAPIKey = keychain.retrieve(for: .anthropicAPIKey) ?? ""
         geminiAPIKey = keychain.retrieve(for: .geminiAPIKey) ?? ""
@@ -435,63 +437,6 @@ final class AppState {
         }
     }
 
-    // MARK: - Config Persistence
-
-    private static let configKey = "llmchat_connection_config"
-    private static let configuredMCPServersKey = "llmchat_configured_mcp_servers"
-    private static let uiTestServerURLKey = "TEST_SERVER_URL"
-    private static let uiTestSelectedModelKey = "TEST_SELECTED_MODEL"
-
-    private func saveConfig() {
-        if let data = try? JSONEncoder().encode(config) {
-            UserDefaults.standard.set(data, forKey: Self.configKey)
-        }
-    }
-
-    static func loadConfig() -> ServerConnectionConfig {
-        if
-            CommandLine.arguments.contains("--uitesting"),
-            let overrideURL = ProcessInfo.processInfo.environment[uiTestServerURLKey],
-            !overrideURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        {
-            return ServerConnectionConfig(serverURL: overrideURL)
-        }
-
-        if
-            let data = UserDefaults.standard.data(forKey: configKey),
-            let cfg = try? JSONDecoder().decode(ServerConnectionConfig.self, from: data)
-        {
-            return cfg
-        }
-        return ServerConnectionConfig()
-    }
-
-    private static func loadUITestSelectedModel() -> String? {
-        guard CommandLine.arguments.contains("--uitesting") else { return nil }
-        guard let model = ProcessInfo.processInfo.environment[uiTestSelectedModelKey] else {
-            return nil
-        }
-
-        let trimmed = model.trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.isEmpty ? nil : trimmed
-    }
-
-    private func saveConfiguredMCPServers() {
-        if let data = try? JSONEncoder().encode(configuredMCPServers) {
-            UserDefaults.standard.set(data, forKey: Self.configuredMCPServersKey)
-        }
-    }
-
-    private static func loadConfiguredMCPServers() -> [MCPServerConfig] {
-        guard
-            let data = UserDefaults.standard.data(forKey: configuredMCPServersKey),
-            let servers = try? JSONDecoder().decode([MCPServerConfig].self, from: data) else
-        {
-            return []
-        }
-        return servers
-    }
-
     // MARK: - Model Loading
 
     func loadModels() async {
@@ -528,6 +473,107 @@ final class AppState {
         } catch {
             modelsError = error.localizedDescription
         }
+    }
+}
+
+private extension AppState {
+    static let configKey = "llmchat_connection_config"
+    static let configuredMCPServersKey = "llmchat_configured_mcp_servers"
+    static let uiTestServerURLKey = "TEST_SERVER_URL"
+    static let uiTestSelectedModelKey = "TEST_SELECTED_MODEL"
+    static let uiTestProjectRootPathKey = "TEST_PROJECT_ROOT_PATH"
+    static let uiTestWorkspaceToolsEnabledKey = "TEST_WORKSPACE_TOOLS_ENABLED"
+    static let uiTestWorkspaceMutatingToolsEnabledKey = "TEST_WORKSPACE_MUTATING_TOOLS_ENABLED"
+
+    func saveConfig() {
+        if let data = try? JSONEncoder().encode(config) {
+            UserDefaults.standard.set(data, forKey: Self.configKey)
+        }
+    }
+
+    static func loadConfig() -> ServerConnectionConfig {
+        if
+            CommandLine.arguments.contains("--uitesting"),
+            let overrideURL = ProcessInfo.processInfo.environment[uiTestServerURLKey],
+            !overrideURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        {
+            return ServerConnectionConfig(serverURL: overrideURL)
+        }
+
+        if
+            let data = UserDefaults.standard.data(forKey: configKey),
+            let cfg = try? JSONDecoder().decode(ServerConnectionConfig.self, from: data)
+        {
+            return cfg
+        }
+        return ServerConnectionConfig()
+    }
+
+    static func loadUITestSelectedModel() -> String? {
+        guard CommandLine.arguments.contains("--uitesting") else { return nil }
+        guard let model = ProcessInfo.processInfo.environment[uiTestSelectedModelKey] else {
+            return nil
+        }
+
+        let trimmed = model.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
+
+    func applyUITestWorkspaceOverridesIfNeeded() {
+        guard CommandLine.arguments.contains("--uitesting") else { return }
+        guard let conversation = currentConversation else { return }
+
+        if let projectRootPath = Self.loadUITestProjectRootPath() {
+            conversationStore.setProjectRootPath(projectRootPath, for: conversation)
+        }
+
+        if let workspaceToolsEnabled = Self.loadUITestBool(Self.uiTestWorkspaceToolsEnabledKey) {
+            conversationStore.setWorkspaceToolsEnabled(workspaceToolsEnabled, for: conversation)
+        }
+
+        if let workspaceMutatingToolsEnabled = Self.loadUITestBool(Self.uiTestWorkspaceMutatingToolsEnabledKey) {
+            conversationStore.setWorkspaceMutatingToolsEnabled(workspaceMutatingToolsEnabled, for: conversation)
+        }
+    }
+
+    static func loadUITestProjectRootPath() -> String? {
+        guard CommandLine.arguments.contains("--uitesting") else { return nil }
+        guard let path = ProcessInfo.processInfo.environment[uiTestProjectRootPathKey] else {
+            return nil
+        }
+
+        let trimmed = path.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
+
+    static func loadUITestBool(_ key: String) -> Bool? {
+        guard CommandLine.arguments.contains("--uitesting") else { return nil }
+        guard let value = ProcessInfo.processInfo.environment[key] else { return nil }
+
+        switch value.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+        case "1", "true", "yes", "on":
+            return true
+        case "0", "false", "no", "off":
+            return false
+        default:
+            return nil
+        }
+    }
+
+    func saveConfiguredMCPServers() {
+        if let data = try? JSONEncoder().encode(configuredMCPServers) {
+            UserDefaults.standard.set(data, forKey: Self.configuredMCPServersKey)
+        }
+    }
+
+    static func loadConfiguredMCPServers() -> [MCPServerConfig] {
+        guard
+            let data = UserDefaults.standard.data(forKey: configuredMCPServersKey),
+            let servers = try? JSONDecoder().decode([MCPServerConfig].self, from: data) else
+        {
+            return []
+        }
+        return servers
     }
 }
 

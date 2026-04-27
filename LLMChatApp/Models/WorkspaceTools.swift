@@ -372,7 +372,9 @@ struct WorkspaceToolExecutor: ToolExecutor {
     }
 
     private var projectRootURL: URL {
-        URL(fileURLWithPath: projectRootPath, isDirectory: true).standardizedFileURL
+        URL(fileURLWithPath: projectRootPath, isDirectory: true)
+            .standardizedFileURL
+            .resolvingSymlinksInPath()
     }
 
     private var outsideProjectError: String {
@@ -385,20 +387,35 @@ struct WorkspaceToolExecutor: ToolExecutor {
             return rootURL
         }
 
-        let candidateURL: URL = if NSString(string: rawPath).isAbsolutePath {
-            URL(fileURLWithPath: rawPath)
-        } else {
-            rootURL.appendingPathComponent(rawPath)
+        let trimmedPath = rawPath.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !NSString(string: trimmedPath).isAbsolutePath else {
+            throw WorkspaceToolError.outsideProject
         }
 
-        let scopedURL = candidateURL.standardizedFileURL
+        let candidateURL = rootURL.appendingPathComponent(trimmedPath)
         let rootPath = rootURL.path.hasSuffix("/") ? rootURL.path : rootURL.path + "/"
+        let scopedURL = candidateURL.standardizedFileURL
 
         guard scopedURL.path == rootURL.path || scopedURL.path.hasPrefix(rootPath) else {
             throw WorkspaceToolError.outsideProject
         }
 
-        return scopedURL
+        let relativeScopedPath = scopedURL.path == rootURL.path
+            ? ""
+            : String(scopedURL.path.dropFirst(rootPath.count))
+        var resolvedURL = rootURL
+
+        for component in relativeScopedPath.split(separator: "/") {
+            resolvedURL = resolvedURL
+                .appendingPathComponent(String(component))
+                .resolvingSymlinksInPath()
+
+            guard resolvedURL.path == rootURL.path || resolvedURL.path.hasPrefix(rootPath) else {
+                throw WorkspaceToolError.outsideProject
+            }
+        }
+
+        return resolvedURL
     }
 
     private func relativePath(from rootURL: URL, to url: URL) -> String {

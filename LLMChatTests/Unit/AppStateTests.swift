@@ -336,6 +336,33 @@ final class AppStateTests: XCTestCase {
         XCTAssertEqual(appState.currentConversationProjectRootPath, "/tmp/MyProject")
     }
 
+    func testLoadConversationRestoresPerConversationProjectAndWorkspaceSettings() throws {
+        let appState = AppState()
+
+        appState.updateProjectRootPath("/tmp/FirstProject")
+        appState.updateWorkspaceMutatingToolsEnabled(true)
+        appState.chatViewModel.messages = [ChatMessage(role: "user", content: "First")]
+        appState.saveCurrentConversation()
+        let firstConversation = try requireCurrentConversation(in: appState)
+
+        appState.newConversation()
+        appState.updateProjectRootPath("/tmp/SecondProject")
+        appState.updateWorkspaceToolsEnabled(true)
+        let secondConversation = try requireCurrentConversation(in: appState)
+
+        appState.loadConversation(firstConversation)
+
+        XCTAssertEqual(appState.currentConversationProjectRootPath, "/tmp/FirstProject")
+        XCTAssertTrue(appState.currentConversationWorkspaceToolsEnabled)
+        XCTAssertTrue(appState.currentConversationWorkspaceMutatingToolsEnabled)
+
+        appState.loadConversation(secondConversation)
+
+        XCTAssertEqual(appState.currentConversationProjectRootPath, "/tmp/SecondProject")
+        XCTAssertTrue(appState.currentConversationWorkspaceToolsEnabled)
+        XCTAssertFalse(appState.currentConversationWorkspaceMutatingToolsEnabled)
+    }
+
     private func requireCurrentConversation(in appState: AppState) throws -> ConversationRecord {
         let currentID = try XCTUnwrap(appState.currentConversationID)
         return try XCTUnwrap(appState.conversationStore.conversations.first(where: { $0.id == currentID }))
@@ -344,7 +371,10 @@ final class AppStateTests: XCTestCase {
     private func waitForNotStreaming(_ vm: ChatViewModel, timeout: TimeInterval = 5) async throws {
         let deadline = Date().addingTimeInterval(timeout)
         while vm.isStreaming {
-            if Date() > deadline { throw XCTSkip("Timed out waiting for stream to finish") }
+            if Date() > deadline {
+                XCTFail("Timed out waiting for stream to finish")
+                return
+            }
             try await Task.sleep(nanoseconds: 10_000_000)
         }
     }

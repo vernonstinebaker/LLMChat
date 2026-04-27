@@ -41,3 +41,38 @@ enum AgentTraceEntry: Equatable {
         }
     }
 }
+
+enum AgentTracePresentation {
+    static func showsEmptyState(entries: [AgentTraceEntry], streamingToolCalls: [ToolCall]) -> Bool {
+        entries.isEmpty && streamingToolCalls.isEmpty
+    }
+
+    static func showsWaitingState(
+        entries: [AgentTraceEntry],
+        isStreaming: Bool,
+        streamingToolCalls: [ToolCall]
+    ) -> Bool {
+        isStreaming && streamingToolCalls.isEmpty && !showsEmptyState(
+            entries: entries,
+            streamingToolCalls: streamingToolCalls
+        )
+    }
+
+    static func subtitle(
+        for entries: [AgentTraceEntry],
+        isStreaming: Bool,
+        streamingToolCalls: [ToolCall]
+    ) -> String {
+        let entryCount = entries.count
+        if isStreaming, !streamingToolCalls.isEmpty {
+            return "\(entryCount) recorded step\(entryCount == 1 ? "" : "s"), " +
+                "\(streamingToolCalls.count) running tool\(streamingToolCalls.count == 1 ? "" : "s")"
+        }
+
+        if entryCount == 0 {
+            return "Inspect assistant turns, tool calls, and tool results here."
+        }
+
+        return "\(entryCount) recorded execution step\(entryCount == 1 ? "" : "s")"
+    }
+}

@@ -316,11 +316,11 @@ Use it as a strict execution sequence.
 ### Tests To Add First
 
 - [ ] Add UI coverage for opening/closing the trace view if feasible.
-- [ ] Add lightweight state/view tests if UI automation is too awkward.
+- [x] Add lightweight state/view tests if UI automation is too awkward.
 
 ### Focused Validation
 
-- [ ] Run relevant UI coverage.
+- [x] Run relevant lightweight trace presentation coverage.
 
 ### Phase Completion Requirements
 
@@ -365,11 +365,11 @@ Use it as a strict execution sequence.
 
 - [ ] Add unit tests for bounded file listing / summary generation.
 - [ ] Add persistence tests for attached workspace metadata.
-- [ ] Add UI coverage for attach/clear project flow where feasible.
+- [x] Add UI-free selection/persistence coverage for attach/clear project flow where UI automation is awkward.
 
 ### Focused Validation
 
-- [ ] Run new unit tests.
+- [x] Run new unit tests.
 - [ ] Run conversation persistence tests.
 - [ ] Run impacted UI tests.
 
@@ -500,6 +500,14 @@ xcodebuild test \
   -scheme LLMChat \
   -destination 'platform=iOS Simulator,name=iPhone 17 Pro Max'
 ```
+
+## Post-Phase Audit Follow-Ups
+
+- [x] Remove duplicate reasoning UI coverage.
+- [x] Replace timeout-based `XCTSkip` helpers with hard failures.
+- [x] Expand `CodeBlockParser` edge-case coverage.
+- [x] Expand workspace tool edge/failure-path coverage.
+- [x] Add failed mutating-tool integration/UI coverage.
 
 ## Per-Phase Workflow
 

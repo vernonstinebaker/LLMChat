@@ -334,7 +334,13 @@ final class ChatViewModelUnitTests: XCTestCase {
     private func waitForNotStreaming(_ vm: ChatViewModel, timeout: TimeInterval = 5) async throws {
         let deadline = Date().addingTimeInterval(timeout)
         while vm.isStreaming {
-            if Date() > deadline { throw XCTSkip("Timed out waiting for stream to finish") }
+            if Date() > deadline {
+                throw NSError(
+                    domain: "ChatViewModelUnitTests",
+                    code: 1,
+                    userInfo: [NSLocalizedDescriptionKey: "Timed out waiting for stream to finish"]
+                )
+            }
             try await Task.sleep(nanoseconds: 10_000_000)
         }
     }
@@ -345,7 +351,13 @@ final class ChatViewModelUnitTests: XCTestCase {
     ) async throws {
         let deadline = Date().addingTimeInterval(timeout)
         while !condition() {
-            if Date() > deadline { throw XCTSkip("Timed out waiting for condition") }
+            if Date() > deadline {
+                throw NSError(
+                    domain: "ChatViewModelUnitTests",
+                    code: 2,
+                    userInfo: [NSLocalizedDescriptionKey: "Timed out waiting for condition"]
+                )
+            }
             try await Task.sleep(nanoseconds: 10_000_000)
         }
     }

@@ -1,7 +1,23 @@
+import Foundation
+
 #if os(macOS)
     import SwiftUI
     import UniformTypeIdentifiers
+#endif
 
+enum ProjectAttachmentSelection {
+    static func folderName(for attachedPath: String?) -> String {
+        guard let attachedPath else { return "Attach Folder" }
+        return URL(fileURLWithPath: attachedPath).lastPathComponent
+    }
+
+    static func selectedPath(from result: Result<[URL], Error>) -> String? {
+        guard case let .success(urls) = result, let url = urls.first else { return nil }
+        return url.path
+    }
+}
+
+#if os(macOS)
     struct ProjectAttachmentButton: View {
         @Environment(AppState.self) private var appState
         @State private var isPickingProject = false
@@ -11,8 +27,7 @@
         }
 
         private var folderName: String {
-            guard let attachedPath else { return "Attach Folder" }
-            return URL(fileURLWithPath: attachedPath).lastPathComponent
+            ProjectAttachmentSelection.folderName(for: attachedPath)
         }
 
         var body: some View {
@@ -59,8 +74,8 @@
         }
 
         private func handleProjectSelection(_ result: Result<[URL], Error>) {
-            guard case let .success(urls) = result, let url = urls.first else { return }
-            appState.updateProjectRootPath(url.path)
+            guard let selectedPath = ProjectAttachmentSelection.selectedPath(from: result) else { return }
+            appState.updateProjectRootPath(selectedPath)
         }
     }
 #endif

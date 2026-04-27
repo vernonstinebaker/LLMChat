@@ -33,4 +33,31 @@ final class ProjectContextTests: XCTestCase {
         XCTAssertEqual(lines, lines.sorted())
         XCTAssertTrue(summary.contains("README.md") || summary.contains("Sources/App.swift") || summary.contains("b.swift"))
     }
+
+    func testProjectAttachmentSelectionFolderNameUsesPromptWithoutAttachedPath() {
+        XCTAssertEqual(ProjectAttachmentSelection.folderName(for: nil), "Attach Folder")
+    }
+
+    func testProjectAttachmentSelectionFolderNameUsesAttachedFolderName() {
+        XCTAssertEqual(ProjectAttachmentSelection.folderName(for: "/tmp/Workspace/MyProject"), "MyProject")
+    }
+
+    func testProjectAttachmentSelectionSelectedPathUsesFirstPickedFolder() {
+        let urls = [
+            URL(fileURLWithPath: "/tmp/Workspace/FirstProject", isDirectory: true),
+            URL(fileURLWithPath: "/tmp/Workspace/SecondProject", isDirectory: true)
+        ]
+
+        XCTAssertEqual(
+            ProjectAttachmentSelection.selectedPath(from: .success(urls)),
+            "/tmp/Workspace/FirstProject"
+        )
+    }
+
+    func testProjectAttachmentSelectionSelectedPathReturnsNilForEmptyOrFailedSelection() {
+        struct SelectionError: Error {}
+
+        XCTAssertNil(ProjectAttachmentSelection.selectedPath(from: .success([])))
+        XCTAssertNil(ProjectAttachmentSelection.selectedPath(from: .failure(SelectionError())))
+    }
 }

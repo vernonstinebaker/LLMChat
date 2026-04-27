@@ -406,12 +406,14 @@ struct ContentView: View {
         }
 
         private var tracePane: some View {
+            let traceEntries = AgentTraceEntry.build(from: viewModel.messages)
+
             MacInspectorCard(
                 title: "Agent Trace",
                 subtitle: traceSubtitle
             ) {
                 AgentTraceView(
-                    entries: AgentTraceEntry.build(from: viewModel.messages),
+                    entries: traceEntries,
                     isStreaming: viewModel.isStreaming,
                     streamingToolCalls: viewModel.streamingToolCalls
                 )
@@ -420,16 +422,11 @@ struct ContentView: View {
         }
 
         private var traceSubtitle: String {
-            let entryCount = AgentTraceEntry.build(from: viewModel.messages).count
-            if viewModel.isStreaming, !viewModel.streamingToolCalls.isEmpty {
-                return "\(entryCount) recorded step\(entryCount == 1 ? "" : "s"), \(viewModel.streamingToolCalls.count) running tool\(viewModel.streamingToolCalls.count == 1 ? "" : "s")"
-            }
-
-            if entryCount == 0 {
-                return "Inspect assistant turns, tool calls, and tool results here."
-            }
-
-            return "\(entryCount) recorded execution step\(entryCount == 1 ? "" : "s")"
+            AgentTracePresentation.subtitle(
+                for: AgentTraceEntry.build(from: viewModel.messages),
+                isStreaming: viewModel.isStreaming,
+                streamingToolCalls: viewModel.streamingToolCalls
+            )
         }
 
         private var filteredConfiguredServers: [MCPServerConfig] {

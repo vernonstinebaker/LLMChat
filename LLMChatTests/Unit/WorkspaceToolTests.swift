@@ -75,6 +75,40 @@ final class WorkspaceToolTests: XCTestCase {
         XCTAssertFalse(result.contains(rootURL.path))
     }
 
+    func testListFilesRespectsScopedPathAndMaxEntries() async throws {
+        let rootURL = try makeWorkspace()
+        defer { try? FileManager.default.removeItem(at: rootURL) }
+
+        try FileManager.default.createDirectory(
+            at: rootURL.appendingPathComponent("Sources/Utils"),
+            withIntermediateDirectories: true
+        )
+        try "print(42)".write(
+            to: rootURL.appendingPathComponent("Sources/main.swift"),
+            atomically: true,
+            encoding: .utf8
+        )
+        try "# Readme".write(
+            to: rootURL.appendingPathComponent("README.md"),
+            atomically: true,
+            encoding: .utf8
+        )
+
+        let executor = WorkspaceToolExecutor(projectRootPath: rootURL.path)
+        let result = try await executor.executeToolCall(
+            ToolCall(
+                id: "call_1",
+                name: "list_files",
+                argumentsJSON: #"{"path":"Sources","maxEntries":1}"#
+            )
+        )
+
+        let lines = result.components(separatedBy: "\n")
+        XCTAssertEqual(lines.count, 1)
+        XCTAssertTrue(lines[0].hasPrefix("Sources/"))
+        XCTAssertFalse(result.contains("README.md"))
+    }
+
     func testSearchFilesReturnsMatchingRelativeLines() async throws {
         let rootURL = try makeWorkspace()
         defer { try? FileManager.default.removeItem(at: rootURL) }
@@ -96,6 +130,47 @@ final class WorkspaceToolTests: XCTestCase {
 
         XCTAssertTrue(result.contains("Sources/main.swift:1: let value = 42"))
         XCTAssertTrue(result.contains("Sources/main.swift:2: print(value)"))
+    }
+
+    func testSearchFilesReturnsNoMatchesWhenQueryIsAbsent() async throws {
+        let rootURL = try makeWorkspace()
+        defer { try? FileManager.default.removeItem(at: rootURL) }
+
+        try "print(42)".write(
+            to: rootURL.appendingPathComponent("main.swift"),
+            atomically: true,
+            encoding: .utf8
+        )
+
+        let executor = WorkspaceToolExecutor(projectRootPath: rootURL.path)
+        let result = try await executor.executeToolCall(
+            ToolCall(id: "call_1", name: "search_files", argumentsJSON: #"{"query":"missing"}"#)
+        )
+
+        XCTAssertEqual(result, "No matches found.")
+    }
+
+    func testSearchFilesRespectsMaxResultsLimit() async throws {
+        let rootURL = try makeWorkspace()
+        defer { try? FileManager.default.removeItem(at: rootURL) }
+
+        try "value\nvalue\nvalue".write(
+            to: rootURL.appendingPathComponent("main.swift"),
+            atomically: true,
+            encoding: .utf8
+        )
+
+        let executor = WorkspaceToolExecutor(projectRootPath: rootURL.path)
+        let result = try await executor.executeToolCall(
+            ToolCall(
+                id: "call_1",
+                name: "search_files",
+                argumentsJSON: #"{"query":"value","maxResults":1}"#
+            )
+        )
+
+        XCTAssertEqual(result.components(separatedBy: "\n").count, 1)
+        XCTAssertEqual(result, "main.swift:1: value")
     }
 
     func testWriteFileCreatesFileWithinWorkspace() async throws {
@@ -129,6 +204,30 @@ final class WorkspaceToolTests: XCTestCase {
                 id: "call_1",
                 name: "write_file",
                 argumentsJSON: #"{"filePath":"../todo.txt","content":"ship it"}"#
+            )
+        )
+
+        XCTAssertEqual(result, #"{"error":"Path is outside the attached project"}"#)
+    }
+
+    func testWriteFileRejectsAbsolutePaths() async throws {
+        let rootURL = try makeWorkspace()
+        defer { try? FileManager.default.removeItem(at: rootURL) }
+
+        let absolutePath = rootURL.appendingPathComponent("Notes/todo.txt").path
+        let argumentsJSON = try XCTUnwrap(String(
+            data: JSONSerialization.data(withJSONObject: [
+                "filePath": absolutePath,
+                "content": "ship it"
+            ]),
+            encoding: .utf8
+        ))
+        let executor = WorkspaceToolExecutor(projectRootPath: rootURL.path)
+        let result = try await executor.executeToolCall(
+            ToolCall(
+                id: "call_1",
+                name: "write_file",
+                argumentsJSON: argumentsJSON
             )
         )
 
@@ -175,9 +274,129 @@ final class WorkspaceToolTests: XCTestCase {
         XCTAssertEqual(result, #"{"error":"Target text not found in file"}"#)
     }
 
-    private func makeWorkspace() throws -> URL {
+    func testEditFileReplaceAllReplacesEveryOccurrence() async throws {
+        let rootURL = try makeWorkspace()
+        defer { try? FileManager.default.removeItem(at: rootURL) }
+
+        let fileURL = rootURL.appendingPathComponent("main.swift")
+        try "print(41)\nprint(41)\nprint(41)".write(to: fileURL, atomically: true, encoding: .utf8)
+
+        let executor = WorkspaceToolExecutor(projectRootPath: rootURL.path)
+        let result = try await executor.executeToolCall(
+            ToolCall(
+                id: "call_1",
+                name: "edit_file",
+                argumentsJSON: #"{"filePath":"main.swift","oldString":"41","newString":"42","replaceAll":true}"#
+            )
+        )
+
+        XCTAssertEqual(result, "Replaced 3 occurrences in main.swift")
+        let edited = try String(contentsOf: fileURL, encoding: .utf8)
+        XCTAssertEqual(edited, "print(42)\nprint(42)\nprint(42)")
+    }
+
+    func testReadFileReportsMissingFilePathArgument() async throws {
+        let rootURL = try makeWorkspace()
+        defer { try? FileManager.default.removeItem(at: rootURL) }
+
+        let executor = WorkspaceToolExecutor(projectRootPath: rootURL.path)
+        let result = try await executor.executeToolCall(
+            ToolCall(id: "call_1", name: "read_file", argumentsJSON: "{}")
+        )
+
+        XCTAssertEqual(result, #"{"error":"Missing required argument: filePath"}"#)
+    }
+
+    func testSearchFilesReportsMissingQueryArgument() async throws {
+        let rootURL = try makeWorkspace()
+        defer { try? FileManager.default.removeItem(at: rootURL) }
+
+        let executor = WorkspaceToolExecutor(projectRootPath: rootURL.path)
+        let result = try await executor.executeToolCall(
+            ToolCall(id: "call_1", name: "search_files", argumentsJSON: "{}")
+        )
+
+        XCTAssertEqual(result, #"{"error":"Missing required argument: query"}"#)
+    }
+
+    func testWriteFileReportsMissingContentArgument() async throws {
+        let rootURL = try makeWorkspace()
+        defer { try? FileManager.default.removeItem(at: rootURL) }
+
+        let executor = WorkspaceToolExecutor(projectRootPath: rootURL.path)
+        let result = try await executor.executeToolCall(
+            ToolCall(id: "call_1", name: "write_file", argumentsJSON: #"{"filePath":"todo.txt"}"#)
+        )
+
+        XCTAssertEqual(result, #"{"error":"Missing required argument: content"}"#)
+    }
+
+    func testEditFileReportsMissingOldStringArgument() async throws {
+        let rootURL = try makeWorkspace()
+        defer { try? FileManager.default.removeItem(at: rootURL) }
+
+        let executor = WorkspaceToolExecutor(projectRootPath: rootURL.path)
+        let result = try await executor.executeToolCall(
+            ToolCall(
+                id: "call_1",
+                name: "edit_file",
+                argumentsJSON: #"{"filePath":"main.swift","newString":"42"}"#
+            )
+        )
+
+        XCTAssertEqual(result, #"{"error":"Missing required argument: oldString"}"#)
+    }
+
+    func testReadFileRejectsSymlinkEscapingWorkspace() async throws {
+        let rootURL = try makeWorkspace()
+        let outsideURL = try makeWorkspace(prefix: "LLMChatWorkspaceOutside_")
+        defer {
+            try? FileManager.default.removeItem(at: rootURL)
+            try? FileManager.default.removeItem(at: outsideURL)
+        }
+
+        let secretURL = outsideURL.appendingPathComponent("Secrets.txt")
+        try "top secret".write(to: secretURL, atomically: true, encoding: .utf8)
+        try FileManager.default.createSymbolicLink(
+            at: rootURL.appendingPathComponent("linked-secret.txt"),
+            withDestinationURL: secretURL
+        )
+
+        let executor = WorkspaceToolExecutor(projectRootPath: rootURL.path)
+        let result = try await executor.executeToolCall(
+            ToolCall(id: "call_1", name: "read_file", argumentsJSON: #"{"filePath":"linked-secret.txt"}"#)
+        )
+
+        XCTAssertEqual(result, #"{"error":"Path is outside the attached project"}"#)
+    }
+
+    func testWriteFileRejectsSymlinkDirectoryEscapingWorkspace() async throws {
+        let rootURL = try makeWorkspace()
+        let outsideURL = try makeWorkspace(prefix: "LLMChatWorkspaceOutside_")
+        defer {
+            try? FileManager.default.removeItem(at: rootURL)
+            try? FileManager.default.removeItem(at: outsideURL)
+        }
+
+        let linkedDirectory = rootURL.appendingPathComponent("linked-dir", isDirectory: true)
+        try FileManager.default.createSymbolicLink(at: linkedDirectory, withDestinationURL: outsideURL)
+
+        let executor = WorkspaceToolExecutor(projectRootPath: rootURL.path)
+        let result = try await executor.executeToolCall(
+            ToolCall(
+                id: "call_1",
+                name: "write_file",
+                argumentsJSON: #"{"filePath":"linked-dir/escape.txt","content":"ship it"}"#
+            )
+        )
+
+        XCTAssertEqual(result, #"{"error":"Path is outside the attached project"}"#)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: outsideURL.appendingPathComponent("escape.txt").path))
+    }
+
+    private func makeWorkspace(prefix: String = "LLMChatWorkspaceTests_") throws -> URL {
         let rootURL = FileManager.default.temporaryDirectory
-            .appendingPathComponent("LLMChatWorkspaceTests_\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("\(prefix)\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: rootURL, withIntermediateDirectories: true)
         return rootURL
     }

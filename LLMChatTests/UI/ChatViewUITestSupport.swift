@@ -7,10 +7,7 @@ extension ChatViewUITests {
             sseEvent(id: "chatcmpl-tool-1", delta: #"{"role":"assistant"}"#),
             sseEvent(
                 id: "chatcmpl-tool-1",
-                delta: [
-                    #"{"tool_calls":[{"index":0,"id":"call_weather","type":"function","#,
-                    #""function":{"name":"get_weather","arguments":""}}]}"#
-                ].joined()
+                delta: #"{"tool_calls":[{"index":0,"id":"call_weather","type":"function","function":{"name":"get_weather","arguments":""}}]}"#
             ),
             sseEvent(
                 id: "chatcmpl-tool-1",
@@ -44,6 +41,34 @@ extension ChatViewUITests {
             sseEvent(id: "chatcmpl-direct", delta: #"{"role":"assistant"}"#),
             sseEvent(id: "chatcmpl-direct", delta: #"{"content":"Here is a direct answer."}"#),
             sseFinishEvent(id: "chatcmpl-direct", finishReason: "stop"),
+            "data: [DONE]\n\n"
+        ]
+    }
+
+    var failedLocalWriteToolCallStreamEvents: [String] {
+        [
+            sseEvent(id: "chatcmpl-local-write-fail-1", delta: #"{"role":"assistant"}"#),
+            sseEvent(
+                id: "chatcmpl-local-write-fail-1",
+                delta: #"{"tool_calls":[{"index":0,"id":"call_write_fail","type":"function","function":{"name":"write_file","arguments":""}}]}"#
+            ),
+            sseEvent(
+                id: "chatcmpl-local-write-fail-1",
+                delta: #"{"tool_calls":[{"index":0,"function":{"arguments":"{\"filePath\":\"../escape.txt\",\"content\":\"ship it\"}"}}]}"#
+            ),
+            sseFinishEvent(id: "chatcmpl-local-write-fail-1", finishReason: "tool_calls"),
+            "data: [DONE]\n\n"
+        ]
+    }
+
+    var finalWriteFailureAnswerStreamEvents: [String] {
+        [
+            sseEvent(id: "chatcmpl-local-write-fail-2", delta: #"{"role":"assistant"}"#),
+            sseEvent(
+                id: "chatcmpl-local-write-fail-2",
+                delta: #"{"content":"The write failed because the path is outside the attached project"}"#
+            ),
+            sseFinishEvent(id: "chatcmpl-local-write-fail-2", finishReason: "stop"),
             "data: [DONE]\n\n"
         ]
     }

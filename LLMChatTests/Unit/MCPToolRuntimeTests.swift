@@ -49,7 +49,11 @@ final class MCPToolRuntimeTests: XCTestCase {
             let response = MockURLProtocol.makeResponse(urlString: urlString, status: 200)
 
             guard let responses = responsesByURL[urlString] else {
-                throw XCTSkip("Unexpected URL: \(urlString)")
+                throw NSError(
+                    domain: "MCPToolRuntimeTests",
+                    code: 1,
+                    userInfo: [NSLocalizedDescriptionKey: "Unexpected URL: \(urlString)"]
+                )
             }
 
             let index = counter.nextIndex(for: urlString)

@@ -315,6 +315,43 @@ final class AgentRuntimeIntegrationTests: XCTestCase {
         XCTAssertEqual(fileContents, "ship it")
     }
 
+    func testWorkspaceMutatingToolFailureSurfacesInTranscriptAndFinalAnswer() async throws {
+        let serverPort = try XCTUnwrap(serverPort)
+        let serverURL = "http://127.0.0.1:\(serverPort)"
+        let configData = try JSONEncoder().encode(ServerConnectionConfig(serverURL: serverURL))
+        UserDefaults.standard.set(configData, forKey: configKey)
+
+        let projectRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("LLMChatWorkspaceWriteFail_\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: projectRoot, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: projectRoot) }
+
+        let server = try XCTUnwrap(server)
+        await server.setChatStreamEventBatches([
+            failedLocalWriteToolCallStreamEvents,
+            finalWriteFailureAnswerStreamEvents
+        ])
+
+        let appState = AppState()
+        appState.updateProjectRootPath(projectRoot.path)
+        appState.updateWorkspaceMutatingToolsEnabled(true)
+        appState.chatViewModel.selectedModel = "test-model"
+        appState.chatViewModel.inputText = "Try to write outside the workspace"
+
+        appState.chatViewModel.send(runtime: appState.makeChatRuntime())
+        try await waitForNotStreaming(appState.chatViewModel)
+
+        XCTAssertEqual(appState.chatViewModel.messages[1].toolCalls?.map(\.name), ["write_file"])
+        XCTAssertEqual(appState.chatViewModel.messages[2].toolName, "write_file")
+        XCTAssertEqual(
+            appState.chatViewModel.messages[2].content,
+            #"{"error":"Path is outside the attached project"}"#
+        )
+        XCTAssertEqual(appState.chatViewModel.messages.last?.content, "The write failed because the path is outside the attached project")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: projectRoot.deletingLastPathComponent().appendingPathComponent("escape.txt").path))
+        XCTAssertNil(appState.chatViewModel.lastError)
+    }
+
     private var narratedToolPlanStreamEvents: [String] {
         [
             "data: {\"id\":\"chatcmpl-tool-plan\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"test-model\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\"},\"finish_reason\":null}]}\n\n",
@@ -386,6 +423,25 @@ final class AgentRuntimeIntegrationTests: XCTestCase {
             "data: {\"id\":\"chatcmpl-local-write-2\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"test-model\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\"},\"finish_reason\":null}]}\n\n",
             "data: {\"id\":\"chatcmpl-local-write-2\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"test-model\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Created todo.txt\"},\"finish_reason\":null}]}\n\n",
             "data: {\"id\":\"chatcmpl-local-write-2\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"test-model\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\n",
+            "data: [DONE]\n\n"
+        ]
+    }
+
+    private var failedLocalWriteToolCallStreamEvents: [String] {
+        [
+            "data: {\"id\":\"chatcmpl-local-write-fail-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"test-model\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\"},\"finish_reason\":null}]}\n\n",
+            "data: {\"id\":\"chatcmpl-local-write-fail-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"test-model\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_write_fail\",\"type\":\"function\",\"function\":{\"name\":\"write_file\",\"arguments\":\"\"}}]},\"finish_reason\":null}]}\n\n",
+            "data: {\"id\":\"chatcmpl-local-write-fail-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"test-model\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"{\\\"filePath\\\":\\\"../escape.txt\\\",\\\"content\\\":\\\"ship it\\\"}\"}}]},\"finish_reason\":null}]}\n\n",
+            "data: {\"id\":\"chatcmpl-local-write-fail-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"test-model\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\n",
+            "data: [DONE]\n\n"
+        ]
+    }
+
+    private var finalWriteFailureAnswerStreamEvents: [String] {
+        [
+            "data: {\"id\":\"chatcmpl-local-write-fail-2\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"test-model\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\"},\"finish_reason\":null}]}\n\n",
+            "data: {\"id\":\"chatcmpl-local-write-fail-2\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"test-model\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"The write failed because the path is outside the attached project\"},\"finish_reason\":null}]}\n\n",
+            "data: {\"id\":\"chatcmpl-local-write-fail-2\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"test-model\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\n",
             "data: [DONE]\n\n"
         ]
     }

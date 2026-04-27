@@ -51,14 +51,17 @@ enum CodeBlockParser {
             if inFencedBlock {
                 fenceContent.append(remaining.first!)
             } else {
-                if remaining.hasPrefix("`"), !remaining.dropFirst().hasPrefix("``") {
-                    if !currentText.isEmpty {
-                        blocks.append(ContentBlock(kind: .text, content: currentText))
-                        currentText = ""
-                    }
+                let previousCharacterIsBacktick = index > input.startIndex
+                    && input[input.index(before: index)] == "`"
 
+                if remaining.hasPrefix("`"), !remaining.dropFirst().hasPrefix("`"), !previousCharacterIsBacktick {
                     let afterTick = remaining.dropFirst()
                     if let closingTick = afterTick.firstIndex(of: "`") {
+                        if !currentText.isEmpty {
+                            blocks.append(ContentBlock(kind: .text, content: currentText))
+                            currentText = ""
+                        }
+
                         let inlineContent = String(afterTick[afterTick.startIndex ..< closingTick])
                         blocks.append(ContentBlock(kind: .inlineCode, content: inlineContent))
                         index = afterTick.index(after: closingTick)
@@ -72,7 +75,12 @@ enum CodeBlockParser {
             index = input.index(after: index)
         }
 
-        if !currentText.isEmpty {
+        if inFencedBlock {
+            blocks.append(ContentBlock(
+                kind: .code(fenceLanguage),
+                content: fenceContent.trimmingCharacters(in: .newlines)
+            ))
+        } else if !currentText.isEmpty {
             blocks.append(ContentBlock(kind: .text, content: currentText))
         }
 

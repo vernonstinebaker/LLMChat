@@ -119,22 +119,6 @@ final class ChatViewUITests: XCTestCase {
         XCTAssertTrue(element(containing: "Hello there!").waitForExistence(timeout: 5))
     }
 
-    func testStructuredReasoningStillShowsCollapsedThinkingAndResponse() async throws {
-        try await launchApp(
-            events: TestFixtures.structuredReasoningStreamEvents,
-            selectedModel: "mlx-community/Phi-4-mini-reasoning-MLX-4bit"
-        )
-        try sendMessage("Why is the sky blue?")
-
-        let thinkingToggle = thinkingToggleButton()
-        XCTAssertTrue(thinkingToggle.waitForExistence(timeout: 5))
-        XCTAssertFalse(element(containing: "step 1 step 2").exists)
-        XCTAssertTrue(element(containing: "final answer").waitForExistence(timeout: 5))
-
-        thinkingToggle.tap()
-        XCTAssertTrue(element(containing: "step 1 step 2").waitForExistence(timeout: 5))
-    }
-
     func testGenericReasoningOnlyShowsExpandedThinkingWithoutToggle() async throws {
         try await launchApp(
             events: TestFixtures.genericReasoningOnlyStreamEvents,
@@ -353,11 +337,46 @@ final class ChatViewUITests: XCTestCase {
         XCTAssertFalse(element(containing: "Calling tool:").exists)
     }
 
+    func testFailedMutatingWorkspaceToolResultAppearsInChatTranscript() async throws {
+        let projectRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("LLMChatUITestWorkspace_\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: projectRoot, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: projectRoot) }
+
+        try await launchApp(
+            eventBatches: [failedLocalWriteToolCallStreamEvents, finalWriteFailureAnswerStreamEvents],
+            selectedModel: "mlx-community/Llama-3.2-3B-4bit",
+            projectRootPath: projectRoot.path,
+            workspaceToolsEnabled: true,
+            workspaceMutatingToolsEnabled: true
+        )
+
+        try sendMessage("Try to write outside the workspace")
+
+        let toolCallButton = app.buttons["chat.toolCall.write_file"]
+        XCTAssertTrue(toolCallButton.waitForExistence(timeout: 5))
+        toolCallButton.tap()
+        XCTAssertTrue(element(containing: "../escape.txt").waitForExistence(timeout: 5))
+
+        let toolResultButton = app.buttons["chat.toolResult.write_file"]
+        XCTAssertTrue(toolResultButton.waitForExistence(timeout: 5))
+        toolResultButton.tap()
+
+        XCTAssertTrue(element(containing: "Path is outside the attached project").waitForExistence(timeout: 5))
+        XCTAssertTrue(
+            element(containing: "The write failed because the path is outside the attached project")
+                .waitForExistence(timeout: 5)
+        )
+    }
+
     private func launchApp(
         events: [String] = TestFixtures.chatCompletionStreamEvents,
         eventBatches: [[String]]? = nil,
         selectedModel: String? = nil,
-        responseDelayMilliseconds: UInt64? = nil
+        responseDelayMilliseconds: UInt64? = nil,
+        projectRootPath: String? = nil,
+        workspaceToolsEnabled: Bool? = nil,
+        workspaceMutatingToolsEnabled: Bool? = nil
     ) async throws {
         await server.registerRoutes()
         if let eventBatches {
@@ -373,6 +392,16 @@ final class ChatViewUITests: XCTestCase {
         app.launchEnvironment["TEST_SERVER_URL"] = "http://127.0.0.1:\(port)"
         if let selectedModel {
             app.launchEnvironment["TEST_SELECTED_MODEL"] = selectedModel
+        }
+        if let projectRootPath {
+            app.launchEnvironment["TEST_PROJECT_ROOT_PATH"] = projectRootPath
+        }
+        if let workspaceToolsEnabled {
+            app.launchEnvironment["TEST_WORKSPACE_TOOLS_ENABLED"] = workspaceToolsEnabled ? "true" : "false"
+        }
+        if let workspaceMutatingToolsEnabled {
+            app.launchEnvironment["TEST_WORKSPACE_MUTATING_TOOLS_ENABLED"] =
+                workspaceMutatingToolsEnabled ? "true" : "false"
         }
         app.launch()
 
