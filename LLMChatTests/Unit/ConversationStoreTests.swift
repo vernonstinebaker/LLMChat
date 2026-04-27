@@ -147,4 +147,15 @@ final class ConversationStoreTests: XCTestCase {
         let restored = conv.messages.sorted { $0.order < $1.order }.map(\.asChatMessage)
         XCTAssertEqual(restored.first?.id, customID)
     }
+
+    func testMessageRoundTripPreservesAssistantToolCalls() {
+        let conv = store.createConversation(selectedModel: "gpt-4")
+        let toolCall = ToolCall(id: "call_1", name: "get_weather", argumentsJSON: "{}")
+        let msg = ChatMessage(role: "assistant", content: "", toolCalls: [toolCall])
+
+        store.syncMessages([msg], tokenCount: nil, to: conv)
+
+        let restored = conv.messages.sorted { $0.order < $1.order }.map(\.asChatMessage)
+        XCTAssertEqual(restored.first?.toolCalls, [toolCall])
+    }
 }

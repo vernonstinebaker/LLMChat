@@ -60,7 +60,17 @@ final class AgentRuntimeIntegrationTests: XCTestCase {
         appState.chatViewModel.send(runtime: appState.makeChatRuntime())
         try await waitForNotStreaming(appState.chatViewModel)
 
-        XCTAssertEqual(appState.chatViewModel.messages.count, 2)
+        XCTAssertEqual(appState.chatViewModel.messages.count, 4)
+
+        let toolCallMessage = try XCTUnwrap(appState.chatViewModel.messages.dropFirst().first)
+        XCTAssertEqual(toolCallMessage.role, "assistant")
+        XCTAssertEqual(toolCallMessage.toolCalls?.map(\.name), ["get_weather"])
+
+        let toolResultMessage = try XCTUnwrap(appState.chatViewModel.messages.dropFirst(2).first)
+        XCTAssertEqual(toolResultMessage.role, "tool")
+        XCTAssertEqual(toolResultMessage.toolCallId, "call_weather")
+        XCTAssertEqual(toolResultMessage.toolName, "get_weather")
+        XCTAssertEqual(toolResultMessage.content, "Sunny")
 
         let assistant = try XCTUnwrap(appState.chatViewModel.messages.last)
         XCTAssertEqual(assistant.role, "assistant")
@@ -106,6 +116,52 @@ final class AgentRuntimeIntegrationTests: XCTestCase {
 
         XCTAssertTrue(appState.chatViewModel.streamingToolCalls.isEmpty)
         XCTAssertEqual(appState.chatViewModel.messages.last?.content, "The weather is Sunny")
+    }
+
+    func testToolTranscriptMessagesPersistWhenConversationIsSaved() async throws {
+        let serverPort = try XCTUnwrap(serverPort)
+        let serverURL = "http://127.0.0.1:\(serverPort)"
+        let configData = try JSONEncoder().encode(ServerConnectionConfig(serverURL: serverURL))
+        UserDefaults.standard.set(configData, forKey: configKey)
+
+        let server = try XCTUnwrap(server)
+        await server.setChatStreamEventBatches([
+            toolCallStreamEvents,
+            finalAnswerStreamEvents
+        ])
+
+        let appState = AppState()
+        let mcpServer = MCPServerConfig(
+            label: "Weather",
+            transportType: .http,
+            url: "\(serverURL)/mcp",
+            command: "",
+            args: [],
+            environment: [:]
+        )
+
+        appState.updateConfiguredMCPServers([mcpServer])
+        appState.updateMCPServerSelection([mcpServer.id])
+        appState.chatViewModel.selectedModel = "test-model"
+        appState.chatViewModel.inputText = "What is the weather?"
+
+        appState.chatViewModel.send(runtime: appState.makeChatRuntime())
+        try await waitForNotStreaming(appState.chatViewModel)
+        appState.saveCurrentConversation()
+
+        let conversationID = try XCTUnwrap(appState.currentConversationID)
+        let savedConversation = try XCTUnwrap(
+            appState.conversationStore.conversations.first(where: { $0.id == conversationID })
+        )
+        let restoredMessages = savedConversation.messages
+            .sorted { $0.order < $1.order }
+            .map(\.asChatMessage)
+
+        XCTAssertEqual(restoredMessages.count, 4)
+        XCTAssertEqual(restoredMessages[1].toolCalls?.map(\.name), ["get_weather"])
+        XCTAssertEqual(restoredMessages[2].role, "tool")
+        XCTAssertEqual(restoredMessages[2].toolName, "get_weather")
+        XCTAssertEqual(restoredMessages[2].content, "Sunny")
     }
 
     func testNarratedToolRepairTextNeverAppearsInChat() async throws {

@@ -522,6 +522,12 @@ private struct FinalMessageBubble: View {
                 if message.role == "assistant" {
                     let display = assistantDisplay
 
+                    if let toolCalls = message.toolCalls, !toolCalls.isEmpty {
+                        ForEach(toolCalls, id: \.id) { call in
+                            ToolCallTranscriptRow(call: call)
+                        }
+                    }
+
                     if let reasoningText = display.reasoning {
                         ThinkingBubble(
                             content: reasoningText,
@@ -541,6 +547,11 @@ private struct FinalMessageBubble: View {
                         .background(.regularMaterial, in: .rect(cornerRadius: 16))
                         .foregroundStyle(.primary)
                     }
+                } else if message.role == "tool" {
+                    ToolResultTranscriptBubble(
+                        toolName: message.toolName,
+                        content: message.content
+                    )
                 } else {
                     HStack(alignment: .top, spacing: 8) {
                         Text(message.content)
@@ -588,156 +599,9 @@ private struct FinalMessageBubble: View {
                 }
             }
         }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier(
             message.role == "assistant" ? "chat.assistantMessage" : "chat.userMessage"
         )
-    }
-}
-
-private struct ThinkingBubble: View {
-    let content: String
-    var copyText: String = ""
-    /// When `true` (default), the bubble is collapsed by default and the user taps to expand.
-    /// When `false` (reasoning-only: no separate response exists), the content is always shown.
-    var collapsible: Bool = true
-    @State private var isExpanded = false
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
-                if collapsible {
-                    Button {
-                        withAnimation(.spring(response: 0.3)) { isExpanded.toggle() }
-                    } label: {
-                        HStack(spacing: 6) {
-                            Image(systemName: "brain")
-                                .font(.caption)
-                            Text("Thinking")
-                                .font(.caption)
-                                .fontWeight(.medium)
-                            Spacer()
-                            Image(systemName: "chevron.down")
-                                .font(.caption2.bold())
-                                .rotationEffect(.degrees(isExpanded ? 0 : -90))
-                        }
-                        .foregroundStyle(.secondary)
-                        .contentShape(.rect)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("chat.thinkingToggle")
-                } else {
-                    Image(systemName: "brain")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Text("Thinking")
-                        .font(.caption)
-                        .fontWeight(.medium)
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                }
-
-                if !copyText.isEmpty {
-                    CopyButton(text: copyText)
-                }
-            }
-
-            if !collapsible || isExpanded {
-                Text(content)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .textSelection(.enabled)
-                    .padding(8)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(.ultraThinMaterial, in: .rect(cornerRadius: 8))
-                    .transition(.opacity.combined(with: .move(edge: .top)))
-            }
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 8)
-        .background(.regularMaterial.opacity(0.5), in: .rect(cornerRadius: 16))
-        .accessibilityIdentifier("chat.thinkingBubble")
-    }
-}
-
-struct TypingIndicatorView: View {
-    @State private var animating = false
-
-    var body: some View {
-        HStack(spacing: 4) {
-            ForEach(0 ..< 3, id: \.self) { index in
-                Circle()
-                    .fill(.secondary)
-                    .frame(width: 6, height: 6)
-                    .scaleEffect(animating ? 1.0 : 0.5)
-                    .opacity(animating ? 0.8 : 0.3)
-                    .animation(
-                        .easeInOut(duration: 0.6)
-                            .repeatForever()
-                            .delay(Double(index) * 0.15),
-                        value: animating
-                    )
-            }
-        }
-        .onAppear { animating = true }
-        .onDisappear { animating = false }
-    }
-}
-
-private struct CopyButton: View {
-    let text: String
-    var tint: Color = .secondary
-    @State private var copied = false
-
-    var body: some View {
-        Button(action: copy) {
-            Image(systemName: copied ? "checkmark.circle.fill" : "doc.on.doc")
-                .font(.caption2)
-                .foregroundStyle(copied ? .green : tint)
-                .frame(width: 24, height: 24)
-                .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .disabled(copied)
-    }
-
-    private func copy() {
-        copyToClipboard(text)
-        copied = true
-        Task {
-            try? await Task.sleep(for: .seconds(2))
-            copied = false
-        }
-    }
-}
-
-private func copyToClipboard(_ text: String) {
-    #if os(iOS)
-        UIPasteboard.general.string = text
-    #else
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(text, forType: .string)
-    #endif
-}
-
-struct MarkdownText: View {
-    private let attributedString: AttributedString
-
-    init(_ content: String) {
-        if
-            let parsed = try? AttributedString(
-                markdown: content,
-                options: AttributedString.MarkdownParsingOptions(
-                    interpretedSyntax: .inlineOnlyPreservingWhitespace
-                )
-            )
-        {
-            attributedString = parsed
-        } else {
-            attributedString = AttributedString(content)
-        }
-    }
-
-    var body: some View {
-        Text(attributedString)
     }
 }

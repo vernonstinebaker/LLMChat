@@ -105,6 +105,14 @@ final class ConversationStore {
             record.order = index
             record.toolCallId = msg.toolCallId
             record.toolName = msg.toolName
+            record.toolCallsJSON = if
+                let toolCalls = msg.toolCalls,
+                let data = try? JSONEncoder().encode(toolCalls)
+            {
+                String(data: data, encoding: .utf8)
+            } else {
+                nil
+            }
         }
 
         // Insert new messages if the array grew

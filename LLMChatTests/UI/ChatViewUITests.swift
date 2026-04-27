@@ -294,6 +294,20 @@ final class ChatViewUITests: XCTestCase {
         XCTAssertFalse(element(containing: "Calling tool:").exists)
     }
 
+    func testCompletedToolCallAndResultAppearInChatTranscript() async throws {
+        try await launchApp(
+            eventBatches: [toolCallStreamEvents, finalAnswerStreamEvents],
+            selectedModel: "mlx-community/Llama-3.2-3B-4bit"
+        )
+
+        try await configureAndActivateMCPServer(named: "WeatherServer")
+        try sendMessage("What is the weather?")
+
+        XCTAssertTrue(app.buttons["chat.toolCall.get_weather"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["chat.toolResult.get_weather"].waitForExistence(timeout: 5))
+        XCTAssertTrue(element(containing: "The weather is Sunny").waitForExistence(timeout: 5))
+    }
+
     func testNarratedToolRepairTextNeverAppearsInChat() async throws {
         try await launchApp(
             eventBatches: [narratedToolPlanStreamEvents, toolCallStreamEvents, finalAnswerStreamEvents],

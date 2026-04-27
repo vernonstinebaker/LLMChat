@@ -9,7 +9,7 @@ extension ChatViewUITests {
                 id: "chatcmpl-tool-1",
                 delta: [
                     #"{"tool_calls":[{"index":0,"id":"call_weather","type":"function","#,
-                    #"function":{"name":"get_weather","arguments":""}}]}"#
+                    #""function":{"name":"get_weather","arguments":""}}]}"#
                 ].joined()
             ),
             sseEvent(

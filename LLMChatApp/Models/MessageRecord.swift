@@ -19,6 +19,7 @@ final class MessageRecord {
     var order: Int
     var toolCallId: String?
     var toolName: String?
+    var toolCallsJSON: String?
 
     init(
         id: UUID = UUID(),
@@ -30,7 +31,8 @@ final class MessageRecord {
         totalTokens: Int = 0,
         order: Int,
         toolCallId: String? = nil,
-        toolName: String? = nil
+        toolName: String? = nil,
+        toolCallsJSON: String? = nil
     ) {
         self.id = id
         self.role = role
@@ -42,12 +44,22 @@ final class MessageRecord {
         self.order = order
         self.toolCallId = toolCallId
         self.toolName = toolName
+        self.toolCallsJSON = toolCallsJSON
     }
 
     // MARK: - Factory
 
     static func from(_ message: ChatMessage, order: Int, tokens: TokenCount?) -> MessageRecord {
-        MessageRecord(
+        let toolCallsJSON: String? = if
+            let toolCalls = message.toolCalls,
+            let data = try? JSONEncoder().encode(toolCalls)
+        {
+            String(data: data, encoding: .utf8)
+        } else {
+            nil
+        }
+
+        return MessageRecord(
             id: message.id,
             role: message.role,
             content: message.content,
@@ -57,18 +69,29 @@ final class MessageRecord {
             totalTokens: tokens?.total ?? 0,
             order: order,
             toolCallId: message.toolCallId,
-            toolName: message.toolName
+            toolName: message.toolName,
+            toolCallsJSON: toolCallsJSON
         )
     }
 
     // MARK: - Conversion
 
     var asChatMessage: ChatMessage {
-        ChatMessage(
+        let decodedToolCalls: [ToolCall]? = if
+            let toolCallsJSON,
+            let data = toolCallsJSON.data(using: .utf8)
+        {
+            try? JSONDecoder().decode([ToolCall].self, from: data)
+        } else {
+            nil
+        }
+
+        return ChatMessage(
             id: id,
             role: role,
             content: content,
             reasoningContent: reasoningContent,
+            toolCalls: decodedToolCalls,
             toolCallId: toolCallId,
             toolName: toolName
         )

@@ -128,6 +128,7 @@ public final class ChatViewModel {
             var accumulated = ""
             let maxAccumulated = 100_000
             var errorChunkReceived = false
+            var hasAppendedToolTranscript = false
 
             do {
                 eventLoop: for try await event in runtime.stream(request) {
@@ -164,8 +165,20 @@ public final class ChatViewModel {
                         )
 
                     case let .toolCalls(toolCalls) where !toolCalls.isEmpty:
+                        if !hasAppendedToolTranscript {
+                            messages.append(ChatMessage(role: "assistant", content: "", toolCalls: toolCalls))
+                            hasAppendedToolTranscript = true
+                        }
                         streamingToolCalls = toolCalls
                         streamingContent = ""
+
+                    case let .toolResult(toolCall, result):
+                        messages.append(ChatMessage(
+                            role: "tool",
+                            content: result,
+                            toolCallId: toolCall.id,
+                            toolName: toolCall.name
+                        ))
 
                     case let .error(errMsg):
                         guard isActiveStream(streamID) else { break }

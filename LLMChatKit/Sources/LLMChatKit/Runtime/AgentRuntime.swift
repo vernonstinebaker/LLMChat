@@ -125,6 +125,7 @@ public struct AgentRuntime: ChatRuntime {
                             if Task.isCancelled { break outerLoop }
 
                             let result = try await toolExecutor.executeToolCall(toolCall)
+                            continuation.yield(.toolResult(toolCall, result))
                             messages.append(ChatMessage(
                                 role: "tool",
                                 content: result,

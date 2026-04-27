@@ -4,6 +4,7 @@ public enum ChatRuntimeEvent: Sendable, Equatable {
     case reasoningDelta(String)
     case contentDelta(String)
     case toolCalls([ToolCall])
+    case toolResult(ToolCall, String)
     case usage(ChatUsage)
     case error(String)
 }

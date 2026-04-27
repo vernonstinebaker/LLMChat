@@ -163,6 +163,7 @@ final class AgentRuntimeTests: XCTestCase {
 
         XCTAssertEqual(events, [
             .toolCalls([toolCall]),
+            .toolResult(toolCall, "Sunny"),
             .contentDelta("The weather is Sunny")
         ])
         XCTAssertEqual(executor.calls, [toolCall])
@@ -193,6 +194,8 @@ final class AgentRuntimeTests: XCTestCase {
 
         XCTAssertEqual(events, [
             .toolCalls([weatherCall, searchCall]),
+            .toolResult(weatherCall, "Sunny"),
+            .toolResult(searchCall, "Result"),
             .contentDelta("Done")
         ])
         XCTAssertEqual(executor.calls, [weatherCall, searchCall])
@@ -387,6 +390,7 @@ final class AgentRuntimeTests: XCTestCase {
         XCTAssertEqual(events, [
             .usage(firstUsage),
             .toolCalls([toolCall]),
+            .toolResult(toolCall, "Sunny"),
             .usage(secondUsage),
             .contentDelta("Done")
         ])
