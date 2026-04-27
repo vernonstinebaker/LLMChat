@@ -1,0 +1,287 @@
+import Foundation
+import LLMChatKit
+
+struct CompositeToolCatalog: ToolCatalog {
+    let catalogs: [any ToolCatalog]
+
+    func listTools() async throws -> [ToolDefinition] {
+        var tools: [ToolDefinition] = []
+        var names = Set<String>()
+
+        for catalog in catalogs {
+            for tool in try await catalog.listTools() where names.insert(tool.name).inserted {
+                tools.append(tool)
+            }
+        }
+
+        return tools
+    }
+}
+
+struct CompositeToolExecutor: ToolExecutor {
+    struct Route {
+        let toolNames: Set<String>?
+        let executor: any ToolExecutor
+
+        init(toolNames: [String]? = nil, executor: any ToolExecutor) {
+            self.toolNames = toolNames.map(Set.init)
+            self.executor = executor
+        }
+
+        func handles(_ toolName: String) -> Bool {
+            toolNames?.contains(toolName) ?? true
+        }
+    }
+
+    let routes: [Route]
+
+    func executeToolCall(_ toolCall: ToolCall) async throws -> String {
+        for route in routes where route.handles(toolCall.name) {
+            let result = try await route.executor.executeToolCall(toolCall)
+            if route.toolNames != nil || !isToolNotFoundError(result, toolName: toolCall.name) {
+                return result
+            }
+        }
+
+        return #"{"error":"Tool not found: \#(toolCall.name)"}"#
+    }
+
+    private func isToolNotFoundError(_ result: String, toolName: String) -> Bool {
+        result == #"{"error":"Tool not found: \#(toolName)"}"#
+    }
+}
+
+struct WorkspaceToolCatalog: ToolCatalog {
+    let projectRootPath: String
+
+    static let definitions: [ToolDefinition] = [
+        ToolDefinition(
+            name: "list_files",
+            description: "List files and directories inside the attached project.",
+            inputSchema: [
+                "type": "object",
+                "properties": [
+                    "path": [
+                        "type": "string",
+                        "description": "Optional relative path inside the attached project"
+                    ],
+                    "maxEntries": [
+                        "type": "integer",
+                        "description": "Maximum number of entries to return"
+                    ]
+                ]
+            ]
+        ),
+        ToolDefinition(
+            name: "read_file",
+            description: "Read a text file inside the attached project.",
+            inputSchema: [
+                "type": "object",
+                "properties": [
+                    "filePath": [
+                        "type": "string",
+                        "description": "Relative path to the file inside the attached project"
+                    ]
+                ],
+                "required": ["filePath"]
+            ]
+        ),
+        ToolDefinition(
+            name: "search_files",
+            description: "Search text files inside the attached project.",
+            inputSchema: [
+                "type": "object",
+                "properties": [
+                    "query": [
+                        "type": "string",
+                        "description": "Case-insensitive text to search for"
+                    ],
+                    "path": [
+                        "type": "string",
+                        "description": "Optional relative path inside the attached project"
+                    ],
+                    "maxResults": [
+                        "type": "integer",
+                        "description": "Maximum number of matching lines to return"
+                    ]
+                ],
+                "required": ["query"]
+            ]
+        )
+    ]
+
+    static let toolNames = definitions.map(\.name)
+
+    func listTools() async throws -> [ToolDefinition] {
+        _ = projectRootPath
+        return Self.definitions
+    }
+}
+
+struct WorkspaceToolExecutor: ToolExecutor {
+    let projectRootPath: String
+
+    func executeToolCall(_ toolCall: ToolCall) async throws -> String {
+        let arguments = parseArguments(toolCall.argumentsJSON)
+
+        switch toolCall.name {
+        case "list_files":
+            return listFiles(arguments: arguments)
+        case "read_file":
+            return readFile(arguments: arguments)
+        case "search_files":
+            return searchFiles(arguments: arguments)
+        default:
+            return #"{"error":"Tool not found: \#(toolCall.name)"}"#
+        }
+    }
+
+    private func listFiles(arguments: [String: Any]) -> String {
+        do {
+            let rootURL = try scopedURL(for: arguments["path"] as? String)
+            let fileManager = FileManager.default
+            guard
+                let enumerator = fileManager.enumerator(
+                    at: rootURL,
+                    includingPropertiesForKeys: [.isDirectoryKey],
+                    options: [.skipsHiddenFiles, .skipsPackageDescendants]
+                ) else
+            {
+                return "No files found."
+            }
+
+            let maxEntries = max(1, arguments["maxEntries"] as? Int ?? 200)
+            var entries: [String] = []
+
+            for case let url as URL in enumerator {
+                guard entries.count < maxEntries else { break }
+                guard let isDirectory = try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory else {
+                    continue
+                }
+
+                let relativePath = relativePath(from: projectRootURL, to: url)
+                if relativePath.isEmpty { continue }
+                entries.append(isDirectory == true ? "\(relativePath)/" : relativePath)
+            }
+
+            let output = entries.sorted().joined(separator: "\n")
+            return output.isEmpty ? "No files found." : output
+        } catch WorkspaceToolError.outsideProject {
+            return outsideProjectError
+        } catch {
+            return #"{"error":"Unable to list files"}"#
+        }
+    }
+
+    private func readFile(arguments: [String: Any]) -> String {
+        guard let filePath = arguments["filePath"] as? String, !filePath.isEmpty else {
+            return #"{"error":"Missing required argument: filePath"}"#
+        }
+
+        do {
+            let fileURL = try scopedURL(for: filePath)
+            return try String(contentsOf: fileURL, encoding: .utf8)
+        } catch WorkspaceToolError.outsideProject {
+            return outsideProjectError
+        } catch {
+            return #"{"error":"Unable to read file"}"#
+        }
+    }
+
+    private func searchFiles(arguments: [String: Any]) -> String {
+        guard let query = arguments["query"] as? String, !query.isEmpty else {
+            return #"{"error":"Missing required argument: query"}"#
+        }
+
+        do {
+            let rootURL = try scopedURL(for: arguments["path"] as? String)
+            let fileManager = FileManager.default
+            guard
+                let enumerator = fileManager.enumerator(
+                    at: rootURL,
+                    includingPropertiesForKeys: [.isDirectoryKey],
+                    options: [.skipsHiddenFiles, .skipsPackageDescendants]
+                ) else
+            {
+                return "No matches found."
+            }
+
+            let maxResults = max(1, arguments["maxResults"] as? Int ?? 20)
+            let normalizedQuery = query.lowercased()
+            var matches: [String] = []
+
+            for case let url as URL in enumerator {
+                guard matches.count < maxResults else { break }
+                guard
+                    let isDirectory = try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory,
+                    isDirectory != true else
+                {
+                    continue
+                }
+
+                guard let content = try? String(contentsOf: url, encoding: .utf8) else {
+                    continue
+                }
+
+                for (lineNumber, line) in content.components(separatedBy: .newlines).enumerated() {
+                    guard line.lowercased().contains(normalizedQuery) else { continue }
+                    matches.append(
+                        "\(relativePath(from: projectRootURL, to: url)):\(lineNumber + 1): \(line)"
+                    )
+                    if matches.count >= maxResults { break }
+                }
+            }
+
+            return matches.isEmpty ? "No matches found." : matches.joined(separator: "\n")
+        } catch WorkspaceToolError.outsideProject {
+            return outsideProjectError
+        } catch {
+            return #"{"error":"Unable to search files"}"#
+        }
+    }
+
+    private var projectRootURL: URL {
+        URL(fileURLWithPath: projectRootPath, isDirectory: true).standardizedFileURL
+    }
+
+    private var outsideProjectError: String {
+        #"{"error":"Path is outside the attached project"}"#
+    }
+
+    private func scopedURL(for rawPath: String?) throws -> URL {
+        let rootURL = projectRootURL
+        guard let rawPath, !rawPath.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            return rootURL
+        }
+
+        let candidateURL: URL = if NSString(string: rawPath).isAbsolutePath {
+            URL(fileURLWithPath: rawPath)
+        } else {
+            rootURL.appendingPathComponent(rawPath)
+        }
+
+        let scopedURL = candidateURL.standardizedFileURL
+        let rootPath = rootURL.path.hasSuffix("/") ? rootURL.path : rootURL.path + "/"
+
+        guard scopedURL.path == rootURL.path || scopedURL.path.hasPrefix(rootPath) else {
+            throw WorkspaceToolError.outsideProject
+        }
+
+        return scopedURL
+    }
+
+    private func relativePath(from rootURL: URL, to url: URL) -> String {
+        let rootPath = rootURL.path.hasSuffix("/") ? rootURL.path : rootURL.path + "/"
+        guard url.path.hasPrefix(rootPath) else { return url.lastPathComponent }
+        return String(url.path.dropFirst(rootPath.count))
+    }
+
+    private func parseArguments(_ json: String) -> [String: Any] {
+        guard let data = json.data(using: .utf8) else { return [:] }
+        return (try? JSONSerialization.jsonObject(with: data) as? [String: Any]) ?? [:]
+    }
+}
+
+private enum WorkspaceToolError: Error {
+    case outsideProject
+}

@@ -237,6 +237,46 @@ final class AgentRuntimeIntegrationTests: XCTestCase {
         XCTAssertNil(appState.chatViewModel.lastError)
     }
 
+    func testWorkspaceToolsCanExecuteReadOnlyLoopWithoutMCP() async throws {
+        let serverPort = try XCTUnwrap(serverPort)
+        let serverURL = "http://127.0.0.1:\(serverPort)"
+        let configData = try JSONEncoder().encode(ServerConnectionConfig(serverURL: serverURL))
+        UserDefaults.standard.set(configData, forKey: configKey)
+
+        let projectRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("LLMChatWorkspaceRuntime_\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: projectRoot, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: projectRoot) }
+        try "print(42)".write(
+            to: projectRoot.appendingPathComponent("main.swift"),
+            atomically: true,
+            encoding: .utf8
+        )
+
+        let server = try XCTUnwrap(server)
+        await server.setChatStreamEventBatches([
+            localReadToolCallStreamEvents,
+            finalReadAnswerStreamEvents
+        ])
+
+        let appState = AppState()
+        appState.updateProjectRootPath(projectRoot.path)
+        appState.updateWorkspaceToolsEnabled(true)
+        appState.chatViewModel.selectedModel = "test-model"
+        appState.chatViewModel.inputText = "Read the main swift file"
+
+        appState.chatViewModel.send(runtime: appState.makeChatRuntime())
+        try await waitForNotStreaming(appState.chatViewModel)
+
+        XCTAssertEqual(appState.chatViewModel.messages.count, 4)
+        XCTAssertEqual(appState.chatViewModel.messages[1].toolCalls?.map(\.name), ["read_file"])
+        XCTAssertEqual(appState.chatViewModel.messages[2].role, "tool")
+        XCTAssertEqual(appState.chatViewModel.messages[2].toolName, "read_file")
+        XCTAssertEqual(appState.chatViewModel.messages[2].content, "print(42)")
+        XCTAssertEqual(appState.chatViewModel.messages[3].content, "The file prints 42")
+        XCTAssertNil(appState.chatViewModel.lastError)
+    }
+
     private var narratedToolPlanStreamEvents: [String] {
         [
             "data: {\"id\":\"chatcmpl-tool-plan\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"test-model\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\"},\"finish_reason\":null}]}\n\n",
@@ -270,6 +310,25 @@ final class AgentRuntimeIntegrationTests: XCTestCase {
             "data: {\"id\":\"chatcmpl-tool-2\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"test-model\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\"},\"finish_reason\":null}]}\n\n",
             "data: {\"id\":\"chatcmpl-tool-2\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"test-model\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"The weather is Sunny\"},\"finish_reason\":null}]}\n\n",
             "data: {\"id\":\"chatcmpl-tool-2\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"test-model\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\n",
+            "data: [DONE]\n\n"
+        ]
+    }
+
+    private var localReadToolCallStreamEvents: [String] {
+        [
+            "data: {\"id\":\"chatcmpl-local-read-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"test-model\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\"},\"finish_reason\":null}]}\n\n",
+            "data: {\"id\":\"chatcmpl-local-read-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"test-model\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_read\",\"type\":\"function\",\"function\":{\"name\":\"read_file\",\"arguments\":\"\"}}]},\"finish_reason\":null}]}\n\n",
+            "data: {\"id\":\"chatcmpl-local-read-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"test-model\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"{\\\"filePath\\\":\\\"main.swift\\\"}\"}}]},\"finish_reason\":null}]}\n\n",
+            "data: {\"id\":\"chatcmpl-local-read-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"test-model\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\n",
+            "data: [DONE]\n\n"
+        ]
+    }
+
+    private var finalReadAnswerStreamEvents: [String] {
+        [
+            "data: {\"id\":\"chatcmpl-local-read-2\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"test-model\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\"},\"finish_reason\":null}]}\n\n",
+            "data: {\"id\":\"chatcmpl-local-read-2\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"test-model\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"The file prints 42\"},\"finish_reason\":null}]}\n\n",
+            "data: {\"id\":\"chatcmpl-local-read-2\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"test-model\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\n",
             "data: [DONE]\n\n"
         ]
     }

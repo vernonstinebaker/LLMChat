@@ -16,6 +16,8 @@ import SwiftUI
                 Form {
                     mcpSection
 
+                    workspaceSection
+
                     Section("System Prompt") {
                         TextField("System prompt…", text: $viewModel.systemPrompt, axis: .vertical)
                             .lineLimit(3 ... 6)
@@ -84,6 +86,26 @@ import SwiftUI
                 .accessibilityIdentifier("chatSettings.mcpTools")
             } footer: {
                 Text("Activate configured MCP servers for this conversation.")
+            }
+        }
+
+        private var workspaceSection: some View {
+            Section {
+                Toggle(
+                    "Enable Workspace Tools",
+                    isOn: Binding(
+                        get: { appState.currentConversationWorkspaceToolsEnabled },
+                        set: { appState.updateWorkspaceToolsEnabled($0) }
+                    )
+                )
+                .disabled(appState.currentConversationProjectRootPath == nil)
+                .accessibilityIdentifier("chatSettings.workspaceTools")
+            } footer: {
+                if appState.currentConversationProjectRootPath == nil {
+                    Text("Attach a project on macOS before enabling local workspace tools for this conversation.")
+                } else {
+                    Text("Allow read-only local workspace tools inside the attached project for this conversation.")
+                }
             }
         }
     }

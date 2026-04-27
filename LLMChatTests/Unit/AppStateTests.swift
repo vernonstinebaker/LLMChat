@@ -187,6 +187,70 @@ final class AppStateTests: XCTestCase {
         XCTAssertTrue(agentRuntime?.toolExecutor is MCPToolExecutor)
     }
 
+    func testWorkspaceToolsAreDisabledByDefault() {
+        let appState = AppState()
+
+        XCTAssertFalse(appState.currentConversationWorkspaceToolsEnabled)
+    }
+
+    func testUpdateWorkspaceToolsEnabledPersistsOnCurrentConversation() throws {
+        let appState = AppState()
+
+        appState.updateWorkspaceToolsEnabled(true)
+
+        XCTAssertEqual(try requireCurrentConversation(in: appState).workspaceToolsEnabled, true)
+        XCTAssertTrue(appState.currentConversationWorkspaceToolsEnabled)
+    }
+
+    func testMakeChatRuntimeReturnsProviderRuntimeWhenWorkspaceToolsNeedProjectAttachment() {
+        let appState = AppState()
+        appState.updateWorkspaceToolsEnabled(true)
+
+        let runtime = appState.makeChatRuntime()
+
+        XCTAssertTrue(runtime is ProviderChatRuntime)
+    }
+
+    func testMakeChatRuntimeReturnsAgentRuntimeWhenWorkspaceToolsEnabledWithAttachedProject() {
+        let appState = AppState()
+        appState.updateProjectRootPath("/tmp/MyProject")
+        appState.updateWorkspaceToolsEnabled(true)
+
+        let runtime = appState.makeChatRuntime()
+        let wrappedRuntime = runtime as? ProjectContextChatRuntime
+        let agentRuntime = wrappedRuntime?.base as? AgentRuntime
+
+        XCTAssertNotNil(wrappedRuntime)
+        XCTAssertNotNil(agentRuntime)
+        XCTAssertTrue(agentRuntime?.toolCatalog is CompositeToolCatalog)
+        XCTAssertTrue(agentRuntime?.toolExecutor is CompositeToolExecutor)
+    }
+
+    func testMakeChatRuntimeComposesWorkspaceToolsWithMCPTools() {
+        let appState = AppState()
+        let server = MCPServerConfig(
+            label: "Weather",
+            transportType: .http,
+            url: "http://localhost:8123/mcp",
+            command: "",
+            args: [],
+            environment: [:]
+        )
+
+        appState.updateConfiguredMCPServers([server])
+        appState.updateMCPServerSelection([server.id])
+        appState.updateProjectRootPath("/tmp/MyProject")
+        appState.updateWorkspaceToolsEnabled(true)
+
+        let runtime = appState.makeChatRuntime()
+        let wrappedRuntime = runtime as? ProjectContextChatRuntime
+        let agentRuntime = wrappedRuntime?.base as? AgentRuntime
+
+        XCTAssertNotNil(agentRuntime)
+        XCTAssertTrue(agentRuntime?.toolCatalog is CompositeToolCatalog)
+        XCTAssertTrue(agentRuntime?.toolExecutor is CompositeToolExecutor)
+    }
+
     func testMakeChatRuntimeInjectsProjectContextIntoSystemPrompt() async throws {
         let appState = AppState()
         let projectRoot = FileManager.default.temporaryDirectory

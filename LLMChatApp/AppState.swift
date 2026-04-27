@@ -106,12 +106,35 @@ final class AppState {
     func makeChatRuntime(baseOverride: (any ChatRuntime)? = nil) -> any ChatRuntime {
         let baseProvider = makeBaseProvider()
         let clients = currentConversationMCPServers.compactMap { $0.makeClient() }
-        let runtime: any ChatRuntime = if let baseOverride {
-            baseOverride
+        let workspaceCatalog = makeWorkspaceToolCatalog()
+        let workspaceExecutor = workspaceCatalog.map { _ in
+            WorkspaceToolExecutor(projectRootPath: currentConversationProjectRootPath ?? "")
+        }
+
+        let runtime: any ChatRuntime
+        if let baseOverride {
+            runtime = baseOverride
+        } else if let workspaceCatalog, let workspaceExecutor {
+            let mcpCatalog = clients.isEmpty ? nil : MCPToolCatalog(clients: clients)
+            let compositeCatalog = CompositeToolCatalog(
+                catalogs: [workspaceCatalog] + (mcpCatalog.map { [$0] } ?? [])
+            )
+            let routes = [
+                CompositeToolExecutor.Route(
+                    toolNames: WorkspaceToolCatalog.toolNames,
+                    executor: workspaceExecutor
+                )
+            ] + (clients.isEmpty ? [] : [CompositeToolExecutor.Route(executor: MCPToolExecutor(clients: clients))])
+
+            runtime = AgentRuntime(
+                base: baseProvider,
+                toolCatalog: compositeCatalog,
+                toolExecutor: CompositeToolExecutor(routes: routes)
+            )
         } else if clients.isEmpty {
-            ProviderChatRuntime(provider: baseProvider)
+            runtime = ProviderChatRuntime(provider: baseProvider)
         } else {
-            AgentRuntime(
+            runtime = AgentRuntime(
                 base: baseProvider,
                 toolCatalog: MCPToolCatalog(clients: clients),
                 toolExecutor: MCPToolExecutor(clients: clients)
@@ -145,6 +168,10 @@ final class AppState {
         currentConversation?.projectRootPath
     }
 
+    var currentConversationWorkspaceToolsEnabled: Bool {
+        currentConversation?.workspaceToolsEnabled == true
+    }
+
     func updateMCPServerSelection(_ serverIDs: [UUID]) {
         guard let conversation = currentConversation else { return }
         conversationStore.setMCPServerSelection(uniqueServerIDs(serverIDs), for: conversation)
@@ -153,6 +180,11 @@ final class AppState {
     func updateProjectRootPath(_ path: String?) {
         guard let conversation = currentConversation else { return }
         conversationStore.setProjectRootPath(path, for: conversation)
+    }
+
+    func updateWorkspaceToolsEnabled(_ isEnabled: Bool) {
+        guard let conversation = currentConversation else { return }
+        conversationStore.setWorkspaceToolsEnabled(isEnabled, for: conversation)
     }
 
     func updateConfiguredMCPServers(_ servers: [MCPServerConfig]) {
@@ -295,6 +327,14 @@ final class AppState {
     private func uniqueServerIDs(_ ids: [UUID]) -> [UUID] {
         var seen = Set<UUID>()
         return ids.filter { seen.insert($0).inserted }
+    }
+
+    private func makeWorkspaceToolCatalog() -> WorkspaceToolCatalog? {
+        guard currentConversationWorkspaceToolsEnabled else { return nil }
+        guard let projectRootPath = currentConversationProjectRootPath, !projectRootPath.isEmpty else {
+            return nil
+        }
+        return WorkspaceToolCatalog(projectRootPath: projectRootPath)
     }
 
     private func decodeMCPServerSelection(from json: String) -> [UUID] {

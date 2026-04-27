@@ -189,6 +189,15 @@ final class ChatViewUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["LLMChat"].waitForExistence(timeout: 5))
     }
 
+    func testChatSettingsShowsWorkspaceToolsToggle() async throws {
+        try await launchApp(events: TestFixtures.chatCompletionStreamEvents)
+        openChatSettings()
+
+        let workspaceToggle = app.switches["chatSettings.workspaceTools"]
+        XCTAssertTrue(workspaceToggle.waitForExistence(timeout: 5))
+        XCTAssertFalse(workspaceToggle.isEnabled)
+    }
+
     func testHistorySheetOpens() async throws {
         try await launchApp(events: TestFixtures.chatCompletionStreamEvents)
         openHistory()

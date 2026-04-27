@@ -70,6 +70,13 @@ final class ConversationStore {
         fetchConversations()
     }
 
+    func setWorkspaceToolsEnabled(_ isEnabled: Bool, for conversation: ConversationRecord) {
+        conversation.workspaceToolsEnabled = isEnabled
+        conversation.updatedAt = Date()
+        save()
+        fetchConversations()
+    }
+
     /// Derive a title from the first user message in `messages`.
     ///
     /// No-ops when there is no user message.

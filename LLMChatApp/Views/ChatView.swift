@@ -324,6 +324,34 @@ struct ChatView: View {
 
                 ProjectAttachmentButton()
 
+                Button {
+                    appState.updateWorkspaceToolsEnabled(!appState.currentConversationWorkspaceToolsEnabled)
+                } label: {
+                    Label("Workspace", systemImage: "folder.badge.gearshape")
+                        .font(.caption.weight(.medium))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(
+                            appState.currentConversationWorkspaceToolsEnabled
+                                ? Color.accentColor.opacity(0.16)
+                                : Color.secondary.opacity(0.08),
+                            in: Capsule()
+                        )
+                        .foregroundStyle(
+                            appState.currentConversationWorkspaceToolsEnabled
+                                ? Color.accentColor
+                                : .secondary
+                        )
+                }
+                .buttonStyle(.plain)
+                .disabled(appState.currentConversationProjectRootPath == nil)
+                .help(
+                    appState.currentConversationProjectRootPath == nil
+                        ? "Attach a project folder before enabling workspace tools"
+                        : "Enable read-only workspace tools for this conversation"
+                )
+                .accessibilityIdentifier("chat.workspaceToolsButton")
+
                 Spacer()
 
                 if let tokens = viewModel.tokenCount {
