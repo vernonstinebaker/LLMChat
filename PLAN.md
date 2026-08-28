@@ -41,7 +41,7 @@ Liquid Glass design system).
 | 13 | Regenerate any assistant turn + delete single message | done | c220a38 |
 | 14 | Conversation export and import | done | 478e217 |
 | 15 | Search: in-transcript + message-content search | done | 0c4167b |
-| 16 | Pin conversations and sort options | pending | — |
+| 16 | Pin conversations and sort options | done | 9fd90e6 |
 | 17 | Token estimator + context-window badge | pending | — |
 | 18 | Usage statistics + cost estimation | pending | — |
 | 19 | Image attachments (vision) | pending | — |
@@ -361,22 +361,22 @@ Codex (`~/.codex/skills/`); OpenCode already discovers them via `~/.agents/skill
 ## Phase 16: Pin Conversations And Sort Options
 
 ### Goal
-- [ ] Pin favorite conversations to the top of history/sidebar; sort control (recently updated,
+- [x] Pin favorite conversations to the top of history/sidebar; sort control (recently updated,
       created, title).
 
 ### Read first
-- [ ] `ConversationStore` sort fetch; sidebar/history views
+- [x] `ConversationStore` sort fetch; sidebar/history views
 
 ### Tests to add first
-- [ ] Store tests: `isPinned` round-trip; pinned-first, then chosen sort ordering.
-- [ ] UI coverage: pin/unpin affordance (context menu), pinned section rendering.
+- [x] Store tests: `isPinned` round-trip; pinned-first, then chosen sort ordering.
+- [x] UI coverage: pin/unpin affordance (context menu), pinned section rendering.
 
 ### Implementation steps
-- [ ] Add `isPinned` to `ConversationRecord`; context-menu Pin/Unpin on both platforms.
-- [ ] Sort menu persisted in UserDefaults.
+- [x] Add `isPinned` to `ConversationRecord`; context-menu Pin/Unpin on both platforms.
+- [x] Sort menu persisted in UserDefaults.
 
 ### Done when
-- [ ] Pinned conversations stay on top across launches; sorting is stable.
+- [x] Pinned conversations stay on top across launches; sorting is stable.
 
 **Commit:** `phase 16: pin and sort conversations`
 

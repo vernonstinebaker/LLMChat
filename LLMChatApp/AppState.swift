@@ -292,10 +292,22 @@ final class AppState {
 
         applyUITestWorkspaceOverridesIfNeeded()
 
+        loadConversationSortOrder()
+
         // Load keychain-backed keys after init properties are set.
         if !isTesting {
             anthropicAPIKey = keychain.retrieve(for: .anthropicAPIKey) ?? ""
             geminiAPIKey = keychain.retrieve(for: .geminiAPIKey) ?? ""
+        }
+    }
+
+    static let conversationSortDefaultsKey = "llmchat_conversation_sort"
+
+    var conversationSortOrder: ConversationSortOrder = .recentlyUpdated {
+        didSet {
+            guard conversationSortOrder != oldValue else { return }
+            UserDefaults.standard.set(conversationSortOrder.rawValue, forKey: Self.conversationSortDefaultsKey)
+            conversationStore.resort(conversationSortOrder)
         }
     }
 

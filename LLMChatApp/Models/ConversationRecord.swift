@@ -18,6 +18,8 @@ final class ConversationRecord {
     var projectRootPath: String?
     var workspaceToolsEnabled: Bool
     var workspaceMutatingToolsEnabled: Bool
+    /// Pinned conversations sort above all others in lists.
+    var isPinned: Bool = false
     /// Per-conversation chat parameters; `nil` means "never customized" and the
     /// view model defaults apply.
     var systemPrompt: String?

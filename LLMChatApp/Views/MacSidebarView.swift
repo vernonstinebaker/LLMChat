@@ -57,6 +57,14 @@
                                 } label: {
                                     Label("Rename", systemImage: "pencil")
                                 }
+                                Button {
+                                    appState.togglePinned(for: conv)
+                                } label: {
+                                    Label(
+                                        conv.isPinned ? "Unpin" : "Pin",
+                                        systemImage: conv.isPinned ? "pin.slash" : "pin"
+                                    )
+                                }
                                 ConversationTransferMenu(
                                     conversation: conv,
                                     exportTarget: $exportTarget,
@@ -207,6 +215,25 @@
                     }
                     .buttonStyle(.plain)
                     .help("Import conversation archive")
+
+                    Menu {
+                        Picker(
+                            "Sort By",
+                            selection: Binding(
+                                get: { appState.conversationSortOrder },
+                                set: { appState.conversationSortOrder = $0 }
+                            )
+                        ) {
+                            ForEach(ConversationSortOrder.allCases) { order in
+                                Text(order.displayName).tag(order)
+                            }
+                        }
+                    } label: {
+                        Image(systemName: "arrow.up.arrow.down")
+                    }
+                    .menuStyle(.borderlessButton)
+                    .fixedSize()
+                    .help("Sort conversations")
 
                     Button {
                         onNewConversation()

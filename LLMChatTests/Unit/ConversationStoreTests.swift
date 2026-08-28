@@ -204,6 +204,61 @@ final class ConversationStoreTests: XCTestCase {
         XCTAssertFalse(conv.workspaceMutatingToolsEnabled)
     }
 
+    // MARK: - Pinning
+
+    func testPinRoundTripPersistsOnConversation() {
+        let conv = store.createConversation(selectedModel: "gpt-4")
+
+        store.setPinned(true, for: conv)
+
+        XCTAssertEqual(store.conversations.first { $0.id == conv.id }?.isPinned, true)
+    }
+
+    func testUnpinnedByDefault() {
+        let conv = store.createConversation(selectedModel: "gpt-4")
+
+        XCTAssertFalse(conv.isPinned)
+    }
+
+    func testPinnedConversationsSortBeforeUnpinned() {
+        let older = store.createConversation(selectedModel: "a")
+        Thread.sleep(forTimeInterval: 0.01)
+        let newer = store.createConversation(selectedModel: "b")
+        // Newest-first by default: newer, older
+        XCTAssertEqual(store.conversations.first?.id, newer.id)
+
+        store.setPinned(true, for: older)
+
+        XCTAssertEqual(store.conversations.first?.id, older.id)
+        XCTAssertEqual(store.conversations.last?.id, newer.id)
+    }
+
+    func testSortByTitleIsAlphabeticalPinnedFirst() {
+        let pinned = store.createConversation(selectedModel: "a")
+        store.setTitle("Zebra", for: pinned)
+        let apple = store.createConversation(selectedModel: "b")
+        store.setTitle("Apple", for: apple)
+        let banana = store.createConversation(selectedModel: "c")
+        store.setTitle("banana", for: banana)
+
+        store.setPinned(true, for: pinned)
+        store.resort(.title)
+
+        XCTAssertEqual(store.conversations.map(\.title).first, "Zebra")
+        XCTAssertEqual(store.conversations.dropFirst().map(\.title), ["Apple", "banana"])
+    }
+
+    func testSortByCreatedAtNewestFirst() {
+        let first = store.createConversation(selectedModel: "a")
+        Thread.sleep(forTimeInterval: 0.01)
+        let second = store.createConversation(selectedModel: "b")
+
+        store.resort(.createdAt)
+
+        XCTAssertEqual(store.conversations.first?.id, second.id)
+        XCTAssertEqual(store.conversations.last?.id, first.id)
+    }
+
     // MARK: - Chat Parameters
 
     // MARK: - Search

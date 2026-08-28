@@ -16,6 +16,7 @@ final class ConversationStore {
     // MARK: - Private
 
     private let modelContext: ModelContext
+    private(set) var sortOrder: ConversationSortOrder = .recentlyUpdated
 
     // MARK: - Init
 
@@ -88,6 +89,33 @@ final class ConversationStore {
         conversation.updatedAt = Date()
         save()
         fetchConversations()
+    }
+
+    func setPinned(_ isPinned: Bool, for conversation: ConversationRecord) {
+        conversation.isPinned = isPinned
+        conversation.updatedAt = Date()
+        save()
+        fetchConversations()
+    }
+
+    /// Re-sorts the in-memory list for `order`. Pinned conversations always
+    /// float to the top.
+    func resort(_ order: ConversationSortOrder) {
+        sortOrder = order
+        sortConversations()
+    }
+
+    private func sortConversations() {
+        conversations.sort {
+            if $0.isPinned != $1.isPinned {
+                return $0.isPinned
+            }
+            switch sortOrder {
+            case .recentlyUpdated: return $0.updatedAt > $1.updatedAt
+            case .createdAt: return $0.createdAt > $1.createdAt
+            case .title: return $0.title.localizedStandardCompare($1.title) == .orderedAscending
+            }
+        }
     }
 
     func setChatParameters(_ parameters: ChatParameters, for conversation: ConversationRecord) {
@@ -237,6 +265,7 @@ final class ConversationStore {
             sortBy: [SortDescriptor(\.updatedAt, order: .reverse)]
         )
         conversations = (try? modelContext.fetch(descriptor)) ?? []
+        sortConversations()
     }
 
     private func save() {

@@ -42,12 +42,27 @@ struct ConversationHistoryView: View {
                         Button("Done") { dismiss() }
                     }
                     ToolbarItem(placement: .primaryAction) {
-                        Button {
-                            showImporter = true
+                        Menu {
+                            Picker(
+                                "Sort By",
+                                selection: Binding(
+                                    get: { appState.conversationSortOrder },
+                                    set: { appState.conversationSortOrder = $0 }
+                                )
+                            ) {
+                                ForEach(ConversationSortOrder.allCases) { order in
+                                    Text(order.displayName).tag(order)
+                                }
+                            }
+                            Button {
+                                showImporter = true
+                            } label: {
+                                Label("Import Archive…", systemImage: "square.and.arrow.down")
+                            }
                         } label: {
-                            Image(systemName: "square.and.arrow.down")
+                            Image(systemName: "ellipsis.circle")
                         }
-                        .accessibilityIdentifier("history.importArchive")
+                        .accessibilityIdentifier("history.moreMenu")
                     }
                 }
                 .searchable(text: $searchText, prompt: "Search conversations…")
@@ -152,6 +167,14 @@ struct ConversationHistoryView: View {
                     }
                     .buttonStyle(.plain)
                     .contextMenu {
+                        Button {
+                            appState.togglePinned(for: conv)
+                        } label: {
+                            Label(
+                                conv.isPinned ? "Unpin" : "Pin",
+                                systemImage: conv.isPinned ? "pin.slash" : "pin"
+                            )
+                        }
                         ConversationTransferMenu(
                             conversation: conv,
                             exportTarget: $exportTarget,
