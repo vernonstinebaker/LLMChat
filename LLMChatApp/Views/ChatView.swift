@@ -71,6 +71,14 @@ struct ChatView: View {
                         importTextFiles(urls)
                     }
                 }
+                .sheet(item: Binding(
+                    get: { appState.pendingToolApproval },
+                    set: { _ in }
+                )) { pending in
+                    ToolApprovalSheet(toolCall: pending.toolCall) { approved, alwaysAllow in
+                        appState.resolveToolApproval(approved, alwaysAllow: alwaysAllow)
+                    }
+                }
         #else
             iosChatBody
                 .persistsChatParameters(appState, viewModel)
@@ -97,6 +105,14 @@ struct ChatView: View {
                 ) { result in
                     if case let .success(urls) = result {
                         importTextFiles(urls)
+                    }
+                }
+                .sheet(item: Binding(
+                    get: { appState.pendingToolApproval },
+                    set: { _ in }
+                )) { pending in
+                    ToolApprovalSheet(toolCall: pending.toolCall) { approved, alwaysAllow in
+                        appState.resolveToolApproval(approved, alwaysAllow: alwaysAllow)
                     }
                 }
         #endif

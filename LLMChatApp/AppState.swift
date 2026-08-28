@@ -99,7 +99,7 @@ final class AppState {
 
     /// The vault's `.userPresence` guard requires authentication UI on reads,
     /// which test processes cannot provide; skip keychain access entirely there.
-    private static var isTestEnvironment: Bool {
+    static var isTestEnvironment: Bool {
         CommandLine.arguments.contains("--uitesting")
             || ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
     }
@@ -142,10 +142,20 @@ final class AppState {
                     workspaceToolNames.append(contentsOf: WorkspaceMutatingToolCatalog.toolNames)
                 }
             }
+            let gatedExecutor: any ToolExecutor = if mutatingApprovalGrantedForCurrentConversation {
+                workspaceExecutor
+            } else {
+                ApprovingToolExecutor(
+                    wrapping: workspaceExecutor,
+                    mutatingToolNames: Self.mutatingToolNames
+                ) { [weak self] call in
+                    await self?.requestToolApproval(call) ?? false
+                }
+            }
             let routes = [
                 CompositeToolExecutor.Route(
                     toolNames: workspaceToolNames,
-                    executor: workspaceExecutor
+                    executor: gatedExecutor
                 )
             ] + (clients.isEmpty ? [] : [CompositeToolExecutor.Route(executor: MCPToolExecutor(clients: clients))])
 
@@ -306,6 +316,9 @@ final class AppState {
 
     static let conversationSortDefaultsKey = "llmchat_conversation_sort"
 
+    /// Mutating tool call awaiting user approval, if any.
+    var pendingToolApproval: PendingToolApproval?
+
     var contextWindowResolver: ContextWindowResolver = .init() {
         didSet {
             guard contextWindowResolver != oldValue else { return }
@@ -324,20 +337,6 @@ final class AppState {
     }
 
     // MARK: - Conversation Management
-
-    func newConversation() {
-        if let reusable = draftConversation() {
-            currentConversationID = reusable.id
-            chatViewModel.clearConversation()
-            applyPersistedChatParameters(from: reusable)
-            return
-        }
-
-        chatViewModel.clearConversation()
-        let conv = conversationStore.createConversation(selectedModel: chatViewModel.selectedModel)
-        currentConversationID = conv.id
-        applyPersistedChatParameters(from: conv)
-    }
 
     func loadConversation(_ conversation: ConversationRecord) {
         currentConversationID = conversation.id
@@ -675,13 +674,27 @@ private struct ModelListResponse: Decodable {
 // MARK: - Conversation Helpers
 
 extension AppState {
+    func newConversation() {
+        if let reusable = draftConversation() {
+            currentConversationID = reusable.id
+            chatViewModel.clearConversation()
+            applyPersistedChatParameters(from: reusable)
+            return
+        }
+
+        chatViewModel.clearConversation()
+        let conv = conversationStore.createConversation(selectedModel: chatViewModel.selectedModel)
+        currentConversationID = conv.id
+        applyPersistedChatParameters(from: conv)
+    }
+
     private func draftConversation() -> ConversationRecord? {
         conversationStore.conversations.first {
             $0.title == "New Conversation" && $0.messages.isEmpty
         }
     }
 
-    private var currentConversation: ConversationRecord? {
+    var currentConversation: ConversationRecord? {
         guard let id = currentConversationID else { return nil }
         return conversationStore.conversations.first(where: { $0.id == id })
     }

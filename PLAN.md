@@ -47,7 +47,7 @@ Liquid Glass design system).
 | 19 | Image attachments (vision) | done | 243f7e1 |
 | 20 | Text file attachments | done | bab1f99 |
 | 21 | Prompt library | done | f43f2e5 |
-| 22 | Approval gate for mutating workspace tools | pending | — |
+| 22 | Approval gate for mutating workspace tools | done | ffe9d9f |
 | 23 | Model catalog refresh + provider health + startup auto-correct | pending | — |
 | 24 | macOS keyboard shortcuts | pending | — |
 | 25 | Design tokens + Liquid Glass polish | pending | — |
@@ -530,26 +530,26 @@ Codex (`~/.codex/skills/`); OpenCode already discovers them via `~/.agents/skill
 **Borrow source:** ZeroControl `PermissionApprovalSheet.swift` (allow-always pattern).
 
 ### Goal
-- [ ] `write_file` / `edit_file` require explicit per-call approval (with diff preview) unless
+- [x] `write_file` / `edit_file` require explicit per-call approval (with diff preview) unless
       the user chose "always allow" for that tool on that conversation.
 
 ### Read first
-- [ ] `WorkspaceTools.swift` executor + composite catalog/executor
-- [ ] `AgentRuntime` executor await points; trace UI (actions must stay visible)
-- [ ] ZeroControl approval sheet
+- [x] `WorkspaceTools.swift` executor + composite catalog/executor
+- [x] `AgentRuntime` executor await points; trace UI (actions must stay visible)
+- [x] ZeroControl approval sheet
 
 ### Tests to add first
-- [ ] Wrapper unit tests: deny → tool not executed, error surfaced to the loop; approve-once → executes; always → subsequent calls auto-approved (per tool, per conversation, persisted).
-- [ ] Integration test: agent loop pauses on mutating tool, proceeds after approval, records the decision in the transcript.
-- [ ] Persistence tests for the allow-always flags.
+- [x] Wrapper unit tests: deny → tool not executed, error surfaced to the loop; approve-once → executes; always → subsequent calls auto-approved (per tool, per conversation, persisted).
+- [x] Integration test: agent loop pauses on mutating tool, proceeds after approval, records the decision in the transcript.
+- [x] Persistence tests for the allow-always flags.
 
 ### Implementation steps
-- [ ] App-level `ApprovingToolExecutor` wrapping mutating tools: `approvalHandler: @Sendable (ToolCall) async -> Bool`.
-- [ ] `@MainActor` approval coordinator on `AppState` (pending request + continuation); sheet with pretty diff preview, Approve / Deny / Always Allow.
-- [ ] Read-only tools unchanged; MCP tools unchanged (server-side policy); toggle to disable the gate restores today's behavior (documented, default = gate on).
+- [x] App-level `ApprovingToolExecutor` wrapping mutating tools: `approvalHandler: @Sendable (ToolCall) async -> Bool`.
+- [x] `@MainActor` approval coordinator on `AppState` (pending request + continuation); sheet with pretty diff preview, Approve / Deny / Always Allow.
+- [x] Read-only tools unchanged; MCP tools unchanged (server-side policy); toggle to disable the gate restores today's behavior (documented, default = gate on).
 
 ### Done when
-- [ ] No mutating tool runs without approval (or persisted always-allow); decisions visible in chat/trace.
+- [x] No mutating tool runs without approval (or persisted always-allow); decisions visible in chat/trace.
 
 **Commit:** `phase 22: require approval for mutating workspace tools`
 
