@@ -268,6 +268,18 @@ final class AppState {
                 msgs,
                 selectedModel: first.selectedModel.isEmpty ? nil : first.selectedModel
             )
+            if let systemPrompt = first.systemPrompt {
+                vm.systemPrompt = systemPrompt
+            }
+            if let temperature = first.temperature {
+                vm.temperature = temperature
+            }
+            if let maxTokens = first.maxTokens {
+                vm.maxTokens = maxTokens
+            }
+            if let includeReasoning = first.includeReasoning {
+                vm.includeReasoning = includeReasoning
+            }
         } else {
             let conv = store.createConversation(selectedModel: "")
             currentConversationID = conv.id
@@ -293,12 +305,14 @@ final class AppState {
         if let reusable = draftConversation() {
             currentConversationID = reusable.id
             chatViewModel.clearConversation()
+            applyPersistedChatParameters(from: reusable)
             return
         }
 
         chatViewModel.clearConversation()
         let conv = conversationStore.createConversation(selectedModel: chatViewModel.selectedModel)
         currentConversationID = conv.id
+        applyPersistedChatParameters(from: conv)
     }
 
     func loadConversation(_ conversation: ConversationRecord) {
@@ -310,6 +324,50 @@ final class AppState {
             msgs,
             selectedModel: conversation.selectedModel.isEmpty ? nil : conversation.selectedModel
         )
+        applyPersistedChatParameters(from: conversation)
+    }
+
+    func updateChatParameters(
+        systemPrompt: String,
+        temperature: Double,
+        maxTokens: Int,
+        includeReasoning: Bool
+    ) {
+        chatViewModel.systemPrompt = systemPrompt
+        chatViewModel.temperature = temperature
+        chatViewModel.maxTokens = maxTokens
+        chatViewModel.includeReasoning = includeReasoning
+        persistChatParameters()
+    }
+
+    /// Persists the current chat parameters onto the current conversation.
+    func persistChatParameters() {
+        guard let conv = currentConversation else { return }
+        conversationStore.setChatParameters(
+            ChatParameters(
+                systemPrompt: chatViewModel.systemPrompt,
+                temperature: chatViewModel.temperature,
+                maxTokens: chatViewModel.maxTokens,
+                includeReasoning: chatViewModel.includeReasoning
+            ),
+            for: conv
+        )
+    }
+
+    private func applyPersistedChatParameters(from conversation: ConversationRecord) {
+        chatViewModel.resetChatParameters()
+        if let systemPrompt = conversation.systemPrompt {
+            chatViewModel.systemPrompt = systemPrompt
+        }
+        if let temperature = conversation.temperature {
+            chatViewModel.temperature = temperature
+        }
+        if let maxTokens = conversation.maxTokens {
+            chatViewModel.maxTokens = maxTokens
+        }
+        if let includeReasoning = conversation.includeReasoning {
+            chatViewModel.includeReasoning = includeReasoning
+        }
     }
 
     func saveCurrentConversation() {
@@ -338,6 +396,7 @@ final class AppState {
                 let conv = conversationStore.createConversation(selectedModel: chatViewModel.selectedModel)
                 currentConversationID = conv.id
                 chatViewModel.clearConversation()
+                applyPersistedChatParameters(from: conv)
             }
         }
     }

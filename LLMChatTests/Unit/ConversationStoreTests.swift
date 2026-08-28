@@ -203,4 +203,33 @@ final class ConversationStoreTests: XCTestCase {
 
         XCTAssertFalse(conv.workspaceMutatingToolsEnabled)
     }
+
+    // MARK: - Chat Parameters
+
+    func testChatParametersNilByDefault() {
+        let conv = store.createConversation(selectedModel: "gpt-4")
+
+        XCTAssertNil(conv.systemPrompt)
+        XCTAssertNil(conv.temperature)
+        XCTAssertNil(conv.maxTokens)
+        XCTAssertNil(conv.includeReasoning)
+    }
+
+    func testChatParametersRoundTripPersistsOnConversation() throws {
+        let conv = store.createConversation(selectedModel: "gpt-4")
+        let params = ChatParameters(
+            systemPrompt: "You are a pirate.",
+            temperature: 0.3,
+            maxTokens: 2048,
+            includeReasoning: false
+        )
+
+        store.setChatParameters(params, for: conv)
+
+        let fetched = try XCTUnwrap(store.conversations.first { $0.id == conv.id })
+        XCTAssertEqual(fetched.systemPrompt, "You are a pirate.")
+        XCTAssertEqual(fetched.temperature, 0.3)
+        XCTAssertEqual(fetched.maxTokens, 2048)
+        XCTAssertEqual(fetched.includeReasoning, false)
+    }
 }

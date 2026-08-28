@@ -22,7 +22,6 @@ import SwiftUI
                         TextField("System prompt…", text: $viewModel.systemPrompt, axis: .vertical)
                             .lineLimit(3 ... 6)
                     }
-
                     Section("Parameters") {
                         VStack(alignment: .leading) {
                             HStack {
@@ -58,6 +57,7 @@ import SwiftUI
                 }
                 .navigationTitle("Chat Settings")
                 .navigationBarTitleDisplayMode(.inline)
+                .persistsChatParameters(appState, viewModel)
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Done") { dismiss() }

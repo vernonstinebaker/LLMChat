@@ -18,6 +18,12 @@ final class ConversationRecord {
     var projectRootPath: String?
     var workspaceToolsEnabled: Bool
     var workspaceMutatingToolsEnabled: Bool
+    /// Per-conversation chat parameters; `nil` means "never customized" and the
+    /// view model defaults apply.
+    var systemPrompt: String?
+    var temperature: Double?
+    var maxTokens: Int?
+    var includeReasoning: Bool?
 
     @Relationship(deleteRule: .cascade) var messages: [MessageRecord] = []
 

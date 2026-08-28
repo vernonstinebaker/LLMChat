@@ -362,7 +362,6 @@ struct ContentView: View {
                     .padding(10)
                     .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
-
                 MacInspectorCard(title: "Sampling", subtitle: "Tune creativity and response budget.") {
                     VStack(alignment: .leading, spacing: 12) {
                         VStack(alignment: .leading, spacing: 6) {
@@ -398,6 +397,7 @@ struct ContentView: View {
                     }
                 }
             }
+            .persistsChatParameters(appState, viewModel)
         }
 
         private var tracePane: some View {

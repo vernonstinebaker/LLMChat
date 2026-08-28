@@ -340,6 +340,64 @@ final class AppStateTests: XCTestCase {
         XCTAssertEqual(appState.currentConversationProjectRootPath, "/tmp/MyProject")
     }
 
+    // MARK: - Chat Parameters
+
+    func testNewConversationUsesDefaultChatParameters() throws {
+        let appState = AppState()
+        let vm = appState.chatViewModel
+
+        XCTAssertEqual(vm.systemPrompt, "You are a helpful assistant.")
+        XCTAssertEqual(vm.temperature, 0.7)
+        XCTAssertEqual(vm.maxTokens, 8192)
+        XCTAssertTrue(vm.includeReasoning)
+    }
+
+    func testUpdateChatParametersAppliesAndPersistsOnCurrentConversation() throws {
+        let appState = AppState()
+
+        appState.updateChatParameters(
+            systemPrompt: "You are terse.",
+            temperature: 0.2,
+            maxTokens: 1024,
+            includeReasoning: false
+        )
+
+        let conv = try requireCurrentConversation(in: appState)
+        XCTAssertEqual(appState.chatViewModel.systemPrompt, "You are terse.")
+        XCTAssertEqual(appState.chatViewModel.temperature, 0.2)
+        XCTAssertEqual(appState.chatViewModel.maxTokens, 1024)
+        XCTAssertFalse(appState.chatViewModel.includeReasoning)
+        XCTAssertEqual(conv.systemPrompt, "You are terse.")
+        XCTAssertEqual(conv.temperature, 0.2)
+        XCTAssertEqual(conv.maxTokens, 1024)
+        XCTAssertEqual(conv.includeReasoning, false)
+    }
+
+    func testLoadConversationAppliesPersistedChatParameters() throws {
+        let appState = AppState()
+
+        appState.chatViewModel.messages = [ChatMessage(role: "user", content: "First")]
+        appState.updateChatParameters(
+            systemPrompt: "You are a pirate.",
+            temperature: 1.5,
+            maxTokens: 4096,
+            includeReasoning: false
+        )
+        appState.saveCurrentConversation()
+        let firstConversation = try requireCurrentConversation(in: appState)
+
+        appState.newConversation()
+
+        XCTAssertEqual(appState.chatViewModel.systemPrompt, "You are a helpful assistant.")
+
+        appState.loadConversation(firstConversation)
+
+        XCTAssertEqual(appState.chatViewModel.systemPrompt, "You are a pirate.")
+        XCTAssertEqual(appState.chatViewModel.temperature, 1.5)
+        XCTAssertEqual(appState.chatViewModel.maxTokens, 4096)
+        XCTAssertFalse(appState.chatViewModel.includeReasoning)
+    }
+
     func testLoadConversationRestoresPerConversationProjectAndWorkspaceSettings() throws {
         let appState = AppState()
 

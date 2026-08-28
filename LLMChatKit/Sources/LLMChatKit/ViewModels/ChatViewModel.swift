@@ -25,11 +25,16 @@ public struct TokenCount: Equatable, Sendable {
 public final class ChatViewModel {
     // MARK: - Published State
 
+    public static let defaultSystemPrompt = "You are a helpful assistant."
+    public static let defaultTemperature = 0.7
+    public static let defaultMaxTokens = 8192
+    public static let defaultIncludeReasoning = true
+
     public var selectedModel: String = ""
-    public var systemPrompt: String = "You are a helpful assistant."
-    public var temperature: Double = 0.7
-    public var maxTokens: Int = 8192
-    public var includeReasoning: Bool = true
+    public var systemPrompt: String = ChatViewModel.defaultSystemPrompt
+    public var temperature: Double = ChatViewModel.defaultTemperature
+    public var maxTokens: Int = ChatViewModel.defaultMaxTokens
+    public var includeReasoning: Bool = ChatViewModel.defaultIncludeReasoning
     public var messages: [ChatMessage] = []
     public var inputText: String = ""
     public var isStreaming: Bool = false
@@ -47,6 +52,15 @@ public final class ChatViewModel {
     private var activeStreamID = UUID()
 
     public init() {}
+
+    /// Restores the chat parameters to their defaults (used when switching to
+    /// a conversation that has no persisted parameter overrides).
+    public func resetChatParameters() {
+        systemPrompt = Self.defaultSystemPrompt
+        temperature = Self.defaultTemperature
+        maxTokens = Self.defaultMaxTokens
+        includeReasoning = Self.defaultIncludeReasoning
+    }
 
     // MARK: - Stream ID Guard
 

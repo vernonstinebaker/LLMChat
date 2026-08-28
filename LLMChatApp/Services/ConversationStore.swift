@@ -90,6 +90,15 @@ final class ConversationStore {
         fetchConversations()
     }
 
+    func setChatParameters(_ parameters: ChatParameters, for conversation: ConversationRecord) {
+        conversation.systemPrompt = parameters.systemPrompt
+        conversation.temperature = parameters.temperature
+        conversation.maxTokens = parameters.maxTokens
+        conversation.includeReasoning = parameters.includeReasoning
+        conversation.updatedAt = Date()
+        save()
+    }
+
     /// Derive a title from the first user message in `messages`.
     ///
     /// No-ops when there is no user message.

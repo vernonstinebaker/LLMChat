@@ -36,7 +36,7 @@ Liquid Glass design system).
 | 1–8 (era 2) | PiChat borrow: rendering, tool UX, trace, project context, workspace tools | done | `fe7dc50`..`fb7ee26` |
 | 9 | Land macOS test scheme, adopt iOS 27 SDK, wire Apple skills, refresh docs | done | `7e2318e` |
 | 10 | Hygiene: remove legacy MCPClientProvider, periphery clean, README refresh | done | `cd0a59f` |
-| 11 | Per-conversation persisted chat parameters | pending | — |
+| 11 | Per-conversation persisted chat parameters | done | `266e957` |
 | 12 | Edit user message and resend | pending | — |
 | 13 | Regenerate any assistant turn + delete single message | pending | — |
 | 14 | Conversation export and import | pending | — |
@@ -220,26 +220,26 @@ Codex (`~/.codex/skills/`); OpenCode already discovers them via `~/.agents/skill
 **Borrow source:** PiChat `ChatSettingsSheet`, LLMServerControl `ChatSettingsSheet`.
 
 ### Goal
-- [ ] System prompt, temperature, max tokens, and include-reasoning become per-conversation,
+- [x] System prompt, temperature, max tokens, and include-reasoning become per-conversation,
       persisted, and survive relaunch. New conversations start from defaults.
 
 ### Read first
-- [ ] `LLMChatApp/Models/ConversationRecord.swift`, `LLMChatApp/Services/ConversationStore.swift`
-- [ ] `LLMChatKit/Sources/LLMChatKit/ViewModels/ChatViewModel.swift` (global param state)
-- [ ] `LLMChatApp/Views/ChatSettingsSheet.swift` (iOS) and the macOS Parameters inspector pane in `ContentView.swift`
+- [x] `LLMChatApp/Models/ConversationRecord.swift`, `LLMChatApp/Services/ConversationStore.swift`
+- [x] `LLMChatKit/Sources/LLMChatKit/ViewModels/ChatViewModel.swift` (global param state)
+- [x] `LLMChatApp/Views/ChatSettingsSheet.swift` (iOS) and the macOS Parameters inspector pane in `ContentView.swift`
 
 ### Tests to add first
-- [ ] `ConversationStoreTests`: round-trip new fields (`systemPrompt`, `temperature`, `maxTokens`, `includeReasoning` as optionals with sensible defaults).
-- [ ] ViewModel test: loading a conversation applies its parameters to the send path (`ChatCompletionRequest` assertions).
-- [ ] Store test: saving the current conversation persists edited parameters.
+- [x] `ConversationStoreTests`: round-trip new fields (`systemPrompt`, `temperature`, `maxTokens`, `includeReasoning` as optionals with sensible defaults).
+- [x] ViewModel test: loading a conversation applies its parameters to the send path (`ChatCompletionRequest` assertions).
+- [x] Store test: saving the current conversation persists edited parameters.
 
 ### Implementation steps
-- [ ] Add optional fields to `ConversationRecord`; map into the send path (via `AppState`/`ChatViewModel` load + save).
-- [ ] Wire both parameter UIs (iOS sheet, macOS inspector) to write through to the record.
-- [ ] Changing parameters mid-conversation must not disturb streaming; save on change like model override does.
+- [x] Add optional fields to `ConversationRecord`; map into the send path (via `AppState`/`ChatViewModel` load + save).
+- [x] Wire both parameter UIs (iOS sheet, macOS inspector) to write through to the record.
+- [x] Changing parameters mid-conversation must not disturb streaming; save on change like model override does.
 
 ### Done when
-- [ ] Relaunch restores parameters; both platforms' parameter UIs edit the same persisted state.
+- [x] Relaunch restores parameters; both platforms' parameter UIs edit the same persisted state.
 
 **Commit:** `phase 11: persist chat parameters per conversation`
 

@@ -17,8 +17,10 @@ struct ChatView: View {
     var body: some View {
         #if os(macOS)
             macChatBody
+                .persistsChatParameters(appState, viewModel)
         #else
             iosChatBody
+                .persistsChatParameters(appState, viewModel)
         #endif
     }
 
