@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 @MainActor
 struct ConversationHistoryView: View {
@@ -7,6 +8,11 @@ struct ConversationHistoryView: View {
     @State private var renamingConversation: ConversationRecord?
     @State private var renameText = ""
     @State private var searchText = ""
+    @State private var shareText: String?
+    @State private var shareFileURL: URL?
+    @State private var showImporter = false
+    @State private var exportTarget: ConversationRecord?
+    @State private var exportKind: ConversationTransferKind = .markdown
 
     private var filteredConversations: [ConversationRecord] {
         guard !searchText.isEmpty else { return appState.conversationStore.conversations }
@@ -39,8 +45,43 @@ struct ConversationHistoryView: View {
                     ToolbarItem(placement: .cancellationAction) {
                         Button("Done") { dismiss() }
                     }
+                    ToolbarItem(placement: .primaryAction) {
+                        Button {
+                            showImporter = true
+                        } label: {
+                            Image(systemName: "square.and.arrow.down")
+                        }
+                        .accessibilityIdentifier("history.importArchive")
+                    }
                 }
                 .searchable(text: $searchText, prompt: "Search conversations…")
+                .fileImporter(
+                    isPresented: $showImporter,
+                    allowedContentTypes: [.json],
+                    allowsMultipleSelection: false
+                ) { result in
+                    if case let .success(urls) = result, let url = urls.first {
+                        try? appState.importConversationArchive(from: url)
+                    }
+                }
+                .sheet(isPresented: Binding(
+                    get: { shareText != nil || shareFileURL != nil },
+                    set: {
+                        if !$0 {
+                            shareText = nil
+                            shareFileURL = nil
+                        }
+                    }
+                )) {
+                    if let shareFileURL {
+                        ShareLink(item: shareFileURL).padding()
+                    } else if let shareText {
+                        ShareLink(item: shareText).padding()
+                    }
+                }
+                .onChange(of: exportTarget?.id) { _, _ in
+                    presentExportIfRequested()
+                }
         }
         .sheet(item: $renamingConversation) { conv in
             NavigationStack {
@@ -78,6 +119,28 @@ struct ConversationHistoryView: View {
 
     // MARK: - List
 
+    private func presentExportIfRequested() {
+        guard let target = exportTarget else { return }
+        exportTarget = nil
+        switch exportKind {
+        case .markdown:
+            shareText = appState.markdownExport(for: target)
+        case .archive:
+            guard let data = try? appState.archive(for: target).encodedData() else { return }
+            let invalid = CharacterSet(charactersIn: "/\\:?%*|\"<>")
+            let name = target.title.components(separatedBy: invalid).joined(separator: "-")
+            let url = FileManager.default.temporaryDirectory
+                .appendingPathComponent(name.isEmpty ? "conversation" : name)
+                .appendingPathExtension("llmchat.json")
+            do {
+                try data.write(to: url)
+                shareFileURL = url
+            } catch {
+                // Nothing sensible to share if the temp write fails.
+            }
+        }
+    }
+
     private var conversationList: some View {
         List {
             Section {
@@ -92,6 +155,13 @@ struct ConversationHistoryView: View {
                         )
                     }
                     .buttonStyle(.plain)
+                    .contextMenu {
+                        ConversationTransferMenu(
+                            conversation: conv,
+                            exportTarget: $exportTarget,
+                            exportKind: $exportKind
+                        )
+                    }
                     .swipeActions(edge: .trailing) {
                         Button(role: .destructive) {
                             appState.deleteConversation(conv)

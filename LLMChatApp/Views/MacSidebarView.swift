@@ -1,6 +1,7 @@
 #if os(macOS)
     import LLMChatKit
     import SwiftUI
+    import UniformTypeIdentifiers
 
     // MARK: - Mac Sidebar View (history only)
 
@@ -60,6 +61,12 @@
                                 } label: {
                                     Label("Rename", systemImage: "pencil")
                                 }
+                                ConversationTransferMenu(
+                                    conversation: conv,
+                                    exportTarget: $exportTarget,
+                                    exportKind: $exportKind
+                                )
+                                Divider()
                                 Button(role: .destructive) {
                                     appState.deleteConversation(conv)
                                 } label: {
@@ -101,6 +108,65 @@
                 )
                 .frame(minWidth: 300)
             }
+            .fileExporter(
+                isPresented: Binding(
+                    get: { exportTarget != nil && exportKind == .markdown },
+                    set: {
+                        if !$0 {
+                            exportTarget = nil
+                        }
+                    }
+                ),
+                document: markdownDocument,
+                contentType: .plainText,
+                defaultFilename: sanitizedFilename(exportTarget?.title ?? "conversation") + ".md"
+            ) { _ in
+                exportTarget = nil
+            }
+            .fileExporter(
+                isPresented: Binding(
+                    get: { exportTarget != nil && exportKind == .archive },
+                    set: {
+                        if !$0 {
+                            exportTarget = nil
+                        }
+                    }
+                ),
+                document: archiveDocument,
+                contentType: .json,
+                defaultFilename: sanitizedFilename(exportTarget?.title ?? "conversation") + ".llmchat.json"
+            ) { _ in
+                exportTarget = nil
+            }
+            .fileImporter(
+                isPresented: $showImporter,
+                allowedContentTypes: [.json],
+                allowsMultipleSelection: false
+            ) { result in
+                if case let .success(urls) = result, let url = urls.first {
+                    try? appState.importConversationArchive(from: url)
+                }
+            }
+        }
+
+        @State private var exportTarget: ConversationRecord?
+        @State private var exportKind: ConversationTransferKind = .markdown
+        @State private var showImporter = false
+
+        private var markdownDocument: MarkdownExportDocument? {
+            guard let target = exportTarget else { return nil }
+            return MarkdownExportDocument(text: appState.markdownExport(for: target))
+        }
+
+        private var archiveDocument: ArchiveExportDocument? {
+            guard let target = exportTarget else { return nil }
+            return ArchiveExportDocument(data: (try? appState.archive(for: target).encodedData()) ?? Data())
+        }
+
+        private func sanitizedFilename(_ title: String) -> String {
+            let invalid = CharacterSet(charactersIn: "/\\:?%*|\"<>")
+            let cleaned = title.components(separatedBy: invalid).joined(separator: "-")
+            return cleaned.isEmpty ? "conversation" : cleaned
         }
 
         private func beginRename(_ conv: ConversationRecord) {
@@ -137,6 +203,14 @@
                     }
 
                     Spacer(minLength: 12)
+
+                    Button {
+                        showImporter = true
+                    } label: {
+                        Image(systemName: "archivebox")
+                    }
+                    .buttonStyle(.plain)
+                    .help("Import conversation archive")
 
                     Button {
                         onNewConversation()

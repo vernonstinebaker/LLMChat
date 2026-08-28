@@ -109,6 +109,39 @@ final class ConversationStore {
         setTitle(title, for: conversation)
     }
 
+    // MARK: - Import
+
+    /// Creates a new conversation from a decoded archive. Decoding failures
+    /// must surface before any records are written, so callers pass a decoded
+    /// `ConversationArchive` (see `ConversationArchive.decoded(from:)`).
+    @discardableResult
+    func importArchive(_ archive: ConversationArchive) -> ConversationRecord {
+        let conversation = ConversationRecord(title: archive.title, selectedModel: archive.selectedModel)
+        conversation.systemPrompt = archive.systemPrompt
+        conversation.temperature = archive.temperature
+        conversation.maxTokens = archive.maxTokens
+        conversation.includeReasoning = archive.includeReasoning
+        modelContext.insert(conversation)
+
+        for (order, message) in archive.messages.enumerated() {
+            let chatMessage = ChatMessage(
+                role: message.role,
+                content: message.content,
+                reasoningContent: message.reasoningContent,
+                toolCalls: message.toolCalls,
+                toolCallId: message.toolCallId,
+                toolName: message.toolName
+            )
+            let record = MessageRecord.from(chatMessage, order: order, tokens: nil)
+            modelContext.insert(record)
+            conversation.messages.append(record)
+        }
+
+        save()
+        fetchConversations()
+        return conversation
+    }
+
     // MARK: - Sync Messages
 
     /// Replace the stored messages for `conversation` with the current `messages` array.

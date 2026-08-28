@@ -39,7 +39,7 @@ Liquid Glass design system).
 | 11 | Per-conversation persisted chat parameters | done | `266e957` |
 | 12 | Edit user message and resend | done | 18d6713 |
 | 13 | Regenerate any assistant turn + delete single message | done | c220a38 |
-| 14 | Conversation export and import | pending | — |
+| 14 | Conversation export and import | done | 478e217 |
 | 15 | Search: in-transcript + message-content search | pending | — |
 | 16 | Pin conversations and sort options | pending | — |
 | 17 | Token estimator + context-window badge | pending | — |
@@ -308,25 +308,25 @@ Codex (`~/.codex/skills/`); OpenCode already discovers them via `~/.agents/skill
 **Borrow source:** PiChat session JSON import/export (`SessionListView.swift`).
 
 ### Goal
-- [ ] Export a conversation as Markdown (human-readable) and as a versioned JSON archive
+- [x] Export a conversation as Markdown (human-readable) and as a versioned JSON archive
       (backup/restore). Import a JSON archive as a new conversation.
 
 ### Read first
-- [ ] `MessageRecord` ↔ `ChatMessage` mapping; `ConversationRecord` fields
-- [ ] `ConversationStore` creation path (for import)
+- [x] `MessageRecord` ↔ `ChatMessage` mapping; `ConversationRecord` fields
+- [x] `ConversationStore` creation path (for import)
 
 ### Tests to add first
-- [ ] Markdown exporter unit tests: roles, reasoning (blockquote), tool calls/results (fenced JSON), title header; empty/degenerate conversations.
-- [ ] JSON archive round-trip: export → import produces an equivalent conversation (new id, same messages/order/params).
-- [ ] Import of a malformed archive fails with a clear error (no partial records written).
+- [x] Markdown exporter unit tests: roles, reasoning (blockquote), tool calls/results (fenced JSON), title header; empty/degenerate conversations.
+- [x] JSON archive round-trip: export → import produces an equivalent conversation (new id, same messages/order/params).
+- [x] Import of a malformed archive fails with a clear error (no partial records written).
 
 ### Implementation steps
-- [ ] UI-free exporters in `LLMChatApp/Models/` (or Kit if reusable): `ConversationMarkdownExporter`, `ConversationArchive` (Codable, versioned schema).
-- [ ] macOS: `fileExporter`; iOS: `ShareLink` for Markdown, file importer for archive import (sidebar/context menu).
-- [ ] Include per-conversation parameters + tool toggles in the archive.
+- [x] UI-free exporters in `LLMChatApp/Models/` (or Kit if reusable): `ConversationMarkdownExporter`, `ConversationArchive` (Codable, versioned schema).
+- [x] macOS: `fileExporter`; iOS: `ShareLink` for Markdown, file importer for archive import (sidebar/context menu).
+- [x] Include per-conversation parameters + tool toggles in the archive.
 
 ### Done when
-- [ ] Export→delete→import→continue works; malformed files rejected cleanly.
+- [x] Export→delete→import→continue works; malformed files rejected cleanly.
 
 **Commit:** `phase 14: add conversation export and import`
 
