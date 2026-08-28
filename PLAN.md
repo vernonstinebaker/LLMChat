@@ -44,7 +44,7 @@ Liquid Glass design system).
 | 16 | Pin conversations and sort options | done | 9fd90e6 |
 | 17 | Token estimator + context-window badge | done | 6154b1a |
 | 18 | Usage statistics + cost estimation | done | c83c701 |
-| 19 | Image attachments (vision) | pending | — |
+| 19 | Image attachments (vision) | done | 243f7e1 |
 | 20 | Text file attachments | pending | — |
 | 21 | Prompt library | pending | — |
 | 22 | Approval gate for mutating workspace tools | pending | — |
@@ -447,26 +447,26 @@ Codex (`~/.codex/skills/`); OpenCode already discovers them via `~/.agents/skill
 **Borrow source:** OpenCat/LM Studio image attachment UX; PiChat `ImageAttachment` wire format.
 
 ### Goal
-- [ ] Attach images to user messages (picker, drag-and-drop on macOS, paste) and send them to
+- [x] Attach images to user messages (picker, drag-and-drop on macOS, paste) and send them to
       vision-capable models across all three providers.
 
 ### Read first
-- [ ] `ChatMessage`/`ChatCompletionRequest` encoding per provider (OpenAI `image_url` parts, Anthropic `source` blocks, Gemini `inline_data`)
-- [ ] Each provider's request-builder tests for insertion points
+- [x] `ChatMessage`/`ChatCompletionRequest` encoding per provider (OpenAI `image_url` parts, Anthropic `source` blocks, Gemini `inline_data`)
+- [x] Each provider's request-builder tests for insertion points
 
 ### Tests to add first
-- [ ] Kit tests: request encoding with one/many images per provider (base64 + media type; correct wire shape; non-image providers unchanged).
-- [ ] Downsample/size-cap tests (max dimension/bytes guard).
-- [ ] Transcript round-trip: attachments persist and re-render.
+- [x] Kit tests: request encoding with one/many images per provider (base64 + media type; correct wire shape; non-image providers unchanged).
+- [x] Downsample/size-cap tests (max dimension/bytes guard).
+- [x] Transcript round-trip: attachments persist and re-render.
 
 ### Implementation steps
-- [ ] Kit: `MessageAttachment` (id, base64, mediaType, downsampled data) + optional `attachments` on `ChatMessage` + per-provider encoding.
-- [ ] App: composer attach button (PhotosPicker on iOS; fileImporter + paste on macOS), thumbnail strip, remove affordance, size cap error states.
-- [ ] Persistence: attachments on `MessageRecord` (JSON data or relationship; decision documented in code layout).
-- [ ] Gate sending when the selected model likely lacks vision (name heuristics) with a warning, not a block.
+- [x] Kit: `MessageAttachment` (id, base64, mediaType, downsampled data) + optional `attachments` on `ChatMessage` + per-provider encoding.
+- [x] App: composer attach button (PhotosPicker on iOS; fileImporter + paste on macOS), thumbnail strip, remove affordance, size cap error states.
+- [x] Persistence: attachments on `MessageRecord` (JSON data or relationship; decision documented in code layout).
+- [x] Gate sending when the selected model likely lacks vision (name heuristics) with a warning, not a block.
 
 ### Done when
-- [ ] An image attached on each provider round-trips through `MockLLMServer`-style scripted responses; transcript renders thumbnails.
+- [x] An image attached on each provider round-trips through `MockLLMServer`-style scripted responses; transcript renders thumbnails.
 
 **Commit:** `phase 19: add image attachments with multi-provider vision support`
 

@@ -332,6 +332,22 @@ private struct AnthropicMessage: Encodable {
                 blocks.append(AnthropicContentBlock(type: "tool_use", id: tc.id, name: tc.name, input: inputValue))
             }
             content = .blocks(blocks)
+        } else if let attachments = msg.attachments, !attachments.isEmpty {
+            role = msg.role
+            var blocks: [AnthropicContentBlock] = []
+            for attachment in attachments {
+                blocks.append(AnthropicContentBlock(
+                    type: "image",
+                    source: AnthropicImageSource(
+                        mediaType: attachment.mediaType.rawValue,
+                        data: attachment.base64
+                    )
+                ))
+            }
+            if !msg.content.isEmpty {
+                blocks.append(AnthropicContentBlock(type: "text", text: msg.content))
+            }
+            content = .blocks(blocks)
         } else {
             role = msg.role
             content = .text(msg.content)
@@ -360,9 +376,10 @@ private struct AnthropicContentBlock: Encodable {
     var input: [String: JSONValue]?
     var toolUseId: String?
     var contentString: String?
+    var source: AnthropicImageSource?
 
     enum CodingKeys: String, CodingKey {
-        case type, text, id, name, input, content
+        case type, text, id, name, input, content, source
         case toolUseId = "tool_use_id"
     }
 
@@ -370,6 +387,8 @@ private struct AnthropicContentBlock: Encodable {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(type, forKey: .type)
         switch type {
+        case "image":
+            try c.encodeIfPresent(source, forKey: .source)
         case "text":
             try c.encodeIfPresent(text, forKey: .text)
         case "tool_use":
@@ -391,13 +410,15 @@ private struct AnthropicContentBlock: Encodable {
         name: String? = nil,
         input: [String: JSONValue]? = nil,
         toolUseId: String? = nil,
-        contentString: String? = nil
+        contentString: String? = nil,
+        source: AnthropicImageSource? = nil
     ) {
         self.type = type
         self.text = text
         self.id = id
         self.name = name
         self.input = input
+        self.source = source
         self.toolUseId = toolUseId
         self.contentString = contentString
     }
@@ -414,6 +435,18 @@ private struct AnthropicThinkingConfig: Encodable {
 }
 
 // MARK: - Wire Types (Response)
+
+private struct AnthropicImageSource: Encodable {
+    let type = "base64"
+    let mediaType: String
+    let data: String
+
+    enum CodingKeys: String, CodingKey {
+        case type
+        case mediaType = "media_type"
+        case data
+    }
+}
 
 private struct AnthropicMessageStartEvent: Decodable {
     let message: AnthropicMessageStartPayload?

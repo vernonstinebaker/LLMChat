@@ -37,6 +37,9 @@ public final class ChatViewModel {
     public var includeReasoning: Bool = ChatViewModel.defaultIncludeReasoning
     public var messages: [ChatMessage] = []
     public var inputText: String = ""
+    /// Images attached in the composer; consumed by the next `send` and
+    /// attached to the outgoing user message.
+    public var pendingAttachments: [MessageAttachment] = []
     public var isStreaming: Bool = false
     /// The text currently being streamed in the live bubble.
     public var streamingContent: String = ""
@@ -189,9 +192,14 @@ public final class ChatViewModel {
             !selectedModel.isEmpty,
             !isStreaming else { return }
 
-        let userMessage = ChatMessage(role: "user", content: inputText)
+        let userMessage = ChatMessage(
+            role: "user",
+            content: inputText,
+            attachments: pendingAttachments.isEmpty ? nil : pendingAttachments
+        )
         messages.append(userMessage)
         inputText = ""
+        pendingAttachments = []
         isStreaming = true
         streamingContent = ""
         streamingToolCalls = []
@@ -348,6 +356,48 @@ public final class ChatViewModel {
         pendingUsage = tokens
     }
 
+    // MARK: - Conversation Management
+
+    public func clearConversation() {
+        invalidateActiveStream()
+        streamingTask?.cancel()
+        streamingTask = nil
+        messages.removeAll()
+        inputText = ""
+        streamingContent = ""
+        streamingToolCalls = []
+        tokenCount = nil
+        usageByMessageID = [:]
+        pendingUsage = nil
+        lastError = nil
+        isStreaming = false
+        streamState.reset()
+    }
+
+    public func loadModels(from models: [ModelInfo]) {
+        if
+            let first = models.first,
+            selectedModel.isEmpty || !models.contains(where: { $0.id == selectedModel })
+        {
+            selectedModel = first.id
+        }
+    }
+
+    /// Replace the current conversation with `messages`, optionally switching `selectedModel`.
+    ///
+    /// Calls `clearConversation()` internally so any in-flight stream is cancelled first.
+    public func loadMessages(_ messages: [ChatMessage], selectedModel: String? = nil) {
+        clearConversation()
+        self.messages = messages
+        if let model = selectedModel, !model.isEmpty {
+            self.selectedModel = model
+        }
+    }
+}
+
+// MARK: - Finalisation
+
+extension ChatViewModel {
     // MARK: - Finalisation
 
     private func finalizeStructuredMessage() {
@@ -471,43 +521,5 @@ public final class ChatViewModel {
             }
         }
         return nil
-    }
-
-    // MARK: - Conversation Management
-
-    public func clearConversation() {
-        invalidateActiveStream()
-        streamingTask?.cancel()
-        streamingTask = nil
-        messages.removeAll()
-        inputText = ""
-        streamingContent = ""
-        streamingToolCalls = []
-        tokenCount = nil
-        usageByMessageID = [:]
-        pendingUsage = nil
-        lastError = nil
-        isStreaming = false
-        streamState.reset()
-    }
-
-    public func loadModels(from models: [ModelInfo]) {
-        if
-            let first = models.first,
-            selectedModel.isEmpty || !models.contains(where: { $0.id == selectedModel })
-        {
-            selectedModel = first.id
-        }
-    }
-
-    /// Replace the current conversation with `messages`, optionally switching `selectedModel`.
-    ///
-    /// Calls `clearConversation()` internally so any in-flight stream is cancelled first.
-    public func loadMessages(_ messages: [ChatMessage], selectedModel: String? = nil) {
-        clearConversation()
-        self.messages = messages
-        if let model = selectedModel, !model.isEmpty {
-            self.selectedModel = model
-        }
     }
 }

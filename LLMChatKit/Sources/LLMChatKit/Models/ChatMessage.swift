@@ -22,6 +22,10 @@ public struct ChatMessage: Codable, Hashable, Identifiable, Sendable {
     /// The name of the tool that was called (role == "tool").
     /// Required by some providers (e.g. Gemini) that match responses by name.
     public var toolName: String?
+    /// Images attached to a user message. Not part of the default OpenAI wire
+    /// encoding as a property — attachments transform the `content` field into
+    /// multipart content parts.
+    public var attachments: [MessageAttachment]?
 
     enum CodingKeys: String, CodingKey {
         case role, content
@@ -38,7 +42,8 @@ public struct ChatMessage: Codable, Hashable, Identifiable, Sendable {
         reasoningContent: String? = nil,
         toolCalls: [ToolCall]? = nil,
         toolCallId: String? = nil,
-        toolName: String? = nil
+        toolName: String? = nil,
+        attachments: [MessageAttachment]? = nil
     ) {
         self.id = id
         self.role = role
@@ -47,6 +52,7 @@ public struct ChatMessage: Codable, Hashable, Identifiable, Sendable {
         self.toolCalls = toolCalls
         self.toolCallId = toolCallId
         self.toolName = toolName
+        self.attachments = attachments
     }
 
     public init(from decoder: Decoder) throws {
@@ -77,12 +83,45 @@ public struct ChatMessage: Codable, Hashable, Identifiable, Sendable {
             }
             let wire = toolCalls.map(OpenAIWireToolCall.init)
             try container.encode(wire, forKey: .toolCalls)
+        } else if let attachments, !attachments.isEmpty, role != "assistant" {
+            // Message with image attachments — OpenAI multipart content parts
+            var parts: [[String: AnyEncodable]] = []
+            if !content.isEmpty {
+                parts.append(["type": AnyEncodable("text"), "text": AnyEncodable(content)])
+            }
+            for attachment in attachments {
+                parts.append([
+                    "type": AnyEncodable("image_url"),
+                    "image_url": AnyEncodable(OpenAIWireImageURL(url: attachment.dataURL))
+                ])
+            }
+            try container.encode(parts, forKey: .content)
+            try container.encodeIfPresent(reasoningContent, forKey: .reasoningContent)
         } else {
             // Normal message
             try container.encode(content, forKey: .content)
             try container.encodeIfPresent(reasoningContent, forKey: .reasoningContent)
         }
     }
+}
+
+// MARK: - OpenAI Wire Helpers
+
+/// Type-erasing encodable wrapper for mixed JSON part dictionaries.
+private struct AnyEncodable: Encodable {
+    private let encodeFunc: (Encoder) throws -> Void
+
+    init(_ value: some Encodable) {
+        encodeFunc = { try value.encode(to: $0) }
+    }
+
+    func encode(to encoder: Encoder) throws {
+        try encodeFunc(encoder)
+    }
+}
+
+private struct OpenAIWireImageURL: Encodable {
+    let url: String
 }
 
 // MARK: - OpenAI Wire Tool Call

@@ -238,6 +238,16 @@ private struct GeminiContent: Encodable {
                 let argsValue = JSONValue.parseObject(from: tc.argumentsJSON)
                 return GeminiPart(functionCall: GeminiFunctionCallPart(name: tc.name, args: argsValue))
             }
+        } else if let attachments = msg.attachments, !attachments.isEmpty {
+            role = msg.role == "assistant" ? "model" : msg.role
+            var imageParts = attachments.map { attachment in
+                GeminiPart(inlineData: GeminiInlineDataPart(
+                    mimeType: attachment.mediaType.rawValue,
+                    data: attachment.base64
+                ))
+            }
+            imageParts.append(GeminiPart(text: msg.content))
+            parts = imageParts
         } else {
             role = msg.role == "assistant" ? "model" : msg.role
             parts = [GeminiPart(text: msg.content)]
@@ -245,10 +255,21 @@ private struct GeminiContent: Encodable {
     }
 }
 
+private struct GeminiInlineDataPart: Encodable {
+    let mimeType: String
+    let data: String
+
+    enum CodingKeys: String, CodingKey {
+        case mimeType = "mime_type"
+        case data
+    }
+}
+
 private struct GeminiPart: Encodable {
     var text: String?
     var functionCall: GeminiFunctionCallPart?
     var functionResponse: GeminiFunctionResponse?
+    var inlineData: GeminiInlineDataPart?
 
     init(text: String) {
         self.text = text
@@ -260,6 +281,25 @@ private struct GeminiPart: Encodable {
 
     init(functionResponse: GeminiFunctionResponse) {
         self.functionResponse = functionResponse
+    }
+
+    init(inlineData: GeminiInlineDataPart) {
+        self.inlineData = inlineData
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case text
+        case functionCall
+        case functionResponse
+        case inlineData = "inline_data"
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encodeIfPresent(text, forKey: .text)
+        try container.encodeIfPresent(functionCall, forKey: .functionCall)
+        try container.encodeIfPresent(functionResponse, forKey: .functionResponse)
+        try container.encodeIfPresent(inlineData, forKey: .inlineData)
     }
 }
 

@@ -204,6 +204,22 @@ final class ConversationStoreTests: XCTestCase {
         XCTAssertFalse(conv.workspaceMutatingToolsEnabled)
     }
 
+    // MARK: - Attachments
+
+    func testAttachmentsRoundTripThroughSync() {
+        let conv = store.createConversation(selectedModel: "gpt-4")
+        let attachment = MessageAttachment(data: Data("img".utf8), mediaType: .png)
+        let messages = [ChatMessage(role: "user", content: "see this", attachments: [attachment])]
+
+        store.syncMessages(messages, tokenCount: nil, to: conv)
+
+        let record = conv.messages.first
+        XCTAssertNotNil(record?.attachmentsJSON)
+        let restored = record?.asChatMessage
+        XCTAssertEqual(restored?.attachments?.count, 1)
+        XCTAssertEqual(restored?.attachments?.first?.mediaType, .png)
+    }
+
     // MARK: - Pinning
 
     func testPinRoundTripPersistsOnConversation() {

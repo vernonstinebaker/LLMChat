@@ -1,4 +1,5 @@
 import LLMChatKit
+import PhotosUI
 import SwiftUI
 
 @MainActor
@@ -15,6 +16,7 @@ struct ChatView: View {
     #endif
     @State private var editingMessage: ChatMessage?
     @State private var pendingDeleteMessage: ChatMessage?
+    @State private var pendingPhotoItems: [PhotosPickerItem] = []
     @State private var transcriptSearchText = ""
     @State private var currentMatchIndex = 0
 
@@ -54,6 +56,9 @@ struct ChatView: View {
                 .onChange(of: transcriptSearchText) { _, _ in
                     currentMatchIndex = 0
                 }
+                .onChange(of: pendingPhotoItems) { _, _ in
+                    importPendingPhotos()
+                }
         #else
             iosChatBody
                 .persistsChatParameters(appState, viewModel)
@@ -69,6 +74,9 @@ struct ChatView: View {
                 )
                 .onChange(of: transcriptSearchText) { _, _ in
                     currentMatchIndex = 0
+                }
+                .onChange(of: pendingPhotoItems) { _, _ in
+                    importPendingPhotos()
                 }
         #endif
     }
@@ -333,7 +341,20 @@ struct ChatView: View {
                 iosComposerActionRow
             #endif
 
+            if !viewModel.pendingAttachments.isEmpty {
+                PendingAttachmentStrip(attachments: $viewModel.pendingAttachments)
+            }
+
             HStack(alignment: .bottom, spacing: 10) {
+                PhotosPicker(selection: $pendingPhotoItems, matching: .images) {
+                    Image(systemName: "photo")
+                        .font(.body)
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+                .help("Attach images")
+                .accessibilityIdentifier("chat.attachPhoto")
+
                 TextField("Send a message to the model…", text: $viewModel.inputText, axis: .vertical)
                     .textFieldStyle(.plain)
                     .lineLimit(1 ... 6)
@@ -511,6 +532,29 @@ extension ChatView {
         .overlay(Capsule().strokeBorder(.separator, lineWidth: 0.5))
         .padding(.top, 8)
         .accessibilityIdentifier("chat.searchStatus")
+    }
+
+    private func importPendingPhotos() {
+        guard !pendingPhotoItems.isEmpty else { return }
+        let items = pendingPhotoItems
+        pendingPhotoItems = []
+        Task { @MainActor in
+            for item in items {
+                guard viewModel.pendingAttachments.count < 4 else { break }
+                guard let data = try? await item.loadTransferable(type: Data.self), !data.isEmpty else { continue }
+                let type = item.supportedContentTypes.first
+                let mediaType: MessageAttachment.MediaType = if type == UTType.png {
+                    .png
+                } else if type == UTType.gif {
+                    .gif
+                } else if type?.identifier == "public.webp" {
+                    .webp
+                } else {
+                    .jpeg
+                }
+                viewModel.pendingAttachments.append(MessageAttachment(data: data, mediaType: mediaType))
+            }
+        }
     }
 
     private func stepSearchMatch(_ direction: Int) {

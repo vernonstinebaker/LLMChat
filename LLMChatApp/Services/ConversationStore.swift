@@ -236,6 +236,7 @@ final class ConversationStore {
             } else {
                 nil
             }
+            record.attachmentsJSON = Self.attachmentsJSON(for: msg)
         }
 
         // Insert new messages if the array grew
@@ -244,6 +245,7 @@ final class ConversationStore {
             let msgTokens = usageByMessageID[msg.id]
                 ?? (index == lastAssistantIndex ? tokenCount : nil)
             let record = MessageRecord.from(msg, order: index, tokens: msgTokens)
+            record.attachmentsJSON = Self.attachmentsJSON(for: msg)
             modelContext.insert(record)
             conversation.messages.append(record)
         }
@@ -259,6 +261,14 @@ final class ConversationStore {
         conversation.updatedAt = Date()
         save()
         fetchConversations()
+    }
+
+    static func attachmentsJSON(for message: ChatMessage) -> String? {
+        guard
+            let attachments = message.attachments,
+            !attachments.isEmpty,
+            let data = try? JSONEncoder().encode(attachments) else { return nil }
+        return String(data: data, encoding: .utf8)
     }
 
     // MARK: - Private Helpers

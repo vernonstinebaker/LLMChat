@@ -21,6 +21,7 @@ final class MessageRecord {
     var toolCallId: String?
     var toolName: String?
     var toolCallsJSON: String?
+    var attachmentsJSON: String?
 
     init(
         id: UUID = UUID(),
@@ -34,7 +35,8 @@ final class MessageRecord {
         createdAt: Date = Date(),
         toolCallId: String? = nil,
         toolName: String? = nil,
-        toolCallsJSON: String? = nil
+        toolCallsJSON: String? = nil,
+        attachmentsJSON: String? = nil
     ) {
         self.id = id
         self.role = role
@@ -48,6 +50,7 @@ final class MessageRecord {
         self.toolCallId = toolCallId
         self.toolName = toolName
         self.toolCallsJSON = toolCallsJSON
+        self.attachmentsJSON = attachmentsJSON
     }
 
     // MARK: - Factory
@@ -56,6 +59,14 @@ final class MessageRecord {
         let toolCallsJSON: String? = if
             let toolCalls = message.toolCalls,
             let data = try? JSONEncoder().encode(toolCalls)
+        {
+            String(data: data, encoding: .utf8)
+        } else {
+            nil
+        }
+        let attachmentsJSON: String? = if
+            let attachments = message.attachments,
+            let data = try? JSONEncoder().encode(attachments)
         {
             String(data: data, encoding: .utf8)
         } else {
@@ -74,7 +85,8 @@ final class MessageRecord {
             createdAt: Date(),
             toolCallId: message.toolCallId,
             toolName: message.toolName,
-            toolCallsJSON: toolCallsJSON
+            toolCallsJSON: toolCallsJSON,
+            attachmentsJSON: attachmentsJSON
         )
     }
 
@@ -97,7 +109,17 @@ final class MessageRecord {
             reasoningContent: reasoningContent,
             toolCalls: decodedToolCalls,
             toolCallId: toolCallId,
-            toolName: toolName
+            toolName: toolName,
+            attachments: asAttachments
         )
+    }
+
+    var asAttachments: [MessageAttachment]? {
+        guard
+            let attachmentsJSON,
+            let data = attachmentsJSON.data(using: .utf8),
+            let decoded = try? JSONDecoder().decode([MessageAttachment].self, from: data),
+            !decoded.isEmpty else { return nil }
+        return decoded
     }
 }
