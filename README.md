@@ -1,52 +1,74 @@
 # LLMChat
 
-A standalone iOS chat application backed by LLMChatKit — a reusable Swift library for streaming
-conversations with any OpenAI-compatible LLM endpoint.
+A multi-platform (iOS + Mac) SwiftUI chat client backed by `LLMChatKit` — a reusable,
+UI-free Swift library for streaming conversations with OpenAI-compatible endpoints,
+Anthropic, and Gemini, including agent-style tool calling over MCP and local workspace
+tools.
 
 ## Architecture
 
 ```
 LLMChat/
-├── LLMChatKit/          Swift Package — pure library, no UIKit/SwiftUI dependency
+├── LLMChatKit/            Swift Package — pure Foundation + Swift Concurrency (no SwiftUI/UIKit)
 │   └── Sources/LLMChatKit/
-│       ├── Models/      ChatMessage, ModelInfo, ChatCompletionRequest, TokenCount
-│       ├── Providers/   ChatProvider protocol + OpenAICompatibleProvider
-│       └── ViewModels/  ChatViewModel, AssistantStreamState
-├── LLMChatApp/          iOS app target (SwiftUI)
-└── LLMChatTests/        Unit / Integration / UI test suites
+│       ├── Models/        ChatMessage, ChatCompletionRequest, Tool, JSONValue
+│       ├── Providers/     ChatProvider seam + OpenAI-compatible / Anthropic / Gemini SSE providers
+│       ├── Runtime/       ChatRuntime, AgentRuntime tool loop, ToolCatalog / ToolExecutor seams
+│       ├── MCP/           MCP client (HTTP + macOS stdio transports), tool catalog/executor bridges
+│       └── ViewModels/    ChatViewModel, AssistantStreamState (streaming + reasoning handling)
+├── LLMChatApp/            App target (SwiftUI, MVVM with @Observable)
+│   ├── AppState.swift     Config, providers, runtime composition, conversation lifecycle
+│   ├── Models/            SwiftData records, credential vault, workspace tools, project context
+│   ├── Services/          ConversationStore (SwiftData), KeychainStore (single-item vault)
+│   └── Views/             Chat, history/sidebar, model picker, settings, MCP management,
+│                          macOS inspector panes (Integrations / Parameters / Trace)
+├── LLMChatTests/          Unit / Integration / UI suites (iOS) + macOS unit/integration scheme
+└── project.yml            XcodeGen spec — the .xcodeproj is generated, never edited
 ```
 
-## Phases
+Key seams: `ChatProvider` (never pass concrete providers into views), `ChatRuntime` /
+`AgentRuntime` (orchestration), `ToolCatalog` / `ToolExecutor` (MCP + local workspace tools
+compose through these). See `AGENTS.md` for the full architecture rules.
 
-| Phase | Scope | Status |
-|-------|-------|--------|
-| 1 | LLMChatKit library — models, ChatProvider, OpenAICompatibleProvider, ChatViewModel | ✅ |
-| 2 | LLMChatApp shell — AppState, ChatView, SettingsView | ✅ |
-| 3 | Chat history persistence (Core Data / SwiftData) | Planned |
-| 4 | Direct cloud provider connections (OpenAI, Anthropic, Gemini) | Planned |
-| 5 | Client-side MCP tool execution | Planned |
+## Features
+
+- Three providers with SSE streaming, reasoning/thinking content, and structured tool calling
+- Agent loop (`AgentRuntime`) with external MCP tools (HTTP + stdio) and sandboxed local
+  workspace tools (`read_file`, `list_files`, `search_files`, `write_file`, `edit_file`)
+- SwiftData conversation history with per-conversation model, MCP activation, project context,
+  and tool toggles; API keys in a single keychain vault item (one unlock per launch)
+- macOS NavigationSplitView shell with inspector panes (Integrations / Parameters / Agent Trace),
+  code-aware rendering, collapsible thinking bubbles, live tool activity UI
 
 ## Development
 
 ```bash
-# Generate Xcode project
-xcodegen generate
+xcodegen generate          # after changing project.yml
 
-# Lint
+# Quality gates (see AGENTS.md for the full list)
 swiftlint --strict
-
-# Format check
 swiftformat --lint LLMChatKit/Sources LLMChatApp
 
-# Build + test
-xcodebuild test \
-  -project LLMChat.xcodeproj \
-  -scheme LLMChat \
+# iOS tests (unit + integration + UI)
+xcodebuild test -project LLMChat.xcodeproj -scheme LLMChat \
   -destination 'platform=iOS Simulator,name=iPhone 17 Pro Max'
+
+# macOS tests (unit + integration)
+xcodebuild test -project LLMChat.xcodeproj -scheme LLMChat-Mac \
+  -destination 'platform=macOS'
 ```
+
+## Roadmap
+
+`PLAN.md` is the authoritative, phase-by-phase execution checklist (with a progress ledger so
+any session can resume). Completed phases: LLMChatKit + providers, SwiftData history, cloud
+providers, MCP tool calling, macOS redesign, agent runtime, the PiChat borrow set (code-aware
+rendering, tool UX, trace view, project context, workspace tools), macOS test gates, and the
+iOS 27 SDK adoption.
 
 ## Requirements
 
-- Xcode 26+
-- iOS 26 simulator
-- An llmserverplus instance (or any OpenAI-compatible endpoint)
+- Xcode 27 / SDK 27 (iOS 27 + macOS 27 deployment targets)
+- XcodeGen (`xcodegen generate` builds the .xcodeproj from `project.yml`)
+- An llmserverplus instance (or any OpenAI-compatible endpoint) for OpenAI-compatible chats;
+  Anthropic / Gemini API keys for direct cloud providers

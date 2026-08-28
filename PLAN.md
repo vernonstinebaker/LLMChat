@@ -35,7 +35,7 @@ Liquid Glass design system).
 | 1–7 (era 1) | Kit, providers, MCP, runtime, macOS shell | done | `a0b19c6`..`f709807` |
 | 1–8 (era 2) | PiChat borrow: rendering, tool UX, trace, project context, workspace tools | done | `fe7dc50`..`fb7ee26` |
 | 9 | Land macOS test scheme, adopt iOS 27 SDK, wire Apple skills, refresh docs | done | `7e2318e` |
-| 10 | Hygiene: remove legacy MCPClientProvider, periphery clean, README refresh | pending | — |
+| 10 | Hygiene: remove legacy MCPClientProvider, periphery clean, README refresh | done | `cd0a59f` |
 | 11 | Per-conversation persisted chat parameters | pending | — |
 | 12 | Edit user message and resend | pending | — |
 | 13 | Regenerate any assistant turn + delete single message | pending | — |
@@ -182,34 +182,34 @@ Codex (`~/.codex/skills/`); OpenCode already discovers them via `~/.agents/skill
 **Borrow source:** internal debt list (llmserverplus "no dead code" rule).
 
 ### Goal
-- [ ] Delete the duplicated provider-level agent loop; make periphery clean; make README truthful.
+- [x] Delete the duplicated provider-level agent loop; make periphery clean; make README truthful.
 
 ### Read first
-- [ ] `LLMChatKit/Sources/LLMChatKit/Providers/MCPClientProvider.swift` and every reference to it
-- [ ] `LLMChatKit/Tests` (or `LLMChatTests/Unit/MCPClientProviderTests`) coverage of narrated repair
-- [ ] `AgentRuntimeTests` + `AgentRuntimeIntegrationTests` (must already cover the kept path)
-- [ ] `README.md`
+- [x] `LLMChatKit/Sources/LLMChatKit/Providers/MCPClientProvider.swift` and every reference to it
+- [x] `LLMChatKit/Tests` (or `LLMChatTests/Unit/MCPClientProviderTests`) coverage of narrated repair
+- [x] `AgentRuntimeTests` + `AgentRuntimeIntegrationTests` (must already cover the kept path)
+- [x] `README.md`
 
 ### Tests to add first
-- [ ] Verify narrated-repair behavior is covered by `AgentRuntimeTests` (add the missing cases from
+- [x] Verify narrated-repair behavior is covered by `AgentRuntimeTests` (add the missing cases from
       `MCPClientProviderTests` there first, red→green, before deleting anything).
 
 ### Known periphery findings (from phase 9 gate run — fix all in this phase)
-- [ ] `ChatView.swift:12-13` — assign-only `onShowConfiguration` / `onShowIntegrations`
-- [ ] `SettingsView.swift` — unused `import LLMChatKit`, unused `editingMCPServer`,
+- [x] `ChatView.swift:12-13` — assign-only `onShowConfiguration` / `onShowIntegrations`
+- [x] `SettingsView.swift` — unused `import LLMChatKit`, unused `editingMCPServer`,
       `upsertConfiguredMCPServer(_:)`, `removeConfiguredMCPServer(_:)`, `settingsServerRow(_:)`
       (SettingsView predates the MCP move into chat settings — likely most of the file is dead;
       audit before deleting)
-- [ ] `LLMChatKit/MCP/MCPClient.swift:288` — unused `JSONRPCNotification`
+- [x] `LLMChatKit/MCP/MCPClient.swift:288` — unused `JSONRPCNotification`
 
 ### Implementation steps
-- [ ] Port any test coverage unique to `MCPClientProviderTests` onto `AgentRuntime`.
-- [ ] Delete `MCPClientProvider.swift` + its tests; fix references.
-- [ ] Run `periphery scan`; fix all new warnings.
-- [ ] Rewrite README: architecture tree, feature list, gates, pointer to PLAN.md (phases 3–5 are long shipped).
+- [x] Port any test coverage unique to `MCPClientProviderTests` onto `AgentRuntime`.
+- [x] Delete `MCPClientProvider.swift` + its tests; fix references.
+- [x] Run `periphery scan`; fix all new warnings.
+- [x] Rewrite README: architecture tree, feature list, gates, pointer to PLAN.md (phases 3–5 are long shipped).
 
 ### Done when
-- [ ] No `MCPClientProvider` references remain; gates green; README matches reality.
+- [x] No `MCPClientProvider` references remain; gates green; README matches reality.
 
 **Commit:** `phase 10: remove legacy MCPClientProvider and refresh README`
 

@@ -1,4 +1,3 @@
-import LLMChatKit
 import SwiftUI
 
 struct SettingsView: View {
@@ -10,8 +9,6 @@ struct SettingsView: View {
     @State private var authToken: String = ""
     @State private var anthropicAPIKey: String = ""
     @State private var geminiAPIKey: String = ""
-    @State private var configuredMCPServers: [MCPServerConfig] = []
-    @State private var editingMCPServer: MCPServerConfig?
 
     var body: some View {
         #if os(macOS)
@@ -50,11 +47,6 @@ struct SettingsView: View {
             }
             .onChange(of: providerType) { _, _ in
                 applySettings()
-            }
-            .sheet(item: $editingMCPServer) { server in
-                MCPServerEditView(server: server) { saved in
-                    upsertConfiguredMCPServer(saved)
-                }
             }
         }
     #else
@@ -178,7 +170,6 @@ struct SettingsView: View {
         authToken = appState.config.authToken ?? ""
         anthropicAPIKey = appState.anthropicAPIKey
         geminiAPIKey = appState.geminiAPIKey
-        configuredMCPServers = appState.configuredMCPServers
     }
 
     private func applySettings() {
@@ -192,48 +183,6 @@ struct SettingsView: View {
         appState.anthropicAPIKey = anthropicAPIKey
         appState.geminiAPIKey = geminiAPIKey
         appState.rebuildProvider()
-    }
-
-    private func upsertConfiguredMCPServer(_ server: MCPServerConfig) {
-        if let index = configuredMCPServers.firstIndex(where: { $0.id == server.id }) {
-            configuredMCPServers[index] = server
-        } else {
-            configuredMCPServers.append(server)
-        }
-        appState.updateConfiguredMCPServers(configuredMCPServers)
-    }
-
-    private func removeConfiguredMCPServer(_ server: MCPServerConfig) {
-        configuredMCPServers.removeAll { $0.id == server.id }
-        appState.updateConfiguredMCPServers(configuredMCPServers)
-    }
-
-    private func settingsServerRow(_ server: MCPServerConfig) -> some View {
-        HStack(spacing: 10) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(server.label.isEmpty ? "Untitled" : server.label)
-                    .font(.subheadline)
-                    .foregroundStyle(.primary)
-                Text(server.transportType == .http ? server.url : server.command)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
-
-            Spacer(minLength: 8)
-
-            Text(server.transportType.displayName)
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 6)
-                .padding(.vertical, 2)
-                .background(Color.secondary.opacity(0.08), in: Capsule())
-
-            Image(systemName: "chevron.right")
-                .font(.caption2)
-                .foregroundStyle(.tertiary)
-        }
-        .padding(.vertical, 4)
     }
 
     private func applyAndDismiss() {

@@ -97,13 +97,21 @@ xcodebuild test \
   -scheme LLMChat-Mac \
   -destination 'platform=macOS'
 # periphery: periphery's own build-for-testing breaks under Xcode 27's module
-# scanner — build once ourselves, then scan the index store
+# scanner — build both platform indexes ourselves, then scan their union.
+# A single-platform index flags the other platform's #if-gated code as unused.
 xcodebuild build-for-testing \
   -project LLMChat.xcodeproj \
   -scheme LLMChat \
   -destination 'platform=iOS Simulator,name=iPhone 17 Pro Max' \
   -derivedDataPath /tmp/llmchat-dd COMPILER_INDEX_STORE_ENABLE="YES"
-periphery scan --skip-build --index-store-path /tmp/llmchat-dd/Index.noindex/DataStore
+xcodebuild build-for-testing \
+  -project LLMChat.xcodeproj \
+  -scheme LLMChat-Mac \
+  -destination 'platform=macOS' \
+  -derivedDataPath /tmp/llmchat-mac-dd COMPILER_INDEX_STORE_ENABLE="YES"
+periphery scan --skip-build \
+  --index-store-path /tmp/llmchat-dd/Index.noindex/DataStore \
+  --index-store-path /tmp/llmchat-mac-dd/Index.noindex/DataStore
 ```
 If the named simulator does not exist on the machine, pick an available iPhone sim from
 `xcrun simctl list devices available` and note the substitution. Run focused tests first,

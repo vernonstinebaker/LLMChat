@@ -308,6 +308,27 @@ final class AgentRuntimeTests: XCTestCase {
         XCTAssertTrue(content.contains("It is Sunny"))
     }
 
+    func testUnknownToolCallCompletesWithErrorMessageResult() async throws {
+        let unknownCall = makeToolCall(id: "call_1", name: "unknown_tool")
+        let provider = MockProvider(steps: [
+            .chunks([ChatStreamChunk(toolCalls: [unknownCall], finishReason: "tool_calls")]),
+            .chunks([ChatStreamChunk(deltaContent: "done")])
+        ])
+        let executor = MockToolExecutor(resultsByName: [:])
+        let runtime = AgentRuntime(
+            base: provider,
+            toolCatalog: MockToolCatalog(tools: [makeTool(name: "different_tool")]),
+            toolExecutor: executor,
+            maxIterations: 3
+        )
+
+        let events = try await collectEvents(from: runtime)
+
+        XCTAssertTrue(events.contains(.toolResult(unknownCall, #"{"error":"Unhandled tool: unknown_tool"}"#)))
+        XCTAssertTrue(events.contains(.contentDelta("done")))
+        XCTAssertEqual(provider.callCount, 2)
+    }
+
     func testPassesThroughDirectAnswerWhenNoToolCallIsRequested() async throws {
         let tool = makeTool(name: "get_weather")
         let provider = MockProvider(steps: [

@@ -101,12 +101,7 @@ struct ContentView: View {
             } detail: {
                 ChatView(
                     viewModel: appState.chatViewModel,
-                    onNewConversation: { appState.newConversation() },
-                    onShowConfiguration: { showInspector.toggle() },
-                    onShowIntegrations: {
-                        inspectorPane = .integrations
-                        showInspector = true
-                    }
+                    onNewConversation: { appState.newConversation() }
                 )
             }
             .navigationSplitViewStyle(.balanced)

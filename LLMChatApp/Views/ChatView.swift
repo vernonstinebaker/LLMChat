@@ -9,8 +9,6 @@ struct ChatView: View {
     var onShowHistory: (() -> Void)?
     var onShowSettings: (() -> Void)?
     var onShowChatSettings: (() -> Void)?
-    var onShowConfiguration: (() -> Void)?
-    var onShowIntegrations: (() -> Void)?
 
     #if !os(macOS)
         @State var showModelPicker = false
