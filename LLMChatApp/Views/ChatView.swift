@@ -14,6 +14,7 @@ struct ChatView: View {
         @State var showModelPicker = false
     #endif
     @State private var editingMessage: ChatMessage?
+    @State private var pendingDeleteMessage: ChatMessage?
 
     var body: some View {
         #if os(macOS)
@@ -40,6 +41,32 @@ struct ChatView: View {
                             content: content,
                             runtime: appState.makeChatRuntime()
                         )
+                    }
+                }
+                .confirmationDialog(
+                    "Delete this message?",
+                    isPresented: Binding(
+                        get: { pendingDeleteMessage != nil },
+                        set: {
+                            if !$0 {
+                                pendingDeleteMessage = nil
+                            }
+                        }
+                    ),
+                    titleVisibility: .visible
+                ) {
+                    Button("Delete", role: .destructive) {
+                        if let message = pendingDeleteMessage {
+                            viewModel.deleteMessage(id: message.id)
+                        }
+                        pendingDeleteMessage = nil
+                    }
+                    Button("Cancel", role: .cancel) { pendingDeleteMessage = nil }
+                } message: {
+                    if pendingDeleteMessage?.toolCalls != nil {
+                        Text("Its tool results will be removed too.")
+                    } else if pendingDeleteMessage?.role == "tool" {
+                        Text("The tool call that produced it will be removed too.")
                     }
                 }
         }
@@ -86,6 +113,32 @@ struct ChatView: View {
                     )
                 }
             }
+            .confirmationDialog(
+                "Delete this message?",
+                isPresented: Binding(
+                    get: { pendingDeleteMessage != nil },
+                    set: {
+                        if !$0 {
+                            pendingDeleteMessage = nil
+                        }
+                    }
+                ),
+                titleVisibility: .visible
+            ) {
+                Button("Delete", role: .destructive) {
+                    if let message = pendingDeleteMessage {
+                        viewModel.deleteMessage(id: message.id)
+                    }
+                    pendingDeleteMessage = nil
+                }
+                Button("Cancel", role: .cancel) { pendingDeleteMessage = nil }
+            } message: {
+                if pendingDeleteMessage?.toolCalls != nil {
+                    Text("Its tool results will be removed too.")
+                } else if pendingDeleteMessage?.role == "tool" {
+                    Text("The tool call that produced it will be removed too.")
+                }
+            }
         }
     #endif
 
@@ -103,7 +156,8 @@ struct ChatView: View {
                             onRetry: message.role == "assistant" && !viewModel.isStreaming
                                 ? { retryMessage(message) } : nil,
                             onEdit: message.role == "user" && !viewModel.isStreaming
-                                ? { editingMessage = message } : nil
+                                ? { editingMessage = message } : nil,
+                            onDelete: viewModel.isStreaming ? nil : { pendingDeleteMessage = message }
                         )
                         .id(message.id)
                         .transition(.identity)
@@ -282,14 +336,7 @@ struct ChatView: View {
     }
 
     private func retryMessage(_ message: ChatMessage) {
-        guard let index = viewModel.messages.firstIndex(where: { $0.id == message.id }) else { return }
-        // Remove the assistant message and all subsequent messages
-        viewModel.messages.removeSubrange(index...)
-        // Re-send using the last user message as input
-        if let lastUser = viewModel.messages.last(where: { $0.role == "user" }) {
-            viewModel.inputText = lastUser.content
-            viewModel.send(runtime: appState.makeChatRuntime())
-        }
+        viewModel.regenerateAssistantMessage(id: message.id, runtime: appState.makeChatRuntime())
     }
 
     private func refreshModels() {

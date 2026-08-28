@@ -321,6 +321,121 @@ final class ChatViewModelUnitTests: XCTestCase {
         XCTAssertEqual(assistant?.reasoningContent, "Thinking...")
     }
 
+    // MARK: - Regenerate Assistant Turn
+
+    func testRegenerateTruncatesToNearestUserMessageAndResends() async throws {
+        let vm = makeVM()
+        vm.inputText = "q1"
+        vm.send(provider: MockProvider(events: [ChatStreamChunk(deltaContent: "a1")]))
+        try await waitForNotStreaming(vm)
+        vm.inputText = "q2"
+        vm.send(provider: MockProvider(events: [ChatStreamChunk(deltaContent: "a2")]))
+        try await waitForNotStreaming(vm)
+
+        let firstAssistant = try XCTUnwrap(vm.messages.first(where: { $0.role == "assistant" }))
+        let recorder = RequestRecorder()
+        vm.regenerateAssistantMessage(
+            id: firstAssistant.id,
+            runtime: MockRuntime(events: [.contentDelta("regenerated a1")], onStream: recorder.record)
+        )
+        try await waitForNotStreaming(vm)
+
+        XCTAssertEqual(vm.messages.count, 2)
+        XCTAssertEqual(vm.messages[0].content, "q1")
+        XCTAssertEqual(vm.messages[1].content, "regenerated a1")
+
+        let request = try XCTUnwrap(recorder.lastRequest)
+        XCTAssertEqual(request.messages.last?.content, "q1")
+    }
+
+    func testRegenerateIgnoresUnknownOrNonAssistantID() async throws {
+        let vm = makeVM()
+        vm.inputText = "q1"
+        vm.send(provider: MockProvider(events: [ChatStreamChunk(deltaContent: "a1")]))
+        try await waitForNotStreaming(vm)
+        let snapshot = vm.messages
+
+        vm.regenerateAssistantMessage(id: UUID(), runtime: MockRuntime(events: []))
+        let userMessage = try XCTUnwrap(vm.messages.first)
+        vm.regenerateAssistantMessage(id: userMessage.id, runtime: MockRuntime(events: []))
+
+        XCTAssertEqual(vm.messages.map(\.id), snapshot.map(\.id))
+    }
+
+    // MARK: - Delete Message
+
+    func testDeletePlainAssistantRemovesOnlyThatMessage() async throws {
+        let vm = makeVM()
+        vm.inputText = "q1"
+        vm.send(provider: MockProvider(events: [ChatStreamChunk(deltaContent: "a1")]))
+        try await waitForNotStreaming(vm)
+
+        let assistant = try XCTUnwrap(vm.messages.first(where: { $0.role == "assistant" }))
+        vm.deleteMessage(id: assistant.id)
+
+        XCTAssertEqual(vm.messages.count, 1)
+        XCTAssertEqual(vm.messages.first?.role, "user")
+    }
+
+    func testDeleteAssistantWithToolCallsAlsoDeletesToolResults() async throws {
+        let vm = makeVM()
+        vm.inputText = "q1"
+        vm.send(provider: MockProvider(events: [ChatStreamChunk(deltaContent: "a1")]))
+        try await waitForNotStreaming(vm)
+        let firstUser = try XCTUnwrap(vm.messages.first)
+
+        let toolCall = ToolCall(id: "call_1", name: "get_weather", argumentsJSON: "{}")
+        let assistant = ChatMessage(
+            role: "assistant",
+            content: "",
+            toolCalls: [toolCall]
+        )
+        let toolResult = ChatMessage(role: "tool", content: "Sunny", toolCallId: "call_1", toolName: "get_weather")
+        vm.messages = [firstUser, assistant, toolResult]
+
+        vm.deleteMessage(id: assistant.id)
+
+        XCTAssertEqual(vm.messages.count, 1)
+        XCTAssertEqual(vm.messages.first?.role, "user")
+    }
+
+    func testDeleteToolResultAlsoDeletesItsAssistantToolCall() async throws {
+        let vm = makeVM()
+        vm.inputText = "q1"
+        vm.send(provider: MockProvider(events: [ChatStreamChunk(deltaContent: "a1")]))
+        try await waitForNotStreaming(vm)
+        let firstUser = try XCTUnwrap(vm.messages.first)
+
+        let toolCall = ToolCall(id: "call_1", name: "get_weather", argumentsJSON: "{}")
+        let assistant = ChatMessage(
+            role: "assistant",
+            content: "",
+            toolCalls: [toolCall]
+        )
+        let toolResult = ChatMessage(role: "tool", content: "Sunny", toolCallId: "call_1", toolName: "get_weather")
+        vm.messages = [firstUser, assistant, toolResult]
+
+        vm.deleteMessage(id: toolResult.id)
+
+        XCTAssertEqual(vm.messages.count, 1)
+        XCTAssertEqual(vm.messages.first?.role, "user")
+    }
+
+    func testDeleteIsNoOpWhileStreaming() async throws {
+        let vm = makeVM()
+        vm.inputText = "Hi"
+        vm.send(provider: MockProvider(events: [ChatStreamChunk(deltaContent: "Hello")]))
+        try await waitForNotStreaming(vm)
+        vm.inputText = "again"
+        vm.send(provider: MockProvider(events: [ChatStreamChunk(deltaContent: "working")]))
+        XCTAssertTrue(vm.isStreaming)
+
+        let assistant = try XCTUnwrap(vm.messages.last)
+        vm.deleteMessage(id: assistant.id)
+
+        XCTAssertTrue(vm.messages.contains(where: { $0.id == assistant.id }))
+    }
+
     // MARK: - Edit User Message
 
     func testEditUserMessageTruncatesAndResends() async throws {

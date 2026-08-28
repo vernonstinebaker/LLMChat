@@ -115,6 +115,50 @@ public final class ChatViewModel {
         send(runtime: runtime)
     }
 
+    /// Drop everything from the nearest preceding user turn through `id` and
+    /// resend that turn using `runtime`.
+    public func regenerateAssistantMessage(id: UUID, runtime: any ChatRuntime) {
+        guard !isStreaming else { return }
+        guard
+            let index = messages.firstIndex(where: { $0.id == id }),
+            messages[index].role == "assistant" else { return }
+        guard let userIdx = messages[..<index].lastIndex(where: { $0.role == "user" }) else { return }
+
+        let userContent = messages[userIdx].content
+        messages.removeSubrange(userIdx...)
+        inputText = userContent
+        send(runtime: runtime)
+    }
+
+    /// Remove a single message. Deleting an assistant tool-call message also
+    /// deletes its tool results, and deleting a tool result also deletes its
+    /// assistant tool-call message, so the transcript never holds orphans.
+    public func deleteMessage(id: UUID) {
+        guard !isStreaming else { return }
+        guard let index = messages.firstIndex(where: { $0.id == id }) else { return }
+
+        var range = index ..< messages.index(after: index)
+        if messages[index].role == "assistant", messages[index].toolCalls != nil {
+            var cursor = messages.index(after: index)
+            while cursor < messages.endIndex, messages[cursor].role == "tool" {
+                range = range.lowerBound ..< messages.index(after: cursor)
+                cursor = messages.index(after: cursor)
+            }
+        } else if messages[index].role == "tool" {
+            var cursor = index
+            while cursor > messages.startIndex {
+                let previous = messages.index(before: cursor)
+                if messages[previous].role == "assistant", messages[previous].toolCalls != nil {
+                    range = previous ..< range.upperBound
+                    cursor = previous
+                } else {
+                    break
+                }
+            }
+        }
+        messages.removeSubrange(range)
+    }
+
     /// Send the current `inputText` using `runtime` and stream the reply.
     public func send(runtime: any ChatRuntime) {
         guard

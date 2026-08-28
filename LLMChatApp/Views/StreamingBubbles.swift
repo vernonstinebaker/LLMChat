@@ -146,6 +146,7 @@ struct FinalMessageBubble: View {
     let message: ChatMessage
     var onRetry: (() -> Void)?
     var onEdit: (() -> Void)?
+    var onDelete: (() -> Void)?
 
     private var assistantDisplay: (reasoning: String?, response: String) {
         if let reasoning = message.reasoningContent {
@@ -251,6 +252,14 @@ struct FinalMessageBubble: View {
                     }
                     .accessibilityIdentifier("chat.editMessage")
                 }
+            }
+            if let delete = onDelete {
+                Button {
+                    delete()
+                } label: {
+                    Label("Delete", systemImage: "trash")
+                }
+                .accessibilityIdentifier("chat.deleteMessage")
             }
         }
         .accessibilityElement(children: .contain)

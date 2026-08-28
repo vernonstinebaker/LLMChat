@@ -38,7 +38,7 @@ Liquid Glass design system).
 | 10 | Hygiene: remove legacy MCPClientProvider, periphery clean, README refresh | done | `cd0a59f` |
 | 11 | Per-conversation persisted chat parameters | done | `266e957` |
 | 12 | Edit user message and resend | done | 18d6713 |
-| 13 | Regenerate any assistant turn + delete single message | pending | — |
+| 13 | Regenerate any assistant turn + delete single message | done | c220a38 |
 | 14 | Conversation export and import | pending | — |
 | 15 | Search: in-transcript + message-content search | pending | — |
 | 16 | Pin conversations and sort options | pending | — |
@@ -279,25 +279,25 @@ Codex (`~/.codex/skills/`); OpenCode already discovers them via `~/.agents/skill
 ## Phase 13: Regenerate Any Assistant Turn + Delete Single Message
 
 ### Goal
-- [ ] "Regenerate" works from any assistant bubble (not just the last): truncate back to the
+- [x] "Regenerate" works from any assistant bubble (not just the last): truncate back to the
       nearest preceding user message and resend. "Delete" removes a single message pair-safely.
 
 ### Read first
-- [ ] Current `retryMessage` implementation in `ChatViewModel`
-- [ ] `MessageRecord`/`ConversationStore` deletion paths
+- [x] Current `retryMessage` implementation in `ChatViewModel`
+- [x] `MessageRecord`/`ConversationStore` deletion paths
 
 ### Tests to add first
-- [ ] ViewModel tests: regenerate from mid-conversation assistant message truncates to nearest preceding user message and resends.
-- [ ] Pairing tests: deleting an assistant tool-call message also deletes its tool result (and vice versa); deleting a plain message touches nothing else.
-- [ ] Integration test: regenerated answer replaces old content in persistence; UI test: menu items on any bubble.
+- [x] ViewModel tests: regenerate from mid-conversation assistant message truncates to nearest preceding user message and resends.
+- [x] Pairing tests: deleting an assistant tool-call message also deletes its tool result (and vice versa); deleting a plain message touches nothing else.
+- [x] Integration test: regenerated answer replaces old content in persistence; UI test: menu items on any bubble.
 
 ### Implementation steps
-- [ ] Generalize `retryMessage` to take a target message id; keep last-message regenerate as a special case.
-- [ ] Add delete with confirmation; disable both affordances while streaming.
-- [ ] Keep token counts consistent (recount or clear counts for replaced messages).
+- [x] Generalize `retryMessage` to take a target message id; keep last-message regenerate as a special case.
+- [x] Add delete with confirmation; disable both affordances while streaming.
+- [x] Keep token counts consistent (recount or clear counts for replaced messages).
 
 ### Done when
-- [ ] Both operations are pair-safe, persistence-correct, and streaming-safe.
+- [x] Both operations are pair-safe, persistence-correct, and streaming-safe.
 
 **Commit:** `phase 13: regenerate any turn and delete single messages`
 
