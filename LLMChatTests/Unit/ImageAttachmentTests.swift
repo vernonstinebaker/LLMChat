@@ -173,3 +173,37 @@ final class GeminiImageEncodingTests: XCTestCase {
         return chunks
     }
 }
+
+// MARK: - Text File Inliner Tests
+
+final class TextFileInlinerTests: XCTestCase {
+    func testInlineAppendsFencedBlockWithFilename() {
+        let result = TextFileInliner.inline(
+            filename: "main.swift",
+            content: "print(42)",
+            into: "What does this do?"
+        )
+        XCTAssertTrue(result.hasPrefix("What does this do?\n\n```swift\nprint(42)\n```"))
+    }
+
+    func testInlineTruncatesLongContent() {
+        let result = TextFileInliner.inline(
+            filename: "big.txt",
+            content: String(repeating: "x", count: 500),
+            into: "check",
+            maxContentCharacters: 100
+        )
+        XCTAssertTrue(result.contains("… [truncated"))
+        XCTAssertLessThan(result.count, 300)
+    }
+
+    func testLanguageHintFromKnownExtension() {
+        XCTAssertEqual(TextFileInliner.languageHint(for: "script.py"), "python")
+        XCTAssertEqual(TextFileInliner.languageHint(for: "noextension"), "")
+    }
+
+    func testInlineIntoEmptyDraft() {
+        let result = TextFileInliner.inline(filename: "notes.md", content: "hello", into: "")
+        XCTAssertTrue(result.hasPrefix("Attached `notes.md`:\n\n```markdown\nhello\n```"))
+    }
+}

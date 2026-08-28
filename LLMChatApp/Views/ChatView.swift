@@ -1,6 +1,7 @@
 import LLMChatKit
 import PhotosUI
 import SwiftUI
+import UniformTypeIdentifiers
 
 @MainActor
 struct ChatView: View {
@@ -17,6 +18,7 @@ struct ChatView: View {
     @State private var editingMessage: ChatMessage?
     @State private var pendingDeleteMessage: ChatMessage?
     @State private var pendingPhotoItems: [PhotosPickerItem] = []
+    @State private var showFilePicker = false
     @State private var transcriptSearchText = ""
     @State private var currentMatchIndex = 0
 
@@ -59,6 +61,15 @@ struct ChatView: View {
                 .onChange(of: pendingPhotoItems) { _, _ in
                     importPendingPhotos()
                 }
+                .fileImporter(
+                    isPresented: $showFilePicker,
+                    allowedContentTypes: [.text, .json, .yaml],
+                    allowsMultipleSelection: true
+                ) { result in
+                    if case let .success(urls) = result {
+                        importTextFiles(urls)
+                    }
+                }
         #else
             iosChatBody
                 .persistsChatParameters(appState, viewModel)
@@ -77,6 +88,15 @@ struct ChatView: View {
                 }
                 .onChange(of: pendingPhotoItems) { _, _ in
                     importPendingPhotos()
+                }
+                .fileImporter(
+                    isPresented: $showFilePicker,
+                    allowedContentTypes: [.text, .json, .yaml],
+                    allowsMultipleSelection: true
+                ) { result in
+                    if case let .success(urls) = result {
+                        importTextFiles(urls)
+                    }
                 }
         #endif
     }
@@ -279,39 +299,6 @@ struct ChatView: View {
         }
     }
 
-    private var emptyChatView: some View {
-        ContentUnavailableView(
-            "Start a Conversation",
-            systemImage: "bubble.left.and.bubble.right",
-            description: Text("Select a model and send a message")
-        )
-        .padding(.vertical, 90)
-        .accessibilityIdentifier("chat.emptyState")
-    }
-
-    private func shouldAnchorToTop(_ message: ChatMessage) -> Bool {
-        guard message.role == "assistant" else { return false }
-        if let reasoning = message.reasoningContent, !reasoning.isEmpty {
-            return true
-        }
-        return ThinkingContentExtractor.extract(from: message.content).hasThinking
-    }
-
-    private func scrollToLastMessage(proxy: ScrollViewProxy) {
-        withAnimation {
-            if let last = viewModel.messages.last {
-                proxy.scrollTo(
-                    last.id,
-                    anchor: shouldAnchorToTop(last) ? .top : .bottom
-                )
-            }
-        }
-    }
-
-    private func scrollToStreaming(proxy: ScrollViewProxy) {
-        withAnimation { proxy.scrollTo("streaming", anchor: .bottom) }
-    }
-
     private var inputArea: some View {
         VStack(spacing: 10) {
             if let error = viewModel.lastError, !error.isEmpty {
@@ -354,6 +341,17 @@ struct ChatView: View {
                 .buttonStyle(.plain)
                 .help("Attach images")
                 .accessibilityIdentifier("chat.attachPhoto")
+
+                Button {
+                    showFilePicker = true
+                } label: {
+                    Image(systemName: "doc.badge.plus")
+                        .font(.body)
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+                .help("Attach a text file")
+                .accessibilityIdentifier("chat.attachFile")
 
                 TextField("Send a message to the model…", text: $viewModel.inputText, axis: .vertical)
                     .textFieldStyle(.plain)
@@ -406,25 +404,42 @@ struct ChatView: View {
             && !viewModel.selectedModel.isEmpty
             && !viewModel.isStreaming
     }
+}
 
-    private func sendOrStop() {
-        if viewModel.isStreaming {
-            viewModel.stop()
-        } else {
-            guard canSend else { return }
-            viewModel.send(runtime: appState.makeChatRuntime())
+// MARK: - Empty State & Scrolling
+
+extension ChatView {
+    private var emptyChatView: some View {
+        ContentUnavailableView(
+            "Start a Conversation",
+            systemImage: "bubble.left.and.bubble.right",
+            description: Text("Select a model and send a message")
+        )
+        .padding(.vertical, 90)
+        .accessibilityIdentifier("chat.emptyState")
+    }
+
+    private func shouldAnchorToTop(_ message: ChatMessage) -> Bool {
+        guard message.role == "assistant" else { return false }
+        if let reasoning = message.reasoningContent, !reasoning.isEmpty {
+            return true
+        }
+        return ThinkingContentExtractor.extract(from: message.content).hasThinking
+    }
+
+    private func scrollToLastMessage(proxy: ScrollViewProxy) {
+        withAnimation {
+            if let last = viewModel.messages.last {
+                proxy.scrollTo(
+                    last.id,
+                    anchor: shouldAnchorToTop(last) ? .top : .bottom
+                )
+            }
         }
     }
 
-    private func retryMessage(_ message: ChatMessage) {
-        viewModel.regenerateAssistantMessage(id: message.id, runtime: appState.makeChatRuntime())
-    }
-
-    private func refreshModels() {
-        Task {
-            await appState.loadModels()
-            viewModel.loadModels(from: appState.availableModels)
-        }
+    private func scrollToStreaming(proxy: ScrollViewProxy) {
+        withAnimation { proxy.scrollTo("streaming", anchor: .bottom) }
     }
 }
 
@@ -534,6 +549,23 @@ extension ChatView {
         .accessibilityIdentifier("chat.searchStatus")
     }
 
+    private func importTextFiles(_ urls: [URL]) {
+        for url in urls {
+            let secured = url.startAccessingSecurityScopedResource()
+            defer {
+                if secured {
+                    url.stopAccessingSecurityScopedResource()
+                }
+            }
+            guard let content = try? String(contentsOf: url, encoding: .utf8) else { continue }
+            viewModel.inputText = TextFileInliner.inline(
+                filename: url.lastPathComponent,
+                content: content,
+                into: viewModel.inputText
+            )
+        }
+    }
+
     private func importPendingPhotos() {
         guard !pendingPhotoItems.isEmpty else { return }
         let items = pendingPhotoItems
@@ -561,5 +593,29 @@ extension ChatView {
         guard !searchMatches.isEmpty else { return }
         let count = searchMatches.count
         currentMatchIndex = (currentMatchIndex + direction + count) % count
+    }
+}
+
+// MARK: - Send Actions
+
+extension ChatView {
+    private func sendOrStop() {
+        if viewModel.isStreaming {
+            viewModel.stop()
+        } else {
+            guard canSend else { return }
+            viewModel.send(runtime: appState.makeChatRuntime())
+        }
+    }
+
+    private func retryMessage(_ message: ChatMessage) {
+        viewModel.regenerateAssistantMessage(id: message.id, runtime: appState.makeChatRuntime())
+    }
+
+    private func refreshModels() {
+        Task {
+            await appState.loadModels()
+            viewModel.loadModels(from: appState.availableModels)
+        }
     }
 }

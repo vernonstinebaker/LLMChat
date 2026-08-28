@@ -45,7 +45,7 @@ Liquid Glass design system).
 | 17 | Token estimator + context-window badge | done | 6154b1a |
 | 18 | Usage statistics + cost estimation | done | c83c701 |
 | 19 | Image attachments (vision) | done | 243f7e1 |
-| 20 | Text file attachments | pending | — |
+| 20 | Text file attachments | done | bab1f99 |
 | 21 | Prompt library | pending | — |
 | 22 | Approval gate for mutating workspace tools | pending | — |
 | 23 | Model catalog refresh + provider health + startup auto-correct | pending | — |
@@ -475,23 +475,23 @@ Codex (`~/.codex/skills/`); OpenCode already discovers them via `~/.agents/skill
 ## Phase 20: Text File Attachments
 
 ### Goal
-- [ ] Attach text/code files to a user message; contents are inlined into the prompt with size
+- [x] Attach text/code files to a user message; contents are inlined into the prompt with size
       caps and truncation markers.
 
 ### Read first
-- [ ] Phase 19 attachment model (reuse or sibling-type decision)
-- [ ] Security-relevant file access patterns (security-scoped bookmarks) used by `ProjectAttachmentButton`
+- [x] Phase 19 attachment model (reuse or sibling-type decision)
+- [x] Security-relevant file access patterns (security-scoped bookmarks) used by `ProjectAttachmentButton`
 
 ### Tests to add first
-- [ ] Extraction tests: text detection, encoding fallback, size cap, truncation marker format.
-- [ ] Request tests: attached file content appears in the outgoing prompt exactly once.
+- [x] Extraction tests: text detection, encoding fallback, size cap, truncation marker format.
+- [x] Request tests: attached file content appears in the outgoing prompt exactly once.
 
 ### Implementation steps
-- [ ] Composer attach (files); drag-and-drop on macOS; chips above composer; remove affordance.
-- [ ] Inline format: fenced block per file with filename header; cap per-file and per-message totals.
+- [x] Composer attach (files); drag-and-drop on macOS; chips above composer; remove affordance.
+- [x] Inline format: fenced block per file with filename header; cap per-file and per-message totals.
 
 ### Done when
-- [ ] Multi-file attach → send → transcript + persistence correct; oversized files rejected with clear errors.
+- [x] Multi-file attach → send → transcript + persistence correct; oversized files rejected with clear errors.
 
 **Commit:** `phase 20: add text file attachments`
 
