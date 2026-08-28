@@ -53,6 +53,25 @@ public final class ChatViewModel {
 
     public init() {}
 
+    /// Calibrated estimate of the tokens the next request would spend:
+    /// system prompt plus the full transcript plus the pending draft.
+    public var estimatedContextTokens: Int {
+        var texts: [String] = []
+        if !systemPrompt.isEmpty {
+            texts.append(systemPrompt)
+        }
+        for message in messages {
+            texts.append(message.content)
+            if let reasoning = message.reasoningContent {
+                texts.append(reasoning)
+            }
+        }
+        if !inputText.isEmpty {
+            texts.append(inputText)
+        }
+        return TokenEstimator.estimate(texts)
+    }
+
     /// Restores the chat parameters to their defaults (used when switching to
     /// a conversation that has no persisted parameter overrides).
     public func resetChatParameters() {

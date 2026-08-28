@@ -44,6 +44,11 @@ import SwiftUI
             HStack(spacing: 10) {
                 modelSelectorBar
 
+                ContextUsageBadge(
+                    usedTokens: viewModel.estimatedContextTokens,
+                    windowTokens: appState.windowTokens(for: viewModel.selectedModel)
+                )
+
                 Spacer(minLength: 0)
 
                 composerActionButton(

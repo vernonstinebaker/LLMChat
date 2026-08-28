@@ -293,6 +293,7 @@ final class AppState {
         applyUITestWorkspaceOverridesIfNeeded()
 
         loadConversationSortOrder()
+        loadContextWindowResolver()
 
         // Load keychain-backed keys after init properties are set.
         if !isTesting {
@@ -302,6 +303,15 @@ final class AppState {
     }
 
     static let conversationSortDefaultsKey = "llmchat_conversation_sort"
+
+    var contextWindowResolver: ContextWindowResolver = .init() {
+        didSet {
+            guard contextWindowResolver != oldValue else { return }
+            if let data = try? JSONEncoder().encode(contextWindowResolver), !data.isEmpty {
+                UserDefaults.standard.set(data, forKey: Self.contextWindowResolverDefaultsKey)
+            }
+        }
+    }
 
     var conversationSortOrder: ConversationSortOrder = .recentlyUpdated {
         didSet {
@@ -417,17 +427,6 @@ final class AppState {
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         conversationStore.setTitle(trimmed, for: conversation)
-    }
-
-    private func draftConversation() -> ConversationRecord? {
-        conversationStore.conversations.first {
-            $0.title == "New Conversation" && $0.messages.isEmpty
-        }
-    }
-
-    private var currentConversation: ConversationRecord? {
-        guard let id = currentConversationID else { return nil }
-        return conversationStore.conversations.first(where: { $0.id == id })
     }
 
     private func uniqueServerIDs(_ ids: [UUID]) -> [UUID] {
@@ -668,4 +667,19 @@ private extension AppState {
 
 private struct ModelListResponse: Decodable {
     let data: [ModelInfo]
+}
+
+// MARK: - Conversation Helpers
+
+extension AppState {
+    private func draftConversation() -> ConversationRecord? {
+        conversationStore.conversations.first {
+            $0.title == "New Conversation" && $0.messages.isEmpty
+        }
+    }
+
+    private var currentConversation: ConversationRecord? {
+        guard let id = currentConversationID else { return nil }
+        return conversationStore.conversations.first(where: { $0.id == id })
+    }
 }

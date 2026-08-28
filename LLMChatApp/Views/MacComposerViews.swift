@@ -29,6 +29,11 @@ import SwiftUI
                     .foregroundStyle(.secondary)
                 }
 
+                ContextUsageBadge(
+                    usedTokens: viewModel.estimatedContextTokens,
+                    windowTokens: appState.windowTokens(for: viewModel.selectedModel)
+                )
+
                 Spacer(minLength: 12)
 
                 Label(

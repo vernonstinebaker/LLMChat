@@ -42,7 +42,7 @@ Liquid Glass design system).
 | 14 | Conversation export and import | done | 478e217 |
 | 15 | Search: in-transcript + message-content search | done | 0c4167b |
 | 16 | Pin conversations and sort options | done | 9fd90e6 |
-| 17 | Token estimator + context-window badge | pending | — |
+| 17 | Token estimator + context-window badge | done | 6154b1a |
 | 18 | Usage statistics + cost estimation | pending | — |
 | 19 | Image attachments (vision) | pending | — |
 | 20 | Text file attachments | pending | — |
@@ -387,27 +387,27 @@ Codex (`~/.codex/skills/`); OpenCode already discovers them via `~/.agents/skill
 **Borrow source:** PiChat `ContextBudget.swift`, `AgentChatView.swift` token badge, learned window.
 
 ### Goal
-- [ ] Show live context usage (used / window) in the composer, turning orange >80% and red
+- [x] Show live context usage (used / window) in the composer, turning orange >80% and red
       >95%, with a per-model context window and learning the true window from server errors.
 
 ### Read first
-- [ ] `ChatUsage` + where usage chunks land in `ChatViewModel`
-- [ ] PiChat `Tool/ContextBudget.swift` and `AgentViewModel` `learnedContextWindow`
-- [ ] Error surfacing path (`ProviderError`, error banner)
+- [x] `ChatUsage` + where usage chunks land in `ChatViewModel`
+- [x] PiChat `Tool/ContextBudget.swift` and `AgentViewModel` `learnedContextWindow`
+- [x] Error surfacing path (`ProviderError`, error banner)
 
 ### Tests to add first
-- [ ] Kit unit tests: calibrated char-based estimator (empty, code-heavy, CJK-heavy, boundary values).
-- [ ] Window resolution: model-name family heuristics → user override → server-learned precedence.
-- [ ] Error-parse tests: recognized "context length exceeded"-style errors update the learned window; unrelated errors do not.
-- [ ] ViewModel tests: usage computation over the current transcript + pending draft.
+- [x] Kit unit tests: calibrated char-based estimator (empty, code-heavy, CJK-heavy, boundary values).
+- [x] Window resolution: model-name family heuristics → user override → server-learned precedence.
+- [x] Error-parse tests: recognized "context length exceeded"-style errors update the learned window; unrelated errors do not.
+- [x] ViewModel tests: usage computation over the current transcript + pending draft.
 
 ### Implementation steps
-- [ ] Add `TokenEstimator` + `ContextWindowResolver` to `LLMChatKit` (UI-free); persist learned windows + user overrides in app state.
-- [ ] Composer badge (both platforms) with tooltip/detail popover; estimate refresh throttled for streaming perf.
-- [ ] When over budget, badge links to the compaction phase (26) once it exists — stub the hook now.
+- [x] Add `TokenEstimator` + `ContextWindowResolver` to `LLMChatKit` (UI-free); persist learned windows + user overrides in app state.
+- [x] Composer badge (both platforms) with tooltip/detail popover; estimate refresh throttled for streaming perf.
+- [x] When over budget, badge links to the compaction phase (26) once it exists — stub the hook now.
 
 ### Done when
-- [ ] Badge tracks transcript growth; learned windows persist; thresholds render correctly.
+- [x] Badge tracks transcript growth; learned windows persist; thresholds render correctly.
 
 **Commit:** `phase 17: add context window tracking and token badge`
 

@@ -3,7 +3,7 @@ import SwiftUI
 
 @MainActor
 struct ChatView: View {
-    @Environment(AppState.self) private var appState
+    @Environment(AppState.self) var appState
     @Bindable var viewModel: ChatViewModel
     var onNewConversation: (() -> Void)?
     var onShowHistory: (() -> Void)?
@@ -41,6 +41,11 @@ struct ChatView: View {
         #if os(macOS)
             macChatBody
                 .persistsChatParameters(appState, viewModel)
+                .onChange(of: viewModel.lastError) { _, error in
+                    if let error, !error.isEmpty {
+                        appState.learnContextWindow(fromError: error, model: viewModel.selectedModel)
+                    }
+                }
                 .searchable(
                     text: $transcriptSearchText,
                     placement: .toolbar,
@@ -52,6 +57,11 @@ struct ChatView: View {
         #else
             iosChatBody
                 .persistsChatParameters(appState, viewModel)
+                .onChange(of: viewModel.lastError) { _, error in
+                    if let error, !error.isEmpty {
+                        appState.learnContextWindow(fromError: error, model: viewModel.selectedModel)
+                    }
+                }
                 .searchable(
                     text: $transcriptSearchText,
                     placement: .navigationBarDrawer(displayMode: .automatic),
@@ -261,43 +271,6 @@ struct ChatView: View {
         }
     }
 
-    private var transcriptSearchStatus: some View {
-        HStack(spacing: 10) {
-            Text(searchMatches.isEmpty ? "No matches" : "\(currentMatchIndex + 1) of \(searchMatches.count)")
-                .font(.caption)
-                .monospacedDigit()
-                .foregroundStyle(.secondary)
-            Button {
-                stepSearchMatch(-1)
-            } label: {
-                Image(systemName: "chevron.up")
-            }
-            .buttonStyle(.plain)
-            .disabled(searchMatches.isEmpty)
-            .accessibilityIdentifier("chat.searchPrevious")
-            Button {
-                stepSearchMatch(1)
-            } label: {
-                Image(systemName: "chevron.down")
-            }
-            .buttonStyle(.plain)
-            .disabled(searchMatches.isEmpty)
-            .accessibilityIdentifier("chat.searchNext")
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 6)
-        .background(.regularMaterial, in: Capsule())
-        .overlay(Capsule().strokeBorder(.separator, lineWidth: 0.5))
-        .padding(.top, 8)
-        .accessibilityIdentifier("chat.searchStatus")
-    }
-
-    private func stepSearchMatch(_ direction: Int) {
-        guard !searchMatches.isEmpty else { return }
-        let count = searchMatches.count
-        currentMatchIndex = (currentMatchIndex + direction + count) % count
-    }
-
     private var emptyChatView: some View {
         ContentUnavailableView(
             "Start a Conversation",
@@ -503,5 +476,46 @@ private struct EditUserMessageSheet: View {
         guard !content.isEmpty else { return }
         dismiss()
         onSave(content)
+    }
+}
+
+// MARK: - Transcript Search
+
+extension ChatView {
+    private var transcriptSearchStatus: some View {
+        HStack(spacing: 10) {
+            Text(searchMatches.isEmpty ? "No matches" : "\(currentMatchIndex + 1) of \(searchMatches.count)")
+                .font(.caption)
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
+            Button {
+                stepSearchMatch(-1)
+            } label: {
+                Image(systemName: "chevron.up")
+            }
+            .buttonStyle(.plain)
+            .disabled(searchMatches.isEmpty)
+            .accessibilityIdentifier("chat.searchPrevious")
+            Button {
+                stepSearchMatch(1)
+            } label: {
+                Image(systemName: "chevron.down")
+            }
+            .buttonStyle(.plain)
+            .disabled(searchMatches.isEmpty)
+            .accessibilityIdentifier("chat.searchNext")
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+        .background(.regularMaterial, in: Capsule())
+        .overlay(Capsule().strokeBorder(.separator, lineWidth: 0.5))
+        .padding(.top, 8)
+        .accessibilityIdentifier("chat.searchStatus")
+    }
+
+    private func stepSearchMatch(_ direction: Int) {
+        guard !searchMatches.isEmpty else { return }
+        let count = searchMatches.count
+        currentMatchIndex = (currentMatchIndex + direction + count) % count
     }
 }
