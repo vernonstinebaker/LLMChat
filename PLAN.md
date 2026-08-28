@@ -37,7 +37,7 @@ Liquid Glass design system).
 | 9 | Land macOS test scheme, adopt iOS 27 SDK, wire Apple skills, refresh docs | done | `7e2318e` |
 | 10 | Hygiene: remove legacy MCPClientProvider, periphery clean, README refresh | done | `cd0a59f` |
 | 11 | Per-conversation persisted chat parameters | done | `266e957` |
-| 12 | Edit user message and resend | done | d534e19 |
+| 12 | Edit user message and resend | done | 18d6713 |
 | 13 | Regenerate any assistant turn + delete single message | pending | — |
 | 14 | Conversation export and import | pending | — |
 | 15 | Search: in-transcript + message-content search | pending | — |
