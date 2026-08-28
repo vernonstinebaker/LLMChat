@@ -202,7 +202,8 @@ final class ConversationStore {
     func syncMessages(
         _ messages: [ChatMessage],
         tokenCount: TokenCount?,
-        to conversation: ConversationRecord
+        to conversation: ConversationRecord,
+        usageByMessageID: [UUID: TokenCount] = [:]
     ) {
         let lastAssistantIndex = messages.indices.last(where: { messages[$0].role == "assistant" })
 
@@ -215,7 +216,8 @@ final class ConversationStore {
         for index in 0 ..< commonCount {
             let msg = messages[index]
             let record = existing[index]
-            let msgTokens = index == lastAssistantIndex ? tokenCount : nil
+            let msgTokens = usageByMessageID[msg.id]
+                ?? (index == lastAssistantIndex ? tokenCount : nil)
 
             record.role = msg.role
             record.content = msg.content
@@ -239,7 +241,8 @@ final class ConversationStore {
         // Insert new messages if the array grew
         for index in commonCount ..< targetCount {
             let msg = messages[index]
-            let msgTokens = index == lastAssistantIndex ? tokenCount : nil
+            let msgTokens = usageByMessageID[msg.id]
+                ?? (index == lastAssistantIndex ? tokenCount : nil)
             let record = MessageRecord.from(msg, order: index, tokens: msgTokens)
             modelContext.insert(record)
             conversation.messages.append(record)

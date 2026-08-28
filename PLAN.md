@@ -43,7 +43,7 @@ Liquid Glass design system).
 | 15 | Search: in-transcript + message-content search | done | 0c4167b |
 | 16 | Pin conversations and sort options | done | 9fd90e6 |
 | 17 | Token estimator + context-window badge | done | 6154b1a |
-| 18 | Usage statistics + cost estimation | pending | — |
+| 18 | Usage statistics + cost estimation | done | c83c701 |
 | 19 | Image attachments (vision) | pending | — |
 | 20 | Text file attachments | pending | — |
 | 21 | Prompt library | pending | — |
@@ -418,25 +418,25 @@ Codex (`~/.codex/skills/`); OpenCode already discovers them via `~/.agents/skill
 **Borrow source:** LLMServerControl `InsightsView`; ZeroControl cost summary concept.
 
 ### Goal
-- [ ] Record token usage for every assistant turn (today only the last is stored) and surface
+- [x] Record token usage for every assistant turn (today only the last is stored) and surface
       per-conversation + global usage dashboards with optional cost estimates.
 
 ### Read first
-- [ ] `MessageRecord` token fields; `ChatViewModel` usage capture; `ConversationStore`
-- [ ] LLMServerControl `InsightsView` layout
+- [x] `MessageRecord` token fields; `ChatViewModel` usage capture; `ConversationStore`
+- [x] LLMServerControl `InsightsView` layout
 
 ### Tests to add first
-- [ ] ViewModel/integration tests: usage chunk persisted onto each assistant message (not just the final one).
-- [ ] Aggregator unit tests: totals by conversation/model/day; zero-usage tolerance.
-- [ ] Cost tests: price table (per-model JSON in UserDefaults) → cost math; missing price → no estimate, not zero.
+- [x] ViewModel/integration tests: usage chunk persisted onto each assistant message (not just the final one).
+- [x] Aggregator unit tests: totals by conversation/model/day; zero-usage tolerance.
+- [x] Cost tests: price table (per-model JSON in UserDefaults) → cost math; missing price → no estimate, not zero.
 
 ### Implementation steps
-- [ ] Persist usage on every assistant message; backfill logic not required.
-- [ ] Usage view (macOS inspector pane or Settings destination; iOS settings sheet section): totals, by-model, by-day; per-conversation summary row in history.
-- [ ] Optional editable price table; clearly label estimates.
+- [x] Persist usage on every assistant message; backfill logic not required.
+- [x] Usage view (macOS inspector pane or Settings destination; iOS settings sheet section): totals, by-model, by-day; per-conversation summary row in history.
+- [x] Optional editable price table; clearly label estimates.
 
 ### Done when
-- [ ] All turns counted; dashboards render on both platforms; estimates flagged as estimates.
+- [x] All turns counted; dashboards render on both platforms; estimates flagged as estimates.
 
 **Commit:** `phase 18: track usage and estimate costs`
 

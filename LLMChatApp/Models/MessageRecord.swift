@@ -17,6 +17,7 @@ final class MessageRecord {
     var totalTokens: Int
     /// Explicit insertion order so sorted restores reproduce the original sequence.
     var order: Int
+    var createdAt: Date
     var toolCallId: String?
     var toolName: String?
     var toolCallsJSON: String?
@@ -30,6 +31,7 @@ final class MessageRecord {
         completionTokens: Int = 0,
         totalTokens: Int = 0,
         order: Int,
+        createdAt: Date = Date(),
         toolCallId: String? = nil,
         toolName: String? = nil,
         toolCallsJSON: String? = nil
@@ -42,6 +44,7 @@ final class MessageRecord {
         self.completionTokens = completionTokens
         self.totalTokens = totalTokens
         self.order = order
+        self.createdAt = createdAt
         self.toolCallId = toolCallId
         self.toolName = toolName
         self.toolCallsJSON = toolCallsJSON
@@ -68,6 +71,7 @@ final class MessageRecord {
             completionTokens: tokens?.completion ?? 0,
             totalTokens: tokens?.total ?? 0,
             order: order,
+            createdAt: Date(),
             toolCallId: message.toolCallId,
             toolName: message.toolName,
             toolCallsJSON: toolCallsJSON

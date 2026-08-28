@@ -401,7 +401,8 @@ final class AppState {
         conversationStore.syncMessages(
             chatViewModel.messages,
             tokenCount: chatViewModel.tokenCount,
-            to: conv
+            to: conv,
+            usageByMessageID: chatViewModel.usageByMessageID
         )
         if conv.title == "New Conversation" {
             conversationStore.autoTitle(for: conv, from: chatViewModel.messages)

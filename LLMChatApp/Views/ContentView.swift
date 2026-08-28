@@ -67,6 +67,7 @@ struct ContentView: View {
     private enum MacInspectorPane: String, CaseIterable, Identifiable {
         case integrations
         case parameters
+        case usage
         case trace
 
         var id: Self {
@@ -77,6 +78,7 @@ struct ContentView: View {
             switch self {
             case .integrations: "Integrations"
             case .parameters: "Parameters"
+            case .usage: "Usage"
             case .trace: "Trace"
             }
         }
@@ -263,7 +265,7 @@ struct ContentView: View {
                         }
                         .labelsHidden()
                         .pickerStyle(.segmented)
-                        .frame(width: 220)
+                        .frame(width: 280)
                         Spacer()
                     }
 
@@ -271,6 +273,8 @@ struct ContentView: View {
                         integrationsPane
                     } else if selectedPane == .parameters {
                         parametersPane
+                    } else if selectedPane == .usage {
+                        UsageView()
                     } else {
                         tracePane
                     }

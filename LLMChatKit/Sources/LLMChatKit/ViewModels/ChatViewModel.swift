@@ -43,6 +43,10 @@ public final class ChatViewModel {
     public var streamingToolCalls: [ToolCall] = []
     public var tokenCount: TokenCount?
     public var lastError: String?
+    /// Usage captured per assistant message, keyed by message id, so every
+    /// turn's token counts can be persisted and aggregated.
+    public private(set) var usageByMessageID: [UUID: TokenCount] = [:]
+    private var pendingUsage: TokenCount?
     /// Structured streaming sub-state (reasoning mode detection).
     public var streamState = AssistantStreamState()
 
@@ -251,11 +255,13 @@ public final class ChatViewModel {
                         }
 
                     case let .usage(usage):
-                        tokenCount = TokenCount(
+                        let tokens = TokenCount(
                             prompt: usage.promptTokens,
                             completion: usage.completionTokens,
                             total: usage.totalTokens
                         )
+                        tokenCount = tokens
+                        recordUsage(tokens)
 
                     case let .toolCalls(toolCalls) where !toolCalls.isEmpty:
                         if !hasAppendedToolTranscript {
@@ -319,12 +325,27 @@ public final class ChatViewModel {
             }
 
             guard isActiveStream(streamID) else { return }
+            if let usage = pendingUsage {
+                if let lastAssistant = messages.last(where: { $0.role == "assistant" }) {
+                    usageByMessageID[lastAssistant.id] = usage
+                }
+                pendingUsage = nil
+            }
             streamingContent = ""
             streamingToolCalls = []
             isStreaming = false
             streamingTask = nil
             streamState.reset()
         }
+    }
+
+    /// Attach usage to the newest assistant message already in the transcript;
+    /// kept pending until finalisation when the reply is still streaming.
+    private func recordUsage(_ tokens: TokenCount) {
+        if let lastAssistant = messages.last(where: { $0.role == "assistant" }) {
+            usageByMessageID[lastAssistant.id] = tokens
+        }
+        pendingUsage = tokens
     }
 
     // MARK: - Finalisation
@@ -463,6 +484,8 @@ public final class ChatViewModel {
         streamingContent = ""
         streamingToolCalls = []
         tokenCount = nil
+        usageByMessageID = [:]
+        pendingUsage = nil
         lastError = nil
         isStreaming = false
         streamState.reset()
