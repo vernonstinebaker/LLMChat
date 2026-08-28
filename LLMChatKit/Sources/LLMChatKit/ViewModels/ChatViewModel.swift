@@ -132,7 +132,9 @@ public final class ChatViewModel {
 
             do {
                 eventLoop: for try await event in runtime.stream(request) {
-                    if Task.isCancelled || !isActiveStream(streamID) { break }
+                    if Task.isCancelled || !isActiveStream(streamID) {
+                        break
+                    }
 
                     guard isActiveStream(streamID) else { break }
 

@@ -31,7 +31,9 @@ public struct AgentRuntime: ChatRuntime {
                     let availableTools = try await toolCatalog.listTools()
                     if availableTools.isEmpty {
                         for try await event in ProviderChatRuntime(provider: base).stream(request) {
-                            if Task.isCancelled { break }
+                            if Task.isCancelled {
+                                break
+                            }
                             continuation.yield(event)
                         }
                         continuation.finish()
@@ -43,7 +45,9 @@ public struct AgentRuntime: ChatRuntime {
                     var hasAttemptedNarratedToolRepair = false
 
                     outerLoop: while iteration < maxIterations {
-                        if Task.isCancelled { break }
+                        if Task.isCancelled {
+                            break
+                        }
                         iteration += 1
 
                         var updatedRequest = request
@@ -56,7 +60,9 @@ public struct AgentRuntime: ChatRuntime {
                         var toolCalls: [ToolCall] = []
 
                         for try await chunk in base.stream(updatedRequest) {
-                            if Task.isCancelled { break outerLoop }
+                            if Task.isCancelled {
+                                break outerLoop
+                            }
 
                             if let reasoning = chunk.deltaReasoning, !reasoning.isEmpty {
                                 assistantReasoning += reasoning
@@ -86,7 +92,9 @@ public struct AgentRuntime: ChatRuntime {
                             }
                         }
 
-                        if Task.isCancelled { break }
+                        if Task.isCancelled {
+                            break
+                        }
 
                         if toolCalls.isEmpty {
                             let trimmedContent = assistantContent.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -122,7 +130,9 @@ public struct AgentRuntime: ChatRuntime {
                         continuation.yield(.toolCalls(toolCalls))
 
                         for toolCall in toolCalls {
-                            if Task.isCancelled { break outerLoop }
+                            if Task.isCancelled {
+                                break outerLoop
+                            }
 
                             let result = try await toolExecutor.executeToolCall(toolCall)
                             continuation.yield(.toolResult(toolCall, result))

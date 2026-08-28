@@ -408,7 +408,7 @@ struct ContentView: View {
         private var tracePane: some View {
             let traceEntries = AgentTraceEntry.build(from: viewModel.messages)
 
-            MacInspectorCard(
+            return MacInspectorCard(
                 title: "Agent Trace",
                 subtitle: traceSubtitle
             ) {

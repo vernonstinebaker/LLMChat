@@ -12,18 +12,22 @@ final class AppStateTests: XCTestCase {
         UserDefaults.standard.removeObject(forKey: configKey)
         UserDefaults.standard.removeObject(forKey: mcpServersKey)
 
+        #if os(iOS)
         let keychain = KeychainStore()
         keychain.delete(for: .anthropicAPIKey)
         keychain.delete(for: .geminiAPIKey)
+        #endif
     }
 
     override func tearDown() {
         UserDefaults.standard.removeObject(forKey: configKey)
         UserDefaults.standard.removeObject(forKey: mcpServersKey)
 
+        #if os(iOS)
         let keychain = KeychainStore()
         keychain.delete(for: .anthropicAPIKey)
         keychain.delete(for: .geminiAPIKey)
+        #endif
         super.tearDown()
     }
 

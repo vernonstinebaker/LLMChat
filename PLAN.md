@@ -1,531 +1,724 @@
-# LLMChat PiChat Borrow Plan
+# LLMChat Excellence Roadmap
 
-This file is the authoritative implementation checklist for borrowing the best parts of `../PiChat` into `LLMChat` without weakening the current `LLMChatKit` runtime/provider architecture.
-
-Use it as a strict execution sequence.
+This file is the **authoritative, trackable execution checklist** for evolving LLMChat into a
+best-in-class chat client. It supersedes the completed PiChat-borrow plan (phases 1–8, all
+landed; see Completed Work below). Any agent must be able to resume this plan in a fresh
+session using only this file, `AGENTS.md`, and `git log`.
 
 ## Goal
 
-- [ ] Keep everything `LLMChat` already does well: multi-provider chat, MCP integration, runtime-based orchestration, transcript fidelity, persisted conversations, and current validation quality.
-- [ ] Borrow the parts PiChat does better: simpler UI, code-aware assistant rendering, first-class tool UX, optional agent trace UI, project/workspace context, and carefully-scoped local workspace tools.
-- [ ] Implement the work phase-by-phase with TDD and full validation discipline.
+Produce an outstanding LLM chat interface — a user-friendly, Swift/SwiftUI/Apple-style
+application for working with a variety of chat providers and LLMs (OpenAI-compatible endpoints,
+Anthropic, Gemini, local servers) — following the most up-to-date Apple practices: built on
+**iOS 27 / macOS 27** with **Liquid Glass** design, guided by Apple's published agent skills
+(`swiftui-whats-new-27`, `swiftui-specialist`). Combine LLMChat's strong foundations
+(multi-provider streaming, agent runtime, MCP, workspace tools, persistence, test discipline)
+with the best chat features from our sibling apps (`../PiChat`, `../ZeroControl`,
+`../LLMServerControl`) and mainstream chat tools (OpenCat, LM Studio, TypingMind, Chatbox):
+conversation fundamentals (edit, regenerate, export, search, organize), context/usage
+intelligence (token badge, context window, cost), richer composer (images, files, prompt
+library), safety (tool approval gate), and polish (shortcuts, model catalog freshness,
+Liquid Glass design system).
 
-## Non-Goals
+## Session recovery protocol
 
-- [ ] Do not replace `LLMChatKit` with PiChat's architecture.
-- [ ] Do not regress or remove Anthropic / Gemini / OpenAI-compatible provider support.
-- [ ] Do not replace external MCP support with only local tools.
-- [ ] Do not switch conversation persistence away from SwiftData.
-- [ ] Do not use prompt-parsed tool calling as the primary orchestration path when structured tool calling already works.
+1. Read the **Progress Ledger** below. The first phase whose Status is not `done` is the current phase.
+2. Run `git log --oneline -15` and match landed phases. If the ledger disagrees with git, fix the ledger first.
+3. Uncommitted changes on disk belong to the current phase — validate (full gates) and land them before starting new work.
+4. Never renumber or reuse phase numbers. Append new phases; move finished-but-unstarted ideas to Backlog.
+5. Check boxes and update the ledger Status/Commit columns **as part of the phase commit itself**.
 
-## Global Execution Rules
+## Progress Ledger
 
-- [ ] Keep `LLMChatKit` free of SwiftUI and UIKit imports.
-- [ ] Keep `ChatViewModel` as `@MainActor @Observable`.
-- [ ] Keep `ChatViewModel.send(provider:)` public and working.
-- [ ] Keep `ChatViewModel.send(runtime:)` as the app/runtime execution path.
-- [ ] Preserve `ChatMessage.reasoningContent`, `toolCalls`, `toolCallId`, and `toolName` end-to-end.
-- [ ] Preserve current multi-provider support and its settings flows.
-- [ ] Preserve external MCP server configuration, activation, and execution flows.
-- [ ] Preserve current SwiftData conversation history and loading/saving behavior.
-- [ ] Prefer the smallest correct change in each phase.
-- [ ] Do not start a new phase until the current phase has been tested, validated, committed, and pushed.
-- [ ] Use TDD for every new behavior change: tests first, then minimal production code.
-- [ ] Run focused tests before broader tests.
-- [ ] Run full lint / format / test gates before each phase commit.
-- [ ] Use one commit per phase using `phase N: ...`.
-- [ ] Push after each successful phase commit before starting the next phase.
-- [ ] If a phase reveals that the chosen approach is wrong, update this plan before continuing.
+| Phase | Title | Status | Commit |
+|-------|-------|--------|--------|
+| 1–7 (era 1) | Kit, providers, MCP, runtime, macOS shell | done | `a0b19c6`..`f709807` |
+| 1–8 (era 2) | PiChat borrow: rendering, tool UX, trace, project context, workspace tools | done | `fe7dc50`..`fb7ee26` |
+| 9 | Land macOS test scheme, adopt iOS 27 SDK, wire Apple skills, refresh docs | done | `7e2318e` |
+| 10 | Hygiene: remove legacy MCPClientProvider, periphery clean, README refresh | pending | — |
+| 11 | Per-conversation persisted chat parameters | pending | — |
+| 12 | Edit user message and resend | pending | — |
+| 13 | Regenerate any assistant turn + delete single message | pending | — |
+| 14 | Conversation export and import | pending | — |
+| 15 | Search: in-transcript + message-content search | pending | — |
+| 16 | Pin conversations and sort options | pending | — |
+| 17 | Token estimator + context-window badge | pending | — |
+| 18 | Usage statistics + cost estimation | pending | — |
+| 19 | Image attachments (vision) | pending | — |
+| 20 | Text file attachments | pending | — |
+| 21 | Prompt library | pending | — |
+| 22 | Approval gate for mutating workspace tools | pending | — |
+| 23 | Model catalog refresh + provider health + startup auto-correct | pending | — |
+| 24 | macOS keyboard shortcuts | pending | — |
+| 25 | Design tokens + Liquid Glass polish | pending | — |
+| 26 | Auto-compaction of long conversations | pending | — |
 
-## Architecture Guardrails
+## Global execution rules
 
-- [ ] Runtime orchestration continues to live behind `ChatRuntime` / `AgentRuntime`.
-- [ ] App orchestration selection continues to happen in `AppState.makeChatRuntime()`.
-- [ ] Local workspace tools, if added, must plug into runtime seams (`ToolCatalog`, `ToolExecutor`) rather than creating a parallel agent stack.
-- [ ] UI-only improvements stay in `LLMChatApp` unless the code is genuinely reusable and UI-free.
-- [ ] Do not add fallback prompt-parsed tool calling to `LLMChat` unless a specific provider or test proves it is required.
-- [ ] macOS-first desktop features are acceptable when the feature is inherently desktop-oriented (trace pane, workspace tools, shell tools, folder attachments).
-- [ ] iOS must remain clean and fully functional even if desktop-only power features are unavailable there.
+- Keep `LLMChatKit` free of SwiftUI/UIKit imports; keep `ChatViewModel` `@MainActor @Observable`.
+- Keep `ChatViewModel.send(provider:)` and `send(runtime:)` public and working; keep
+  `ChatMessage.reasoningContent`, `toolCalls`, `toolCallId`, `toolName` end-to-end.
+- Preserve multi-provider support, external MCP flows, SwiftData persistence, and current
+  reasoning-extraction behavior unless tests prove a change is better.
+- TDD for every behavior change: tests first, minimal implementation, refactor under green.
+- Smallest correct change per phase; run focused tests before broad gates; full gates before each commit.
+- One commit per phase (`phase N: <summary>`), push before starting the next phase.
+- If a phase reveals the approach is wrong, update this plan before continuing.
+- Transcript invariant for all transcript-mutating features (edit/delete/regenerate):
+  an assistant message with `toolCalls` and its tool-result messages form a unit — operations
+  must never leave an orphaned `toolCallId`/`toolName` message or a tool result without its call.
 
-## Borrow Scope From PiChat
+## Non-goals
 
-- [ ] Borrow code-aware assistant rendering.
-- [ ] Borrow simpler message/composer visual structure where it improves clarity.
-- [ ] Borrow first-class live tool execution UI.
-- [ ] Borrow transcript-visible tool call/result presentation.
-- [ ] Borrow an optional trace/debug view for agent execution.
-- [ ] Borrow project/workspace attachment and prompt context.
-- [ ] Borrow local workspace tools only through `LLMChat` runtime seams.
+- Do not replace `LLMChatKit` with any sibling's architecture, or regress Anthropic/Gemini/OpenAI-compatible support.
+- Do not replace external MCP support with only local tools; do not switch persistence away from SwiftData.
+- No prompt-parsed tool calling as primary orchestration while structured tool calling works.
+- No server-side features in the client (LLMChat is a client; servers live in llmserverplus).
+- iOS must remain clean and fully functional even where a phase is macOS-first.
 
-## Keep From Current LLMChat
+## Current state (audited 2026-08-28 — do not re-plan what exists)
 
-- [ ] Keep `LLMChatKit` as a reusable library.
-- [ ] Keep `AgentRuntime` as the orchestration core.
-- [ ] Keep provider-specific transcript correctness.
-- [ ] Keep external MCP support over HTTP and stdio.
-- [ ] Keep conversation persistence and history UI.
-- [ ] Keep current reasoning extraction behavior unless tests prove a change is better.
+Already implemented and tested (~150 tests): three providers (OpenAI-compatible SSE, Anthropic
+Messages SSE, Gemini SSE) each with streaming, reasoning-content handling, and structured tool
+calling; `AgentRuntime` tool loop with narrated-repair; MCP over HTTP + macOS stdio; local
+sandboxed workspace tools (`list_files`, `read_file`, `search_files`, `write_file`, `edit_file`);
+SwiftData conversations/messages; per-conversation model override, MCP activation, project
+context, workspace tool toggles; macOS NavigationSplitView + inspector panes (Integrations /
+Parameters / Trace); model picker with search + favorites; conversation rename/delete/search-by-title;
+regenerate-last; copy/copy-reasoning; code-aware rendering; collapsible thinking bubbles;
+tool call/result transcript UI; Cmd+Return send; token count on last assistant message.
 
-## Recommended Commit Sequence
+Verified absences (the roadmap): message editing; regenerate of arbitrary turns; single-message
+delete; export/import; in-transcript search; image/file attachments; voice; prompt library;
+per-conversation persisted parameters (system prompt/temperature/max tokens/reasoning reset each
+launch); token/context-window tracking; cost tracking; conversation pinning/folders; mutating-tool
+approval gate; dynamic Anthropic/Gemini model lists; retry/backoff; auto-compaction; localization.
 
-- [ ] `phase 1: add code-aware assistant rendering`
-- [ ] `phase 2: simplify chat shell and composer UI`
-- [ ] `phase 3: add first-class live tool activity state`
-- [ ] `phase 4: surface tool calls and tool results in chat`
-- [ ] `phase 5: add macOS agent trace view`
-- [ ] `phase 6: add per-conversation project context attachment`
-- [ ] `phase 7: add local read-only workspace tools`
-- [ ] `phase 8: add guarded local mutating tools`
+Known debts: legacy `MCPClientProvider` duplicates `AgentRuntime` logic (unused by the app);
+stale README; hardcoded Anthropic/Gemini model lists; KeychainStore swallows errors.
 
-## Phase 1: Add Code-Aware Assistant Rendering
+## Borrow index
 
-### Goal
+| Feature | Borrowed from | Reference file(s) |
+|---|---|---|
+| Parameters persisted per conversation | PiChat / LLMServerControl | `PiChat/Sources/PiChat/UI/ChatSettingsSheet.swift`, `LLMServerControl/.../ChatPlaygroundView.swift` |
+| Session JSON import/export | PiChat | `PiChat/Sources/PiChat/UI/SessionListView.swift` |
+| Token badge + context budget + learned window | PiChat | `PiChat/Sources/PiChat/Tool/ContextBudget.swift`, `UI/AgentChatView.swift` |
+| Auto-compaction, pair-safe | PiChat | `PiChat/Sources/PiChat/Tool/SessionCompactor.swift` |
+| Tool-permission approval sheet | ZeroControl | `ZeroControl/Sources/ZeroControl/Views/Chat/PermissionApprovalSheet.swift` |
+| DesignTokens / GlassCard system | ZeroControl | `ZeroControl/Sources/ZeroControl/Views/Components/DesignTokens.swift` |
+| Insights/usage dashboard | LLMServerControl | `LLMServerControl/.../Views/Settings/InsightsView.swift` |
+| Startup model auto-correct, provider health dots | PiChat | `PiChat/Sources/PiChat/UI/ProviderModelsView.swift` |
+| Retry policy | PiChat | `PiChat/Sources/PiChat/Provider/RetryPolicy.swift` |
+| Single-item credential vault (one unlock per launch) | PiChat | `PiChat/Sources/PiChat/Core/Models/ProviderTokenVault.swift` |
+| Edit/regenerate/search/prompt library | OpenCat / LM Studio / TypingMind conventions | industry-standard behavior |
 
-- [ ] Make assistant responses render code blocks and inline code more clearly, inspired by PiChat, while preserving current reasoning bubble behavior and transcript data.
+## SDK 27 / SwiftUI adoption notes (use these APIs instead of back-compat patterns)
 
-### Read First
+The deployment target is iOS 27 / macOS 27 — no availability fallbacks needed. Consult
+`~/.agents/skills/swiftui-whats-new-27/references/*.md` before using any of these (closely-named
+overloads differ; the skill is authoritative):
 
-- [ ] Read `LLMChatApp/Views/ChatView.swift`.
-- [ ] Read `LLMChatTests/UI/ChatViewUITests.swift`.
-- [ ] Read `LLMChatTests/Helpers/TestFixtures.swift`.
-- [ ] Read `../PiChat/Sources/PiChat/Core/Models/CodeBlockParser.swift`.
-- [ ] Read `../PiChat/Sources/PiChat/UI/CodeBlockView.swift`.
-
-### Files To Create Or Edit
-
-- [ ] Create `LLMChatApp/Models/CodeBlockParser.swift` or move the parser to a more appropriate UI-free location if reuse justifies it.
-- [ ] Create a code-aware rendering view in `LLMChatApp/Views/`.
-- [ ] Edit `LLMChatApp/Views/ChatView.swift`.
-- [ ] Add unit tests for the parser.
-- [ ] Add or extend UI coverage for code-aware rendering.
-
-### Implementation Steps
-
-- [ ] Add a lightweight parser for text blocks, inline code, and fenced code blocks.
-- [ ] Keep the parser UI-free and `Sendable`/`Equatable` where useful.
-- [ ] Replace plain assistant `MarkdownText` rendering with the new code-aware renderer for final assistant responses.
-- [ ] Preserve existing user bubble rendering.
-- [ ] Preserve current thinking bubble behavior.
-- [ ] Preserve copy affordances.
-- [ ] Do not change runtime behavior in this phase.
-- [ ] Do not change tool orchestration in this phase.
-
-### Tests To Add First
-
-- [ ] Add `CodeBlockParserTests.testDetectsFencedCodeBlock`.
-- [ ] Add `CodeBlockParserTests.testDetectsLanguageHint`.
-- [ ] Add `CodeBlockParserTests.testDetectsMultipleCodeBlocks`.
-- [ ] Add `CodeBlockParserTests.testDetectsInlineCode`.
-- [ ] Add `CodeBlockParserTests.testPlainTextRemainsSingleTextBlock`.
-- [ ] Add a UI test or view-level behavioral test proving a response with a fenced block still appears correctly in chat.
-
-### Focused Validation
-
-- [ ] Run parser-focused tests.
-- [ ] Run `ChatViewUITests`.
-
-### Phase Completion Requirements
-
-- [ ] Assistant code blocks render more clearly than plain text.
-- [ ] Inline code renders distinctly.
-- [ ] Thinking bubbles still work.
-- [ ] No chat/runtime behavior changed.
-- [ ] Review diff for accidental unrelated changes.
-- [ ] Commit with `phase 1: add code-aware assistant rendering`.
-- [ ] Push the phase commit.
-
----
-
-## Phase 2: Simplify Chat Shell And Composer UI
-
-### Goal
-
-- [ ] Make the chat shell feel simpler and calmer, closer to PiChat's chat surface, without dropping current LLMChat capabilities.
-
-### Read First
-
-- [ ] Read `LLMChatApp/Views/ChatView.swift`.
-- [ ] Read `LLMChatApp/Views/ContentView.swift`.
-- [ ] Read `LLMChatApp/Views/ChatSettingsSheet.swift`.
-- [ ] Read PiChat's `Sources/PiChat/UI/ChatView.swift` and `Sources/PiChat/UI/ChatBubbles.swift`.
-
-### Files To Edit
-
-- [ ] Edit `LLMChatApp/Views/ChatView.swift`.
-- [ ] Edit `LLMChatApp/Views/ContentView.swift`.
-- [ ] Edit `LLMChatApp/Views/ChatSettingsSheet.swift` as needed.
-- [ ] Edit UI tests affected by layout/accessibility changes.
-
-### Implementation Steps
-
-- [ ] Reduce visual complexity in the model selector / composer area.
-- [ ] Adopt PiChat-style chip/button language where it improves clarity.
-- [ ] Preserve access to settings, history, and per-conversation MCP activation.
-- [ ] Preserve existing accessibility identifiers or update UI tests alongside intentional changes.
-- [ ] Keep iOS and macOS idiomatic to each platform.
-- [ ] Do not change orchestration or transcript logic in this phase.
-
-### Tests To Add First
-
-- [ ] Add or update UI tests for model selection access.
-- [ ] Add or update UI tests for settings access.
-- [ ] Add or update UI tests for history access.
-- [ ] Add or update UI tests for send/stop affordances.
-
-### Focused Validation
-
-- [ ] Run `ChatViewUITests`.
-
-### Phase Completion Requirements
-
-- [ ] The chat surface is visually simpler.
-- [ ] All existing primary actions remain easy to reach.
-- [ ] UI regressions are green.
-- [ ] Review diff for accidental unrelated changes.
-- [ ] Commit with `phase 2: simplify chat shell and composer UI`.
-- [ ] Push the phase commit.
+- **Phase 12/13 (message edit/delete):** swipe actions on the transcript are now available on
+  any scrollable container via `swipeActionsContainer()` + `swipeActions(...)` — use for
+  delete/copy on message rows (`references/swipe-actions.md`).
+- **Phase 16/21 (pin, prompt library):** drag-to-reorder via `.reorderable()` on `ForEach` +
+  `.reorderContainer(for:)` for template ordering (`references/reorderable.md`).
+- **Phase 17/19 (context badge, image attachments):** `AsyncImage(request:)` /
+  `asyncImageURLSession(_:)` for controlled caching of provider-agnostic thumbnails
+  (`references/async-image.md`).
+- **Phase 22 (approval sheet):** `sheet(item:)`-shaped `confirmationDialog`/`alert` overloads
+  with the pending approval as the bound item (`references/item-binding.md`).
+- **Phase 25 (Liquid Glass):** `toolbarMinimizeBehavior`, `visibilityPriority`,
+  `topBarPinnedTrailing`, `contentMarginsRemoved` for the chat toolbar/composer
+  (`references/toolbar.md`).
+- **Anywhere (sheets):** `sheet(item:)`-bound dialogs; and remember `@State` is a macro in SDK
+  27 — read `references/state-macro.md` before "fixing" any resulting compile error.
 
 ---
 
-## Phase 3: Add First-Class Live Tool Activity State
+## Phase 9: Land macOS Test Scheme, Adopt iOS 27 SDK, Wire Apple Skills, Refresh Docs
 
-### Goal
+**Status: done.** Validated via full gates: iOS 222 unit + 17 integration + 27 UI tests pass;
+macOS 215 unit + 17 integration tests pass; lint/format clean; both platforms build on SDK 27.
 
-- [ ] Stop flattening live tool execution into plain assistant text and expose structured tool activity to the UI.
+On disk: `project.yml` adds `LLMChatMacUnitTests` + `LLMChatMacIntegrationTests` targets and the
+`LLMChat-Mac` scheme (both .xcschemes generated); **deployment targets bumped to iOS 27 /
+macOS 27** across all seven targets and `LLMChatKit/Package.swift` (verified building clean
+against SDK 27 with Xcode 27 — no `@State` macro fallout; `swiftformat` auto-fixed 9 files of
+pre-existing `wrapIfStatementBodies` drift); `WorkspaceTools.relativePath` resolves symlinks;
+`LiveThinkingDoneRow` collapses live thinking once response content starts; `.accent` →
+`Color.accentColor` fixes; **credential storage adopted from PiChat's single-item vault**
+(`CredentialVault` model + rewritten `KeychainStore`: one data-protection keychain item,
+`.userPresence` unlock once per launch with LAContext, in-memory cache, legacy per-key item
+migration — kills the per-item keychain prompts and the flaky `testDeleteRemovesKey`;
+SecItem adapter tests are iOS-only since headless macOS runners cannot serve auth UI, and
+AppState skips keychain access in test environments); `AGENTS.md` rewritten with sibling best
+practices + Apple-skills guidance; Apple WWDC skills (`swiftui-whats-new-27`, `swiftui-specialist`) symlinked into Xcode
+27's coding assistant (`~/Library/Developer/Xcode/CodingAssistant/codex/skills/`) and standard
+Codex (`~/.codex/skills/`); OpenCode already discovers them via `~/.agents/skills/`; this PLAN.md.
 
-### Read First
+### Read first
+- [x] `git diff` (all files listed above)
+- [x] AGENTS.md quality gates + Apple skills + Session recovery protocol
 
-- [ ] Read `LLMChatKit/Sources/LLMChatKit/Runtime/ChatRuntime.swift`.
-- [ ] Read `LLMChatKit/Sources/LLMChatKit/Runtime/AgentRuntime.swift`.
-- [ ] Read `LLMChatKit/Sources/LLMChatKit/ViewModels/ChatViewModel.swift`.
-- [ ] Read PiChat's `ChatViewModel.swift` and `LiveToolCallBubble` implementation.
+### Implementation steps
+- [x] `swiftformat` / `swiftlint --strict` clean.
+- [x] macOS + iOS app targets build against SDK 27 (`xcodebuild build` exit 0 both).
+- [x] Run focused macOS tests via the `LLMChat-Mac` scheme; fix any macOS-only failures in newly-included app sources.
+- [x] Run the full iOS gates (unit + integration + UI on the LLMChat scheme).
+- [x] Confirm `.xcscheme` files for both schemes exist after `xcodegen generate`.
 
-### Files To Create Or Edit
+### Done when
+- [x] Both schemes' tests pass; lint/format/periphery clean.
+- [x] Ledger updated: phase 9 `done` + commit hash (`7e2318e`).
 
-- [ ] Edit `LLMChatKit/Sources/LLMChatKit/Runtime/ChatRuntime.swift`.
-- [ ] Edit `LLMChatKit/Sources/LLMChatKit/Runtime/AgentRuntime.swift`.
-- [ ] Edit `LLMChatKit/Sources/LLMChatKit/ViewModels/ChatViewModel.swift`.
-- [ ] Edit `LLMChatApp/Views/ChatView.swift`.
-- [ ] Edit runtime, view-model, and integration tests.
-
-### Implementation Steps
-
-- [ ] Introduce the smallest runtime event(s) required for live tool activity.
-- [ ] Add view-model state for in-flight tool calls.
-- [ ] Show a dedicated live tool execution bubble in the streaming area.
-- [ ] Preserve current content/reasoning streaming.
-- [ ] Remove reliance on plain `Calling tool: ...` content for the primary live UX.
-- [ ] Keep compatibility if tests prove some fallback text is still needed.
-
-### Tests To Add First
-
-- [ ] Add runtime unit tests for live tool activity events.
-- [ ] Add view-model unit tests for storing/clearing streaming tool state.
-- [ ] Add integration tests proving live tool activity appears before the final answer.
-
-### Focused Validation
-
-- [ ] Run `AgentRuntimeTests`.
-- [ ] Run `ChatViewModelUnitTests`.
-- [ ] Run `AgentRuntimeIntegrationTests`.
-
-### Phase Completion Requirements
-
-- [ ] Live tool execution is visible as structured UI state.
-- [ ] Final assistant content no longer depends on mashed-in tool-status text.
-- [ ] Direct-answer and narrated-repair paths still behave correctly.
-- [ ] Review diff for accidental unrelated changes.
-- [ ] Commit with `phase 3: add first-class live tool activity state`.
-- [ ] Push the phase commit.
+**Commit:** `phase 9: add macOS test scheme, adopt iOS 27 SDK, wire Apple skills, refresh docs`
 
 ---
 
-## Phase 4: Surface Tool Calls And Tool Results In Chat
+## Phase 10: Hygiene — Remove Legacy MCPClientProvider, Periphery Clean, README Refresh
+
+**Borrow source:** internal debt list (llmserverplus "no dead code" rule).
 
 ### Goal
+- [ ] Delete the duplicated provider-level agent loop; make periphery clean; make README truthful.
 
-- [ ] Make completed tool calls and tool results visible in chat as first-class UI elements, similar to PiChat, while keeping transcripts correct and compact.
+### Read first
+- [ ] `LLMChatKit/Sources/LLMChatKit/Providers/MCPClientProvider.swift` and every reference to it
+- [ ] `LLMChatKit/Tests` (or `LLMChatTests/Unit/MCPClientProviderTests`) coverage of narrated repair
+- [ ] `AgentRuntimeTests` + `AgentRuntimeIntegrationTests` (must already cover the kept path)
+- [ ] `README.md`
 
-### Read First
+### Tests to add first
+- [ ] Verify narrated-repair behavior is covered by `AgentRuntimeTests` (add the missing cases from
+      `MCPClientProviderTests` there first, red→green, before deleting anything).
 
-- [ ] Read `LLMChatKit/Sources/LLMChatKit/Models/ChatMessage.swift`.
-- [ ] Read `LLMChatKit/Sources/LLMChatKit/ViewModels/ChatViewModel.swift`.
-- [ ] Read PiChat's `ToolCallChip` and `ToolResultBubble` UI.
+### Known periphery findings (from phase 9 gate run — fix all in this phase)
+- [ ] `ChatView.swift:12-13` — assign-only `onShowConfiguration` / `onShowIntegrations`
+- [ ] `SettingsView.swift` — unused `import LLMChatKit`, unused `editingMCPServer`,
+      `upsertConfiguredMCPServer(_:)`, `removeConfiguredMCPServer(_:)`, `settingsServerRow(_:)`
+      (SettingsView predates the MCP move into chat settings — likely most of the file is dead;
+      audit before deleting)
+- [ ] `LLMChatKit/MCP/MCPClient.swift:288` — unused `JSONRPCNotification`
 
-### Files To Edit
+### Implementation steps
+- [ ] Port any test coverage unique to `MCPClientProviderTests` onto `AgentRuntime`.
+- [ ] Delete `MCPClientProvider.swift` + its tests; fix references.
+- [ ] Run `periphery scan`; fix all new warnings.
+- [ ] Rewrite README: architecture tree, feature list, gates, pointer to PLAN.md (phases 3–5 are long shipped).
 
-- [ ] Edit `LLMChatApp/Views/ChatView.swift`.
-- [ ] Edit `LLMChatKit/Sources/LLMChatKit/ViewModels/ChatViewModel.swift` only if required by tests.
-- [ ] Edit integration / UI tests.
+### Done when
+- [ ] No `MCPClientProvider` references remain; gates green; README matches reality.
 
-### Implementation Steps
-
-- [ ] Render assistant `toolCalls` as expandable/collapsible chips or rows.
-- [ ] Render tool result messages as dedicated collapsible tool result UI.
-- [ ] Keep transcript metadata unchanged.
-- [ ] Keep direct-answer chats uncluttered.
-- [ ] Keep tool details discoverable but collapsed by default when appropriate.
-
-### Tests To Add First
-
-- [ ] Add integration coverage proving assistant tool-call transcript messages render tool call UI.
-- [ ] Add integration/UI coverage proving tool result messages render dedicated tool result UI.
-- [ ] Add regression coverage for direct-answer path and reasoning path.
-
-### Focused Validation
-
-- [ ] Run `AgentRuntimeIntegrationTests`.
-- [ ] Run `ChatViewUITests`.
-
-### Phase Completion Requirements
-
-- [ ] Tool calls and results are visible in chat.
-- [ ] Chat remains readable for non-tool conversations.
-- [ ] Transcript fidelity remains intact.
-- [ ] Review diff for accidental unrelated changes.
-- [ ] Commit with `phase 4: surface tool calls and tool results in chat`.
-- [ ] Push the phase commit.
+**Commit:** `phase 10: remove legacy MCPClientProvider and refresh README`
 
 ---
 
-## Phase 5: Add macOS Agent Trace View
+## Phase 11: Per-Conversation Persisted Chat Parameters
+
+**Borrow source:** PiChat `ChatSettingsSheet`, LLMServerControl `ChatSettingsSheet`.
 
 ### Goal
+- [ ] System prompt, temperature, max tokens, and include-reasoning become per-conversation,
+      persisted, and survive relaunch. New conversations start from defaults.
 
-- [ ] Add an optional macOS-first trace/debug view for agent execution, inspired by PiChat's `AgentTraceView`, without cluttering the main chat surface.
+### Read first
+- [ ] `LLMChatApp/Models/ConversationRecord.swift`, `LLMChatApp/Services/ConversationStore.swift`
+- [ ] `LLMChatKit/Sources/LLMChatKit/ViewModels/ChatViewModel.swift` (global param state)
+- [ ] `LLMChatApp/Views/ChatSettingsSheet.swift` (iOS) and the macOS Parameters inspector pane in `ContentView.swift`
 
-### Read First
+### Tests to add first
+- [ ] `ConversationStoreTests`: round-trip new fields (`systemPrompt`, `temperature`, `maxTokens`, `includeReasoning` as optionals with sensible defaults).
+- [ ] ViewModel test: loading a conversation applies its parameters to the send path (`ChatCompletionRequest` assertions).
+- [ ] Store test: saving the current conversation persists edited parameters.
 
-- [ ] Read `LLMChatApp/Views/ContentView.swift`.
-- [ ] Read PiChat's `UI/AgentTraceView.swift`.
+### Implementation steps
+- [ ] Add optional fields to `ConversationRecord`; map into the send path (via `AppState`/`ChatViewModel` load + save).
+- [ ] Wire both parameter UIs (iOS sheet, macOS inspector) to write through to the record.
+- [ ] Changing parameters mid-conversation must not disturb streaming; save on change like model override does.
 
-### Files To Create Or Edit
+### Done when
+- [ ] Relaunch restores parameters; both platforms' parameter UIs edit the same persisted state.
 
-- [ ] Create `LLMChatApp/Views/AgentTraceView.swift`.
-- [ ] Edit `LLMChatApp/Views/ContentView.swift`.
-- [ ] Edit `LLMChatApp/Views/ChatView.swift` if required for access points.
-- [ ] Add macOS UI coverage where feasible.
-
-### Implementation Steps
-
-- [ ] Add a trace pane, inspector section, or sheet on macOS.
-- [ ] Show assistant turns, tool calls, and tool results in execution order.
-- [ ] Keep it optional and out of the main chat flow.
-- [ ] Do not change runtime behavior in this phase.
-
-### Tests To Add First
-
-- [ ] Add UI coverage for opening/closing the trace view if feasible.
-- [x] Add lightweight state/view tests if UI automation is too awkward.
-
-### Focused Validation
-
-- [x] Run relevant lightweight trace presentation coverage.
-
-### Phase Completion Requirements
-
-- [ ] Trace UI exists and is optional.
-- [ ] Main chat remains uncluttered.
-- [ ] Review diff for accidental unrelated changes.
-- [ ] Commit with `phase 5: add macOS agent trace view`.
-- [ ] Push the phase commit.
+**Commit:** `phase 11: persist chat parameters per conversation`
 
 ---
 
-## Phase 6: Add Per-Conversation Project Context Attachment
+## Phase 12: Edit User Message And Resend
+
+**Borrow source:** OpenCat/Chatbox message editing convention.
 
 ### Goal
+- [ ] Long-press/context-menu "Edit" on a user bubble opens an editor; saving truncates the
+      conversation after that message, replaces its content, and resends.
 
-- [ ] Add optional project/workspace context attachment per conversation, inspired by PiChat, while keeping it bounded and deterministic.
+### Read first
+- [ ] `ChatViewModel` send/truncate/retry logic and `AssistantStreamState`
+- [ ] `ChatView.swift` context menus; `ConversationStore.syncMessages` diffing
+- [ ] Transcript invariant in Global rules (tool-pair safety)
 
-### Read First
+### Tests to add first
+- [ ] ViewModel unit tests: `editUserMessage(id:content:)` truncates all subsequent messages, replaces content, triggers resend.
+- [ ] Pairing test: editing a user message that preceded tool turns removes the whole tool turns (no orphan `toolCallId`).
+- [ ] Integration test: post-edit request contains the edited content + truncated history; persistence reflects truncation.
+- [ ] UI test: edit affordance visible; editor opens; cancellation performs nothing.
 
-- [ ] Read PiChat's `ProjectContext.swift`.
-- [ ] Read `LLMChatApp/AppState.swift`.
-- [ ] Read `LLMChatApp/Models/ConversationRecord.swift`.
-- [ ] Read conversation persistence tests.
+### Implementation steps
+- [ ] Add edit entry point (context menu) + editor sheet on both platforms.
+- [ ] Reuse the existing regenerate/truncate path; guard against editing while streaming (disable affordance).
+- [ ] Persist truncation via `ConversationStore` (records after the edit point are deleted).
 
-### Files To Create Or Edit
+### Done when
+- [ ] Edit → resend works end-to-end; transcript stays pair-safe; cancel is a no-op.
 
-- [ ] Create a project-context helper.
-- [ ] Edit `LLMChatApp/AppState.swift`.
-- [ ] Edit `LLMChatApp/Models/ConversationRecord.swift`.
-- [ ] Edit `LLMChatApp/Views/ChatView.swift` or settings UI to attach/clear a folder.
-- [ ] Add persistence/unit/UI tests.
-
-### Implementation Steps
-
-- [ ] Add per-conversation storage for an attached workspace path or bookmark as appropriate.
-- [ ] Add a bounded project summary generator.
-- [ ] Inject project context into the request-building path without overwhelming prompts.
-- [ ] Keep the feature optional.
-- [ ] Prefer macOS-first folder picking if platform constraints require it.
-
-### Tests To Add First
-
-- [ ] Add unit tests for bounded file listing / summary generation.
-- [ ] Add persistence tests for attached workspace metadata.
-- [x] Add UI-free selection/persistence coverage for attach/clear project flow where UI automation is awkward.
-
-### Focused Validation
-
-- [x] Run new unit tests.
-- [ ] Run conversation persistence tests.
-- [ ] Run impacted UI tests.
-
-### Phase Completion Requirements
-
-- [ ] Conversations can optionally carry workspace context.
-- [ ] Context injection is bounded and deterministic.
-- [ ] History persistence still works.
-- [ ] Review diff for accidental unrelated changes.
-- [ ] Commit with `phase 6: add per-conversation project context attachment`.
-- [ ] Push the phase commit.
+**Commit:** `phase 12: edit user messages with resend`
 
 ---
 
-## Phase 7: Add Local Read-Only Workspace Tools
+## Phase 13: Regenerate Any Assistant Turn + Delete Single Message
 
 ### Goal
+- [ ] "Regenerate" works from any assistant bubble (not just the last): truncate back to the
+      nearest preceding user message and resend. "Delete" removes a single message pair-safely.
 
-- [ ] Add local read-only workspace tools through the existing runtime seams.
+### Read first
+- [ ] Current `retryMessage` implementation in `ChatViewModel`
+- [ ] `MessageRecord`/`ConversationStore` deletion paths
 
-### Read First
+### Tests to add first
+- [ ] ViewModel tests: regenerate from mid-conversation assistant message truncates to nearest preceding user message and resends.
+- [ ] Pairing tests: deleting an assistant tool-call message also deletes its tool result (and vice versa); deleting a plain message touches nothing else.
+- [ ] Integration test: regenerated answer replaces old content in persistence; UI test: menu items on any bubble.
 
-- [ ] Read `ToolCatalog`, `ToolExecutor`, `AgentRuntime`, and MCP tool implementations.
-- [ ] Read PiChat's `ReadTool` and related local tools.
+### Implementation steps
+- [ ] Generalize `retryMessage` to take a target message id; keep last-message regenerate as a special case.
+- [ ] Add delete with confirmation; disable both affordances while streaming.
+- [ ] Keep token counts consistent (recount or clear counts for replaced messages).
 
-### Files To Create Or Edit
+### Done when
+- [ ] Both operations are pair-safe, persistence-correct, and streaming-safe.
 
-- [ ] Create local read-only tool implementations and their catalog/executor integration.
-- [ ] Edit `LLMChatApp/AppState.swift`.
-- [ ] Edit chat settings/UI for per-conversation enablement.
-- [ ] Add unit and integration tests.
-
-### Implementation Steps
-
-- [ ] Add read-only tools such as file read, directory list, and safe search.
-- [ ] Scope all operations to the attached project/workspace.
-- [ ] Compose local tool availability with existing external MCP tools.
-- [ ] Keep the feature off unless explicitly enabled.
-- [ ] Start macOS-only if required.
-
-### Tests To Add First
-
-- [ ] Add tool unit tests.
-- [ ] Add runtime integration tests using local read-only tools.
-- [ ] Add negative-path tests for out-of-scope access.
-
-### Focused Validation
-
-- [ ] Run tool unit tests.
-- [ ] Run `AgentRuntimeIntegrationTests`.
-
-### Phase Completion Requirements
-
-- [ ] Local read-only tools work through `AgentRuntime`.
-- [ ] Workspace scoping is enforced.
-- [ ] MCP support still works unchanged.
-- [ ] Review diff for accidental unrelated changes.
-- [ ] Commit with `phase 7: add local read-only workspace tools`.
-- [ ] Push the phase commit.
+**Commit:** `phase 13: regenerate any turn and delete single messages`
 
 ---
 
-## Phase 8: Add Guarded Local Mutating Tools
+## Phase 14: Conversation Export And Import
+
+**Borrow source:** PiChat session JSON import/export (`SessionListView.swift`).
 
 ### Goal
+- [ ] Export a conversation as Markdown (human-readable) and as a versioned JSON archive
+      (backup/restore). Import a JSON archive as a new conversation.
 
-- [ ] Add higher-risk local tools only after the UI, trace, project context, and read-only path are stable.
+### Read first
+- [ ] `MessageRecord` ↔ `ChatMessage` mapping; `ConversationRecord` fields
+- [ ] `ConversationStore` creation path (for import)
 
-### Read First
+### Tests to add first
+- [ ] Markdown exporter unit tests: roles, reasoning (blockquote), tool calls/results (fenced JSON), title header; empty/degenerate conversations.
+- [ ] JSON archive round-trip: export → import produces an equivalent conversation (new id, same messages/order/params).
+- [ ] Import of a malformed archive fails with a clear error (no partial records written).
 
-- [ ] Read PiChat's `WriteTool`, `EditTool`, and `ZshTool`.
-- [ ] Audit any security and scoping implications in `LLMChat`.
+### Implementation steps
+- [ ] UI-free exporters in `LLMChatApp/Models/` (or Kit if reusable): `ConversationMarkdownExporter`, `ConversationArchive` (Codable, versioned schema).
+- [ ] macOS: `fileExporter`; iOS: `ShareLink` for Markdown, file importer for archive import (sidebar/context menu).
+- [ ] Include per-conversation parameters + tool toggles in the archive.
 
-### Files To Create Or Edit
+### Done when
+- [ ] Export→delete→import→continue works; malformed files rejected cleanly.
 
-- [ ] Create mutating local tool implementations.
-- [ ] Edit runtime/tool configuration UI.
-- [ ] Edit trace UI if needed for visibility.
-- [ ] Add targeted unit/integration tests.
+**Commit:** `phase 14: add conversation export and import`
 
-### Implementation Steps
+---
 
-- [ ] Add file write / edit tools with strict workspace scoping.
-- [ ] Optionally add shell execution with strong guardrails.
-- [ ] Require explicit enablement.
-- [ ] Ensure all mutating actions remain visible in chat and/or trace UI.
-- [ ] Keep the feature unavailable on unsupported platforms.
+## Phase 15: Search — In-Transcript And Message Content
 
-### Tests To Add First
+### Goal
+- [ ] Search within the open transcript (jump/highlight matches) and search conversation
+      contents from history/sidebar (beyond today's title+model search).
 
-- [ ] Add unit tests for each mutating tool.
-- [ ] Add failure-path tests for invalid paths / denied operations.
-- [ ] Add integration coverage for successful and failed mutating runs.
+### Read first
+- [ ] `ConversationHistoryView.swift`, `MacSidebarView.swift` (existing title search)
+- [ ] `ConversationStore` fetch paths; `ChatView` message list
 
-### Focused Validation
+### Tests to add first
+- [ ] Store tests: message-content search returns matching conversations (case/diacritic-insensitive).
+- [ ] ViewModel/view tests: transcript search finds matches across user+assistant+tool text and reports counts; empty query = no-op.
 
-- [ ] Run new tool tests.
-- [ ] Run `AgentRuntimeIntegrationTests`.
+### Implementation steps
+- [ ] Transcript search bar (toolbar/keyboard toggle) with prev/next match navigation and highlight.
+- [ ] History/sidebar search extends to message content with a "matches" subtitle; keep it fast (in-memory filter; SwiftData `#Predicate` `CONTAINS` where supported).
+- [ ] Keep iOS + macOS parity for the history search.
 
-### Phase Completion Requirements
+### Done when
+- [ ] Both search surfaces work on both platforms without regressing list performance.
 
-- [ ] Mutating local tools are explicitly gated and scoped.
-- [ ] Tool activity is visible to the user.
-- [ ] Failures surface clearly.
-- [ ] Review diff for accidental unrelated changes.
-- [ ] Commit with `phase 8: add guarded local mutating tools`.
-- [ ] Push the phase commit.
+**Commit:** `phase 15: add transcript and message-content search`
 
-## Full Validation Commands For Every Phase Commit
+---
 
-- [ ] Run:
+## Phase 16: Pin Conversations And Sort Options
+
+### Goal
+- [ ] Pin favorite conversations to the top of history/sidebar; sort control (recently updated,
+      created, title).
+
+### Read first
+- [ ] `ConversationStore` sort fetch; sidebar/history views
+
+### Tests to add first
+- [ ] Store tests: `isPinned` round-trip; pinned-first, then chosen sort ordering.
+- [ ] UI coverage: pin/unpin affordance (context menu), pinned section rendering.
+
+### Implementation steps
+- [ ] Add `isPinned` to `ConversationRecord`; context-menu Pin/Unpin on both platforms.
+- [ ] Sort menu persisted in UserDefaults.
+
+### Done when
+- [ ] Pinned conversations stay on top across launches; sorting is stable.
+
+**Commit:** `phase 16: pin and sort conversations`
+
+---
+
+## Phase 17: Token Estimator + Context-Window Badge
+
+**Borrow source:** PiChat `ContextBudget.swift`, `AgentChatView.swift` token badge, learned window.
+
+### Goal
+- [ ] Show live context usage (used / window) in the composer, turning orange >80% and red
+      >95%, with a per-model context window and learning the true window from server errors.
+
+### Read first
+- [ ] `ChatUsage` + where usage chunks land in `ChatViewModel`
+- [ ] PiChat `Tool/ContextBudget.swift` and `AgentViewModel` `learnedContextWindow`
+- [ ] Error surfacing path (`ProviderError`, error banner)
+
+### Tests to add first
+- [ ] Kit unit tests: calibrated char-based estimator (empty, code-heavy, CJK-heavy, boundary values).
+- [ ] Window resolution: model-name family heuristics → user override → server-learned precedence.
+- [ ] Error-parse tests: recognized "context length exceeded"-style errors update the learned window; unrelated errors do not.
+- [ ] ViewModel tests: usage computation over the current transcript + pending draft.
+
+### Implementation steps
+- [ ] Add `TokenEstimator` + `ContextWindowResolver` to `LLMChatKit` (UI-free); persist learned windows + user overrides in app state.
+- [ ] Composer badge (both platforms) with tooltip/detail popover; estimate refresh throttled for streaming perf.
+- [ ] When over budget, badge links to the compaction phase (26) once it exists — stub the hook now.
+
+### Done when
+- [ ] Badge tracks transcript growth; learned windows persist; thresholds render correctly.
+
+**Commit:** `phase 17: add context window tracking and token badge`
+
+---
+
+## Phase 18: Usage Statistics And Cost Estimation
+
+**Borrow source:** LLMServerControl `InsightsView`; ZeroControl cost summary concept.
+
+### Goal
+- [ ] Record token usage for every assistant turn (today only the last is stored) and surface
+      per-conversation + global usage dashboards with optional cost estimates.
+
+### Read first
+- [ ] `MessageRecord` token fields; `ChatViewModel` usage capture; `ConversationStore`
+- [ ] LLMServerControl `InsightsView` layout
+
+### Tests to add first
+- [ ] ViewModel/integration tests: usage chunk persisted onto each assistant message (not just the final one).
+- [ ] Aggregator unit tests: totals by conversation/model/day; zero-usage tolerance.
+- [ ] Cost tests: price table (per-model JSON in UserDefaults) → cost math; missing price → no estimate, not zero.
+
+### Implementation steps
+- [ ] Persist usage on every assistant message; backfill logic not required.
+- [ ] Usage view (macOS inspector pane or Settings destination; iOS settings sheet section): totals, by-model, by-day; per-conversation summary row in history.
+- [ ] Optional editable price table; clearly label estimates.
+
+### Done when
+- [ ] All turns counted; dashboards render on both platforms; estimates flagged as estimates.
+
+**Commit:** `phase 18: track usage and estimate costs`
+
+---
+
+## Phase 19: Image Attachments (Vision)
+
+**Borrow source:** OpenCat/LM Studio image attachment UX; PiChat `ImageAttachment` wire format.
+
+### Goal
+- [ ] Attach images to user messages (picker, drag-and-drop on macOS, paste) and send them to
+      vision-capable models across all three providers.
+
+### Read first
+- [ ] `ChatMessage`/`ChatCompletionRequest` encoding per provider (OpenAI `image_url` parts, Anthropic `source` blocks, Gemini `inline_data`)
+- [ ] Each provider's request-builder tests for insertion points
+
+### Tests to add first
+- [ ] Kit tests: request encoding with one/many images per provider (base64 + media type; correct wire shape; non-image providers unchanged).
+- [ ] Downsample/size-cap tests (max dimension/bytes guard).
+- [ ] Transcript round-trip: attachments persist and re-render.
+
+### Implementation steps
+- [ ] Kit: `MessageAttachment` (id, base64, mediaType, downsampled data) + optional `attachments` on `ChatMessage` + per-provider encoding.
+- [ ] App: composer attach button (PhotosPicker on iOS; fileImporter + paste on macOS), thumbnail strip, remove affordance, size cap error states.
+- [ ] Persistence: attachments on `MessageRecord` (JSON data or relationship; decision documented in code layout).
+- [ ] Gate sending when the selected model likely lacks vision (name heuristics) with a warning, not a block.
+
+### Done when
+- [ ] An image attached on each provider round-trips through `MockLLMServer`-style scripted responses; transcript renders thumbnails.
+
+**Commit:** `phase 19: add image attachments with multi-provider vision support`
+
+---
+
+## Phase 20: Text File Attachments
+
+### Goal
+- [ ] Attach text/code files to a user message; contents are inlined into the prompt with size
+      caps and truncation markers.
+
+### Read first
+- [ ] Phase 19 attachment model (reuse or sibling-type decision)
+- [ ] Security-relevant file access patterns (security-scoped bookmarks) used by `ProjectAttachmentButton`
+
+### Tests to add first
+- [ ] Extraction tests: text detection, encoding fallback, size cap, truncation marker format.
+- [ ] Request tests: attached file content appears in the outgoing prompt exactly once.
+
+### Implementation steps
+- [ ] Composer attach (files); drag-and-drop on macOS; chips above composer; remove affordance.
+- [ ] Inline format: fenced block per file with filename header; cap per-file and per-message totals.
+
+### Done when
+- [ ] Multi-file attach → send → transcript + persistence correct; oversized files rejected with clear errors.
+
+**Commit:** `phase 20: add text file attachments`
+
+---
+
+## Phase 21: Prompt Library
+
+**Borrow source:** OpenCat/TypingMind prompt libraries.
+
+### Goal
+- [ ] Saved prompt templates with `{{placeholder}}` slots; manage in Settings; insert into the
+      composer from a menu; fill placeholders in a small sheet.
+
+### Read first
+- [ ] SwiftData patterns in `ConversationRecord`/`ConversationStore`
+- [ ] Settings surfaces on both platforms
+
+### Tests to add first
+- [ ] Template parser tests: placeholder detection, duplicate/missing names, nested-brace degeneracies.
+- [ ] Substitution tests: values fill slots; unfilled slots left visible; no regex catastrophes.
+- [ ] Store CRUD round-trip; UI smoke for insert flow.
+
+### Implementation steps
+- [ ] `PromptTemplate` SwiftData model + store; Settings management UI (CRUD, reorder).
+- [ ] Composer affordance (menu / slash-style listing); placeholder-fill sheet; insertion at caret.
+
+### Done when
+- [ ] Create → insert → fill → send works on both platforms; templates persist.
+
+**Commit:** `phase 21: add prompt template library`
+
+---
+
+## Phase 22: Approval Gate For Mutating Workspace Tools
+
+**Borrow source:** ZeroControl `PermissionApprovalSheet.swift` (allow-always pattern).
+
+### Goal
+- [ ] `write_file` / `edit_file` require explicit per-call approval (with diff preview) unless
+      the user chose "always allow" for that tool on that conversation.
+
+### Read first
+- [ ] `WorkspaceTools.swift` executor + composite catalog/executor
+- [ ] `AgentRuntime` executor await points; trace UI (actions must stay visible)
+- [ ] ZeroControl approval sheet
+
+### Tests to add first
+- [ ] Wrapper unit tests: deny → tool not executed, error surfaced to the loop; approve-once → executes; always → subsequent calls auto-approved (per tool, per conversation, persisted).
+- [ ] Integration test: agent loop pauses on mutating tool, proceeds after approval, records the decision in the transcript.
+- [ ] Persistence tests for the allow-always flags.
+
+### Implementation steps
+- [ ] App-level `ApprovingToolExecutor` wrapping mutating tools: `approvalHandler: @Sendable (ToolCall) async -> Bool`.
+- [ ] `@MainActor` approval coordinator on `AppState` (pending request + continuation); sheet with pretty diff preview, Approve / Deny / Always Allow.
+- [ ] Read-only tools unchanged; MCP tools unchanged (server-side policy); toggle to disable the gate restores today's behavior (documented, default = gate on).
+
+### Done when
+- [ ] No mutating tool runs without approval (or persisted always-allow); decisions visible in chat/trace.
+
+**Commit:** `phase 22: require approval for mutating workspace tools`
+
+---
+
+## Phase 23: Model Catalog Refresh + Provider Health + Startup Auto-Correct
+
+**Borrow source:** PiChat `ProviderModelsView` health dots, startup `validateAndAutoSelectModel`.
+
+### Goal
+- [ ] Anthropic/Gemini model lists fetched live (with static fallback), provider reachability
+      indicators, and stale selected models auto-corrected at startup.
+
+### Read first
+- [ ] `AppState` model loading (`knownModels` hardcoding in `AnthropicProvider`/`GeminiProvider`)
+- [ ] `ModelPreferences` favorites; model picker views
+- [ ] PiChat provider-card probing pattern
+
+### Tests to add first
+- [ ] Provider tests: model-list fetch + decode for Anthropic (`GET /v1/models`) and Gemini (ListModels) via `MockURLProtocol`; failure → fallback static list.
+- [ ] Auto-correct tests: selected model missing from catalog → pick favorite, else first available; valid selection untouched.
+- [ ] Reachability probe tests (success/timeout/unauthorized states).
+
+### Implementation steps
+- [ ] Kit: fetch + decode methods per provider; refresh cached static lists (drop dead entries).
+- [ ] App: catalog cache with TTL; provider health dot in settings/model picker; startup auto-correct with silent repair + trace note.
+
+### Done when
+- [ ] Fresh model lists on both cloud providers; stale selections self-heal; health dots accurate.
+
+**Commit:** `phase 23: dynamic model catalogs with health checks and auto-correct`
+
+---
+
+## Phase 24: macOS Keyboard Shortcuts
+
+### Goal
+- [ ] Standard shortcuts: Cmd+N new conversation, Cmd+K model picker, Cmd+F transcript search
+      (focuses Phase 15 bar), Cmd+R regenerate last, Cmd+E export (Phase 14), Cmd+1/2/3 inspector panes.
+
+### Read first
+- [ ] `ContentView.swift` / `MacContentView` toolbar + inspector wiring
+- [ ] Existing `.keyboardShortcut` usages (Cmd+Return)
+
+### Tests to add first
+- [ ] Lightweight: assert the shortcut-producing views exist with expected accessibility identifiers; document any manual verification in the phase notes.
+
+### Implementation steps
+- [ ] Add `.keyboardShortcut` modifiers guarded by `#if os(macOS)`; ensure no conflicts with system/menu defaults; add a Shortcuts help hint in the Help menu or settings footer.
+
+### Done when
+- [ ] All listed shortcuts work; iOS unaffected.
+
+**Commit:** `phase 24: add macOS keyboard shortcuts`
+
+---
+
+## Phase 25: Design Tokens + Liquid Glass Polish
+
+**Borrow source:** ZeroControl `DesignTokens.swift` / `SharedComponents.swift` (GlassCard, StatusBadge, CopyButton); Apple Liquid Glass documentation.
+
+### Goal
+- [ ] Unify visual language via a `DesignTokens` namespace (corner radii, spacing, font sizes)
+      and shared components, and adopt proper **Liquid Glass** treatment per Apple's current
+      guidance — system materials and glass effects, not hand-rolled opacity stacks.
+
+### Read first
+- [ ] `~/Desktop/Adopting Liquid Glass.pdf` and `~/Desktop/Landmarks: Building an app with Liquid Glass.pdf`
+- [ ] ZeroControl design system files
+- [ ] `swiftui-whats-new-27` toolbar reference (`toolbarMinimizeBehavior`, `topBarPinnedTrailing`, `contentMarginsRemoved`)
+- [ ] All LLMChat view files (inventory magic constants and current material usage)
+
+### Tests to add first
+- [ ] Existing UI tests must stay green (refactor phase); add token-value unit assertions only where a component standardizes (e.g., card modifier).
+
+### Implementation steps
+- [ ] Introduce tokens; migrate chat bubbles, composer, cards, sheets; keep macOS/iOS idioms.
+- [ ] Apply Liquid Glass to toolbars, composer surface, sidebar, and inspector panes using
+      system materials/effects and SDK 27 toolbar behaviors (minimize-on-scroll for the chat bar)
+      rather than custom `.opacity` layering.
+- [ ] Visual self-review on both platforms before committing; no behavior changes.
+
+### Done when
+- [ ] No stray magic spacing/radius constants in chat surfaces; Liquid Glass reads as native on
+      both platforms; all UI tests green.
+
+**Commit:** `phase 25: adopt design tokens and Liquid Glass across chat UI`
+
+---
+
+## Phase 26: Auto-Compaction Of Long Conversations
+
+**Borrow source:** PiChat `SessionCompactor.swift` (pair-safe split), `/compress` UX.
+
+### Goal
+- [ ] When context usage crosses a threshold, older turns are folded into an LLM-generated
+      summary **in the request path only** — the visible transcript is untouched — with
+      pair-safe splitting and a visible status note.
+
+### Read first
+- [ ] Phase 17 badge + budget hook
+- [ ] PiChat `SessionCompactor.swift` + `AgentViewModel.compressNow`
+- [ ] `ChatRuntime` decorator pattern (`ProjectContextChatRuntime`)
+
+### Tests to add first
+- [ ] Planner unit tests (Kit, UI-free): threshold triggers; summary request message construction; pair-safe split never separates a tool call from its results; conversation shorter than threshold = no-op.
+- [ ] Decorator integration tests: compacted request contains summary + retained tail; transcript records unchanged; status event emitted.
+- [ ] Failure tests: summarization request fails → send proceeds uncompacted with a note (never blocks the user).
+
+### Implementation steps
+- [ ] Kit: `CompactionPlanner` (pure) + runtime event for status notes.
+- [ ] App: `CompactingChatRuntime` decorator (uses the same provider to summarize); Settings threshold slider (default off → recommend on); manual "Compact now" affordance; `/compress` composer command.
+
+### Done when
+- [ ] Long conversations keep working past the context window; summary injection is transparent and pair-safe.
+
+**Commit:** `phase 26: add auto-compaction for long conversations`
+
+---
+
+## Backlog (not phased — promote when justified)
+
+- Voice input (Speech framework) and TTS playback
+- Branching/fork tree UI for regenerate history
+- iCloud/CloudKit sync of conversations
+- Localization (string catalogs)
+- LaTeX rendering in markdown
+- Slash-command palette (generalize `/compress`)
+- Multi-model side-by-side comparison
+- AppIntents/Shortcuts + widgets
+- Retry with backoff for transient provider errors (PiChat `RetryPolicy`)
+- KeychainStore error surfacing
+
+## Completed work (historical record)
+
+- **Era 1 (phases 1–7 + follow-ups):** LLMChatKit, OpenAI-compatible provider, SwiftData history,
+  cloud providers (Anthropic/Gemini + Keychain), MCP tool calling + agentic loop, macOS redesign,
+  runtime contract, AgentRuntime, provider compatibility hardening, end-to-end regressions
+  (`a0b19c6`..`f709807`).
+- **Era 2 — PiChat borrow (phases 1–8 + audit follow-ups, all ✅):** code-aware rendering, chat
+  shell simplification, live tool activity state, tool transcript UI, macOS agent trace view,
+  per-conversation project context, local read-only workspace tools, guarded mutating tools,
+  audit coverage gaps (`fe7dc50`..`fb7ee26`). Detailed checklist preserved in git history
+  (PLAN.md @ `fb7ee26`).
+
+## Full validation commands for every phase commit
 
 ```bash
+xcodegen generate
 swiftlint --strict
-```
-
-- [ ] Run:
-
-```bash
 swiftformat --lint LLMChatKit/Sources LLMChatApp
-```
-
-- [ ] Run:
-
-```bash
-xcodebuild test \
-  -project LLMChat.xcodeproj \
-  -scheme LLMChat \
+periphery scan
+xcodebuild test -project LLMChat.xcodeproj -scheme LLMChat \
   -destination 'platform=iOS Simulator,name=iPhone 17 Pro Max'
+xcodebuild test -project LLMChat.xcodeproj -scheme LLMChat-Mac \
+  -destination 'platform=macOS'
 ```
 
-## Post-Phase Audit Follow-Ups
+## Per-phase workflow
 
-- [x] Remove duplicate reasoning UI coverage.
-- [x] Replace timeout-based `XCTSkip` helpers with hard failures.
-- [x] Expand `CodeBlockParser` edge-case coverage.
-- [x] Expand workspace tool edge/failure-path coverage.
-- [x] Add failed mutating-tool integration/UI coverage.
+- [ ] Read the target files first; check the Current state section — never re-implement what exists.
+- [ ] Add or update tests first; observe the expected failure.
+- [ ] Implement the minimal production change; re-run focused tests, then nearby regressions.
+- [ ] If UI-impacting, run the relevant UI tests on both platforms where the feature applies.
+- [ ] Run full validation; review the diff for accidental unrelated changes.
+- [ ] Update this plan's checkboxes **and** Progress Ledger (status + commit hash) as part of the phase commit; push; only then start the next phase.
 
-## Per-Phase Workflow
+## Final reminder
 
-- [ ] Read the target files first.
-- [ ] Add or update tests first.
-- [ ] Run focused tests and observe the expected failure for new behavior.
-- [ ] Implement the minimal production change.
-- [ ] Re-run focused tests.
-- [ ] Re-run nearby regressions.
-- [ ] If UI-impacting, run relevant UI tests.
-- [ ] Run full validation for the phase.
-- [ ] Review the diff for accidental unrelated changes.
-- [ ] Commit the phase.
-- [ ] Push the phase.
-- [ ] Only then start the next phase.
-
-## Final Reminder
-
-- [ ] Borrow from PiChat where it is actually better.
-- [ ] Keep `LLMChat`'s stronger provider/runtime/MCP foundations.
-- [ ] If PiChat's approach conflicts with current provider/runtime correctness, prefer correctness and adapt only the UX / safe architectural pieces.
+Borrow aggressively from PiChat/ZeroControl/LLMServerControl and mainstream chat tools where
+they are genuinely better, but when a borrowed approach conflicts with LLMChat's provider/runtime
+correctness, prefer correctness and adapt only the UX and safe architectural pieces.

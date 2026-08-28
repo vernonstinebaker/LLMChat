@@ -1,0 +1,252 @@
+// MARK: - Streaming Bubbles
+
+import LLMChatKit
+import SwiftUI
+
+struct StreamingBubble: View {
+    let content: String
+
+    var body: some View {
+        Text(content)
+            .font(.subheadline)
+            .textSelection(.enabled)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .background(.regularMaterial, in: .rect(cornerRadius: 16))
+            .foregroundStyle(.primary)
+            .accessibilityIdentifier("chat.streamingBubble")
+    }
+}
+
+struct LiveThinkingDoneRow: View {
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "brain")
+                .font(.caption)
+            Text("Thinking")
+                .font(.caption)
+                .fontWeight(.medium)
+        }
+        .foregroundStyle(.secondary)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
+        .background(.regularMaterial.opacity(0.5), in: Capsule())
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+struct LiveStructuredBubble: View {
+    let reasoning: String
+    let content: String
+
+    private var responseHasStarted: Bool {
+        !reasoning.isEmpty && !content.isEmpty
+    }
+
+    var body: some View {
+        HStack(alignment: .top) {
+            VStack(alignment: .leading, spacing: 4) {
+                if !reasoning.isEmpty {
+                    if responseHasStarted {
+                        LiveThinkingDoneRow()
+                            .transition(.opacity)
+                    } else {
+                        LiveThinkingBubble(content: reasoning)
+                            .transition(.opacity)
+                    }
+                }
+                if !content.isEmpty {
+                    CodeBlockView(content: content)
+                        .font(.subheadline)
+                        .foregroundStyle(.primary)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 10)
+                        .background(.regularMaterial, in: .rect(cornerRadius: 16))
+                }
+            }
+            .animation(.easeOut(duration: 0.2), value: responseHasStarted)
+
+            Spacer(minLength: 40)
+        }
+    }
+}
+
+struct LiveThinkingBubble: View {
+    let content: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                Image(systemName: "brain")
+                    .font(.caption)
+                Text("Thinking")
+                    .font(.caption)
+                    .fontWeight(.medium)
+                Spacer()
+            }
+            .foregroundStyle(.secondary)
+
+            Text(content)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .textSelection(.enabled)
+                .padding(8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(.ultraThinMaterial, in: .rect(cornerRadius: 8))
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .background(.regularMaterial.opacity(0.5), in: .rect(cornerRadius: 16))
+    }
+}
+
+struct LiveToolCallBubble: View {
+    let toolCalls: [ToolCall]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                Image(systemName: "hammer")
+                    .font(.caption)
+                Text("Executing")
+                    .font(.caption)
+                    .fontWeight(.medium)
+                Spacer()
+                ProgressView()
+                    .scaleEffect(0.7)
+            }
+            .foregroundStyle(.secondary)
+
+            ForEach(toolCalls, id: \.id) { call in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(call.name)
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(.secondary)
+                    Text(call.argumentsJSON)
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
+                        .lineLimit(3)
+                }
+                .padding(6)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(.ultraThinMaterial, in: .rect(cornerRadius: 6))
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .background(.regularMaterial.opacity(0.5), in: .rect(cornerRadius: 16))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Executing")
+        .accessibilityIdentifier("chat.liveToolBubble")
+    }
+}
+
+struct FinalMessageBubble: View {
+    let message: ChatMessage
+    var onRetry: (() -> Void)?
+
+    private var assistantDisplay: (reasoning: String?, response: String) {
+        if let reasoning = message.reasoningContent {
+            return (reasoning.isEmpty ? nil : reasoning, message.content)
+        }
+        let extracted = ThinkingContentExtractor.extract(from: message.content)
+        return (
+            extracted.hasThinking && !extracted.thinking.isEmpty ? extracted.thinking : nil,
+            extracted.hasThinking ? extracted.mainContent : message.content
+        )
+    }
+
+    var body: some View {
+        HStack(alignment: .top) {
+            if message.role == "user" {
+                Spacer(minLength: 40)
+            }
+
+            VStack(alignment: message.role == "user" ? .trailing : .leading, spacing: 4) {
+                if message.role == "assistant" {
+                    let display = assistantDisplay
+
+                    if let toolCalls = message.toolCalls, !toolCalls.isEmpty {
+                        ForEach(toolCalls, id: \.id) { call in
+                            ToolCallTranscriptRow(call: call)
+                        }
+                    }
+
+                    if let reasoningText = display.reasoning {
+                        ThinkingBubble(
+                            content: reasoningText,
+                            copyText: reasoningText,
+                            collapsible: !display.response.isEmpty
+                        )
+                    }
+
+                    if !display.response.isEmpty {
+                        HStack(alignment: .top, spacing: 8) {
+                            CodeBlockView(content: display.response)
+                                .font(.subheadline)
+                            CopyButton(text: display.response)
+                        }
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 10)
+                        .background(.regularMaterial, in: .rect(cornerRadius: 16))
+                        .foregroundStyle(.primary)
+                    }
+                } else if message.role == "tool" {
+                    ToolResultTranscriptBubble(
+                        toolName: message.toolName,
+                        content: message.content
+                    )
+                } else {
+                    HStack(alignment: .top, spacing: 8) {
+                        Text(message.content)
+                            .font(.subheadline)
+                            .textSelection(.enabled)
+                        CopyButton(text: message.content, tint: .white.opacity(0.7))
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .background(Color.accentColor, in: .rect(cornerRadius: 16))
+                    .foregroundStyle(.white)
+                }
+            }
+
+            if message.role != "user" {
+                Spacer(minLength: 40)
+            }
+        }
+        .contextMenu {
+            if message.role == "assistant" {
+                Button {
+                    copyToClipboard(message.content)
+                } label: {
+                    Label("Copy Response", systemImage: "doc.on.doc")
+                }
+                if let reasoning = message.reasoningContent, !reasoning.isEmpty {
+                    Button {
+                        copyToClipboard(reasoning)
+                    } label: {
+                        Label("Copy Reasoning", systemImage: "brain")
+                    }
+                }
+                if let retry = onRetry {
+                    Button {
+                        retry()
+                    } label: {
+                        Label("Regenerate", systemImage: "arrow.clockwise")
+                    }
+                }
+            } else {
+                Button {
+                    copyToClipboard(message.content)
+                } label: {
+                    Label("Copy", systemImage: "doc.on.doc")
+                }
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(
+            message.role == "assistant" ? "chat.assistantMessage" : "chat.userMessage"
+        )
+    }
+}

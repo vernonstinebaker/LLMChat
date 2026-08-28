@@ -70,7 +70,9 @@ public final class OpenAICompatibleProvider: ChatProvider, @unchecked Sendable {
                     var accumulator = ToolCallAccumulator()
 
                     for try await byte in bytes {
-                        if Task.isCancelled { break }
+                        if Task.isCancelled {
+                            break
+                        }
 
                         if byte == UInt8(ascii: "\n") {
                             if let line = String(bytes: byteBuffer, encoding: .utf8) {

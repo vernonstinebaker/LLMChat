@@ -16,7 +16,7 @@ targets:
   LLMChat:
     type: application
     platform: iOS
-    deploymentTarget: "26.0"
+    deploymentTarget: "27.0"
     sources: [LLMChatApp]
     dependencies:
       - package: LLMChatKit
@@ -33,12 +33,13 @@ targets:
         MARKETING_VERSION: "0.1.0"
         CODE_SIGN_STYLE: Automatic
         SUPPORTED_PLATFORMS: "iphoneos iphonesimulator macosx"
-        MACOSX_DEPLOYMENT_TARGET: "26.0"
+        MACOSX_DEPLOYMENT_TARGET: "27.0"
+        CODE_SIGNING_ALLOWED[sdk=macosx*]: "NO"
 
   LLMChatUnitTests:
     type: bundle.unit-test
     platform: iOS
-    deploymentTarget: "26.0"
+    deploymentTarget: "27.0"
     sources:
       - path: LLMChatApp
         excludes:
@@ -57,7 +58,7 @@ targets:
   LLMChatUITests:
     type: bundle.ui-testing
     platform: iOS
-    deploymentTarget: "26.0"
+    deploymentTarget: "27.0"
     sources:
       - path: LLMChatApp
         excludes:
@@ -76,7 +77,7 @@ targets:
   LLMChatIntegrationTests:
     type: bundle.unit-test
     platform: iOS
-    deploymentTarget: "26.0"
+    deploymentTarget: "27.0"
     sources:
       - path: LLMChatApp
         excludes:
@@ -91,6 +92,50 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: plus.agility.llmchat.integrationtests
         GENERATE_INFOPLIST_FILE: "YES"
+
+  # MARK: - macOS Test Targets
+
+  LLMChatMacUnitTests:
+    type: bundle.unit-test
+    platform: macOS
+    deploymentTarget: "27.0"
+    sources:
+      - path: LLMChatApp
+        excludes:
+          - "LLMChatApp.swift"
+      - path: LLMChatTests/Helpers
+      - path: LLMChatTests/Unit
+    dependencies:
+      - target: LLMChat
+      - package: LLMChatKit
+        product: LLMChatKit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: plus.agility.llmchat.mac.unittests
+        GENERATE_INFOPLIST_FILE: "YES"
+        TEST_HOST: ""
+        CODE_SIGNING_ALLOWED: "NO"
+
+  LLMChatMacIntegrationTests:
+    type: bundle.unit-test
+    platform: macOS
+    deploymentTarget: "27.0"
+    sources:
+      - path: LLMChatApp
+        excludes:
+          - "LLMChatApp.swift"
+      - path: LLMChatTests/Helpers
+      - path: LLMChatTests/Integration
+    dependencies:
+      - target: LLMChat
+      - package: LLMChatKit
+        product: LLMChatKit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: plus.agility.llmchat.mac.integrationtests
+        GENERATE_INFOPLIST_FILE: "YES"
+        TEST_HOST: ""
+        CODE_SIGNING_ALLOWED: "NO"
 
 schemes:
   LLMChat:
@@ -108,3 +153,16 @@ schemes:
       gatherCoverageData: true
     archive:
       config: Release
+
+  LLMChat-Mac:
+    build:
+      targets:
+        LLMChat: all
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - name: LLMChatMacUnitTests
+        - name: LLMChatMacIntegrationTests
+      gatherCoverageData: true

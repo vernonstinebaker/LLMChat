@@ -76,7 +76,9 @@ public final class AnthropicProvider: ChatProvider, @unchecked Sendable {
                     var toolBlocks: [Int: AnthropicToolUseAccumulator] = [:]
 
                     for try await line in bytes.lines {
-                        if Task.isCancelled { break }
+                        if Task.isCancelled {
+                            break
+                        }
 
                         if line.hasPrefix("event: ") {
                             eventType = String(line.dropFirst(7))

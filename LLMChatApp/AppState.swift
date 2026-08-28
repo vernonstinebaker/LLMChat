@@ -72,7 +72,9 @@ final class AppState {
 
     var config: ServerConnectionConfig {
         didSet {
-            if config != oldValue { saveConfig() }
+            if config != oldValue {
+                saveConfig()
+            }
         }
     }
 
@@ -95,12 +97,25 @@ final class AppState {
 
     // MARK: - Keychain-backed API Keys
 
+    /// The vault's `.userPresence` guard requires authentication UI on reads,
+    /// which test processes cannot provide; skip keychain access entirely there.
+    private static var isTestEnvironment: Bool {
+        CommandLine.arguments.contains("--uitesting")
+            || ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+    }
+
     var anthropicAPIKey: String = "" {
-        didSet { keychain.store(anthropicAPIKey, for: .anthropicAPIKey) }
+        didSet {
+            guard !Self.isTestEnvironment else { return }
+            keychain.store(anthropicAPIKey, for: .anthropicAPIKey)
+        }
     }
 
     var geminiAPIKey: String = "" {
-        didSet { keychain.store(geminiAPIKey, for: .geminiAPIKey) }
+        didSet {
+            guard !Self.isTestEnvironment else { return }
+            keychain.store(geminiAPIKey, for: .geminiAPIKey)
+        }
     }
 
     func makeChatRuntime(baseOverride: (any ChatRuntime)? = nil) -> any ChatRuntime {
@@ -234,8 +249,7 @@ final class AppState {
         configuredMCPServers = AppState.loadConfiguredMCPServers()
         openAIProvider = AppState.makeOpenAIProvider(from: cfg)
 
-        let isTesting = CommandLine.arguments.contains("--uitesting")
-            || ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+        let isTesting = Self.isTestEnvironment
         let container = AppState.makeModelContainer(inMemory: isTesting)
         modelContainer = container
 
@@ -267,8 +281,10 @@ final class AppState {
         applyUITestWorkspaceOverridesIfNeeded()
 
         // Load keychain-backed keys after init properties are set.
-        anthropicAPIKey = keychain.retrieve(for: .anthropicAPIKey) ?? ""
-        geminiAPIKey = keychain.retrieve(for: .geminiAPIKey) ?? ""
+        if !isTesting {
+            anthropicAPIKey = keychain.retrieve(for: .anthropicAPIKey) ?? ""
+            geminiAPIKey = keychain.retrieve(for: .geminiAPIKey) ?? ""
+        }
     }
 
     // MARK: - Conversation Management

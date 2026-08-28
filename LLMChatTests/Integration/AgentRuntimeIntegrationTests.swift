@@ -472,8 +472,12 @@ final class AgentRuntimeIntegrationTests: XCTestCase {
         UserDefaults.standard.removeObject(forKey: configKey)
         UserDefaults.standard.removeObject(forKey: mcpServersKey)
 
+        // Keychain reads require authentication UI (userPresence vault); only
+        // the iOS test host can exercise them headlessly.
+        #if os(iOS)
         let keychain = KeychainStore()
         keychain.delete(for: .anthropicAPIKey)
         keychain.delete(for: .geminiAPIKey)
+        #endif
     }
 }

@@ -70,7 +70,9 @@ public final class GeminiProvider: ChatProvider, @unchecked Sendable {
                     }
 
                     for try await line in bytes.lines {
-                        if Task.isCancelled { break }
+                        if Task.isCancelled {
+                            break
+                        }
                         guard line.hasPrefix("data: ") else { continue }
                         let data = String(line.dropFirst(6))
                         guard !data.isEmpty else { continue }

@@ -54,7 +54,9 @@ public final class MCPClientProvider: ChatProvider, @unchecked Sendable {
                     var hasAttemptedNarratedToolRepair = false
 
                     while iteration < Self.maxIterations {
-                        if Task.isCancelled { break }
+                        if Task.isCancelled {
+                            break
+                        }
                         iteration += 1
 
                         var updatedRequest = request
@@ -69,7 +71,9 @@ public final class MCPClientProvider: ChatProvider, @unchecked Sendable {
                         var bufferedChunks: [ChatStreamChunk] = []
 
                         for try await chunk in self.base.stream(updatedRequest) {
-                            if Task.isCancelled { break }
+                            if Task.isCancelled {
+                                break
+                            }
 
                             if let tcs = chunk.toolCalls {
                                 // Accumulate tool calls — don't forward to caller
@@ -91,7 +95,9 @@ public final class MCPClientProvider: ChatProvider, @unchecked Sendable {
                             }
                         }
 
-                        if Task.isCancelled { break }
+                        if Task.isCancelled {
+                            break
+                        }
 
                         // No tool calls → optionally retry once if the model only narrated tool usage.
                         if toolCalls.isEmpty {
@@ -118,7 +124,9 @@ public final class MCPClientProvider: ChatProvider, @unchecked Sendable {
 
                         // Execute each tool call and append results
                         for toolCall in toolCalls {
-                            if Task.isCancelled { break }
+                            if Task.isCancelled {
+                                break
+                            }
 
                             continuation.yield(ChatStreamChunk(
                                 deltaContent: "\n[Calling tool: \(toolCall.name)]\n"

@@ -222,7 +222,9 @@ struct WorkspaceToolExecutor: ToolExecutor {
                 }
 
                 let relativePath = relativePath(from: projectRootURL, to: url)
-                if relativePath.isEmpty { continue }
+                if relativePath.isEmpty {
+                    continue
+                }
                 entries.append(isDirectory == true ? "\(relativePath)/" : relativePath)
             }
 
@@ -290,7 +292,9 @@ struct WorkspaceToolExecutor: ToolExecutor {
                     matches.append(
                         "\(relativePath(from: projectRootURL, to: url)):\(lineNumber + 1): \(line)"
                     )
-                    if matches.count >= maxResults { break }
+                    if matches.count >= maxResults {
+                        break
+                    }
                 }
             }
 
@@ -419,9 +423,11 @@ struct WorkspaceToolExecutor: ToolExecutor {
     }
 
     private func relativePath(from rootURL: URL, to url: URL) -> String {
-        let rootPath = rootURL.path.hasSuffix("/") ? rootURL.path : rootURL.path + "/"
-        guard url.path.hasPrefix(rootPath) else { return url.lastPathComponent }
-        return String(url.path.dropFirst(rootPath.count))
+        let resolvedRoot = rootURL.standardizedFileURL.resolvingSymlinksInPath()
+        let resolvedURL = url.standardizedFileURL.resolvingSymlinksInPath()
+        let rootPath = resolvedRoot.path.hasSuffix("/") ? resolvedRoot.path : resolvedRoot.path + "/"
+        guard resolvedURL.path.hasPrefix(rootPath) else { return url.lastPathComponent }
+        return String(resolvedURL.path.dropFirst(rootPath.count))
     }
 
     private func parseArguments(_ json: String) -> [String: Any] {

@@ -1,8 +1,15 @@
 @testable import LLMChat
 import XCTest
 
-// MARK: - KeychainStore Unit Tests
-
+// MARK: - KeychainStore Integration Tests
+//
+// The store keeps all keys in ONE vault item guarded by `.userPresence` access
+// control. Reads require authentication UI, which headless macOS test runners
+// cannot provide, so these adapter tests run only in the iOS test host app.
+// The vault model logic is covered cross-platform by `CredentialVaultTests`;
+// the SecItem adapter mirrors PiChat's `KeychainProviderCredentialStore` and
+// is exercised through the app itself.
+#if os(iOS)
 final class KeychainStoreTests: XCTestCase {
     private var store: KeychainStore!
 
@@ -67,3 +74,4 @@ final class KeychainStoreTests: XCTestCase {
         XCTAssertEqual(store.retrieve(for: .geminiAPIKey), "gemini-key")
     }
 }
+#endif

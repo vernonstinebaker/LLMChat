@@ -102,7 +102,7 @@
             VStack(alignment: .leading, spacing: 8) {
                 Label("Assistant", systemImage: "sparkles")
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(.accent)
+                    .foregroundStyle(Color.accentColor)
 
                 Text(content.isEmpty ? "(no final response content)" : content)
                     .font(.caption)
