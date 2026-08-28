@@ -13,6 +13,7 @@ struct ChatView: View {
     #if !os(macOS)
         @State var showModelPicker = false
     #endif
+    @State private var editingMessage: ChatMessage?
 
     var body: some View {
         #if os(macOS)
@@ -32,6 +33,15 @@ struct ChatView: View {
                 }
                 .background(macChatBackground)
                 .navigationTitle(conversationTitle)
+                .sheet(item: $editingMessage) { message in
+                    EditUserMessageSheet(message: message) { content in
+                        viewModel.editUserMessage(
+                            id: message.id,
+                            content: content,
+                            runtime: appState.makeChatRuntime()
+                        )
+                    }
+                }
         }
 
         private var macChatBackground: some View {
@@ -67,6 +77,15 @@ struct ChatView: View {
                     selectedModel: $viewModel.selectedModel
                 )
             }
+            .sheet(item: $editingMessage) { message in
+                EditUserMessageSheet(message: message) { content in
+                    viewModel.editUserMessage(
+                        id: message.id,
+                        content: content,
+                        runtime: appState.makeChatRuntime()
+                    )
+                }
+            }
         }
     #endif
 
@@ -81,7 +100,10 @@ struct ChatView: View {
                     ForEach(viewModel.messages) { message in
                         FinalMessageBubble(
                             message: message,
-                            onRetry: message.role == "assistant" ? { retryMessage(message) } : nil
+                            onRetry: message.role == "assistant" && !viewModel.isStreaming
+                                ? { retryMessage(message) } : nil,
+                            onEdit: message.role == "user" && !viewModel.isStreaming
+                                ? { editingMessage = message } : nil
                         )
                         .id(message.id)
                         .transition(.identity)
@@ -275,5 +297,77 @@ struct ChatView: View {
             await appState.loadModels()
             viewModel.loadModels(from: appState.availableModels)
         }
+    }
+}
+
+// MARK: - Edit User Message Sheet
+
+private struct EditUserMessageSheet: View {
+    let message: ChatMessage
+    let onSave: (String) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var text: String = ""
+    @State private var isLoaded = false
+
+    var body: some View {
+        NavigationStack {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Edit your message. Everything after it will be removed and the message resent.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                TextEditor(text: $text)
+                    .font(.body)
+                    .scrollContentBackground(.hidden)
+                    .padding(10)
+                    .background(.regularMaterial, in: .rect(cornerRadius: 12))
+                    .accessibilityIdentifier("chat.editMessageEditor")
+                Spacer(minLength: 0)
+            }
+            .padding(16)
+            .navigationTitle("Edit Message")
+            #if os(iOS)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cancel") { dismiss() }
+                    }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Save") { save() }
+                            .disabled(trimmedText.isEmpty)
+                            .accessibilityIdentifier("chat.editMessageSave")
+                    }
+                }
+            #else
+                .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Cancel") { dismiss() }
+                                .keyboardShortcut(.cancelAction)
+                        }
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Save") { save() }
+                                .disabled(trimmedText.isEmpty)
+                                .keyboardShortcut(.defaultAction)
+                                .accessibilityIdentifier("chat.editMessageSave")
+                        }
+                    }
+            #endif
+        }
+        .onAppear {
+            guard !isLoaded else { return }
+            isLoaded = true
+            text = message.content
+        }
+    }
+
+    private var trimmedText: String {
+        text.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private func save() {
+        let content = trimmedText
+        guard !content.isEmpty else { return }
+        dismiss()
+        onSave(content)
     }
 }

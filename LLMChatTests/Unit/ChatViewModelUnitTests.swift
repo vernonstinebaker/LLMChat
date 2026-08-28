@@ -321,6 +321,100 @@ final class ChatViewModelUnitTests: XCTestCase {
         XCTAssertEqual(assistant?.reasoningContent, "Thinking...")
     }
 
+    // MARK: - Edit User Message
+
+    func testEditUserMessageTruncatesAndResends() async throws {
+        let vm = makeVM()
+        vm.inputText = "v1"
+        vm.send(provider: MockProvider(events: [ChatStreamChunk(deltaContent: "a1")]))
+        try await waitForNotStreaming(vm)
+        vm.inputText = "second question"
+        vm.send(provider: MockProvider(events: [ChatStreamChunk(deltaContent: "a2")]))
+        try await waitForNotStreaming(vm)
+
+        let firstUser = try XCTUnwrap(vm.messages.first)
+        let recorder = RequestRecorder()
+        vm.editUserMessage(
+            id: firstUser.id,
+            content: "v1 edited",
+            runtime: MockRuntime(events: [.contentDelta("edited reply")], onStream: recorder.record)
+        )
+        try await waitForNotStreaming(vm)
+
+        XCTAssertEqual(vm.messages.count, 2)
+        XCTAssertEqual(vm.messages[0].role, "user")
+        XCTAssertEqual(vm.messages[0].content, "v1 edited")
+        XCTAssertEqual(vm.messages[1].role, "assistant")
+        XCTAssertEqual(vm.messages[1].content, "edited reply")
+
+        let request = try XCTUnwrap(recorder.lastRequest)
+        XCTAssertEqual(request.messages.count, 2)
+        XCTAssertEqual(request.messages.last?.role, "user")
+        XCTAssertEqual(request.messages.last?.content, "v1 edited")
+    }
+
+    func testEditUserMessageRemovesOrphanedToolTurns() async throws {
+        let vm = makeVM()
+        vm.inputText = "what weather?"
+        vm.send(provider: MockProvider(events: [ChatStreamChunk(deltaContent: "Answered")]))
+        try await waitForNotStreaming(vm)
+
+        let firstUser = try XCTUnwrap(vm.messages.first)
+        // Simulate a persisted agent turn: user -> assistant tool call -> tool result
+        let toolCall = ToolCall(id: "call_1", name: "get_weather", argumentsJSON: "{}")
+        vm.messages = [
+            firstUser,
+            ChatMessage(role: "assistant", content: "", toolCalls: [toolCall]),
+            ChatMessage(role: "tool", content: "Sunny", toolCallId: "call_1", toolName: "get_weather")
+        ]
+
+        let recorder = RequestRecorder()
+        vm.editUserMessage(
+            id: firstUser.id,
+            content: "what weather in SF?",
+            runtime: MockRuntime(events: [.contentDelta("Sunny in SF")], onStream: recorder.record)
+        )
+        try await waitForNotStreaming(vm)
+
+        XCTAssertTrue(vm.messages.allSatisfy { $0.role != "tool" })
+        XCTAssertTrue(vm.messages.allSatisfy { $0.toolCalls == nil })
+        let request = try XCTUnwrap(recorder.lastRequest)
+        XCTAssertEqual(request.messages.count, 2)
+        XCTAssertTrue(request.messages.allSatisfy { $0.role != "tool" })
+        XCTAssertEqual(request.messages.last?.content, "what weather in SF?")
+    }
+
+    func testEditUserMessageIsNoOpWhileStreaming() async throws {
+        let vm = makeVM()
+        vm.inputText = "Hi"
+        vm.send(provider: MockProvider(events: [ChatStreamChunk(deltaContent: "Hello")]))
+        try await waitForNotStreaming(vm)
+
+        let firstUser = try XCTUnwrap(vm.messages.first)
+        vm.inputText = "streaming now"
+        vm.send(provider: MockProvider(events: [ChatStreamChunk(deltaContent: "working")]))
+        XCTAssertTrue(vm.isStreaming)
+
+        vm.editUserMessage(id: firstUser.id, content: "edited", runtime: MockRuntime(events: []))
+
+        XCTAssertTrue(vm.isStreaming)
+        XCTAssertEqual(vm.messages.first?.content, "Hi")
+    }
+
+    func testEditUserMessageIgnoresAssistantMessageID() async throws {
+        let vm = makeVM()
+        vm.inputText = "Hi"
+        vm.send(provider: MockProvider(events: [ChatStreamChunk(deltaContent: "Hello")]))
+        try await waitForNotStreaming(vm)
+
+        let assistant = try XCTUnwrap(vm.messages.last)
+        let messagesBefore = vm.messages
+        vm.editUserMessage(id: assistant.id, content: "edited", runtime: MockRuntime(events: []))
+
+        XCTAssertEqual(vm.messages.map(\.id), messagesBefore.map(\.id))
+        XCTAssertEqual(vm.messages.count, 2)
+    }
+
     // MARK: - ChatMessage Custom ID
 
     func testChatMessageInitWithCustomID() {

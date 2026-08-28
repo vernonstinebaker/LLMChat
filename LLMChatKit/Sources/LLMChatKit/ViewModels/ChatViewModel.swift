@@ -101,6 +101,20 @@ public final class ChatViewModel {
         send(runtime: ProviderChatRuntime(provider: provider))
     }
 
+    /// Replace a previously sent user message with `content`, drop everything
+    /// after it (including any tool turns, keeping the transcript pair-safe),
+    /// and resend using `runtime`.
+    public func editUserMessage(id: UUID, content: String, runtime: any ChatRuntime) {
+        guard !isStreaming else { return }
+        guard
+            let index = messages.firstIndex(where: { $0.id == id }),
+            messages[index].role == "user" else { return }
+
+        messages.removeSubrange(index...)
+        inputText = content
+        send(runtime: runtime)
+    }
+
     /// Send the current `inputText` using `runtime` and stream the reply.
     public func send(runtime: any ChatRuntime) {
         guard

@@ -93,6 +93,33 @@ final class ChatViewUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [sendExpectation], timeout: 5), .completed)
     }
 
+    func testEditUserMessageOpensEditorAndResends() async throws {
+        try await launchApp(
+            events: TestFixtures.chatCompletionStreamEvents,
+            selectedModel: "mlx-community/Llama-3.2-3B-4bit"
+        )
+        try sendMessage("First message")
+
+        let userMessage = element(containing: "First message")
+        XCTAssertTrue(userMessage.waitForExistence(timeout: 5))
+
+        userMessage.press(forDuration: 1.2)
+
+        let editButton = app.buttons["chat.editMessage"]
+        XCTAssertTrue(editButton.waitForExistence(timeout: 5))
+        editButton.tap()
+
+        let editor = app.textViews["chat.editMessageEditor"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 5))
+
+        let saveButton = app.buttons["chat.editMessageSave"]
+        XCTAssertTrue(saveButton.waitForExistence(timeout: 5))
+        saveButton.tap()
+
+        XCTAssertTrue(userMessage.waitForExistence(timeout: 5))
+        XCTAssertFalse(editor.exists)
+    }
+
     func testStructuredReasoningRendersCollapsedThinkingAndResponse() async throws {
         try await launchApp(
             events: TestFixtures.structuredReasoningStreamEvents,

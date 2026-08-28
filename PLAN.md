@@ -37,7 +37,7 @@ Liquid Glass design system).
 | 9 | Land macOS test scheme, adopt iOS 27 SDK, wire Apple skills, refresh docs | done | `7e2318e` |
 | 10 | Hygiene: remove legacy MCPClientProvider, periphery clean, README refresh | done | `cd0a59f` |
 | 11 | Per-conversation persisted chat parameters | done | `266e957` |
-| 12 | Edit user message and resend | pending | — |
+| 12 | Edit user message and resend | done | d534e19 |
 | 13 | Regenerate any assistant turn + delete single message | pending | — |
 | 14 | Conversation export and import | pending | — |
 | 15 | Search: in-transcript + message-content search | pending | — |
@@ -250,27 +250,27 @@ Codex (`~/.codex/skills/`); OpenCode already discovers them via `~/.agents/skill
 **Borrow source:** OpenCat/Chatbox message editing convention.
 
 ### Goal
-- [ ] Long-press/context-menu "Edit" on a user bubble opens an editor; saving truncates the
+- [x] Long-press/context-menu "Edit" on a user bubble opens an editor; saving truncates the
       conversation after that message, replaces its content, and resends.
 
 ### Read first
-- [ ] `ChatViewModel` send/truncate/retry logic and `AssistantStreamState`
-- [ ] `ChatView.swift` context menus; `ConversationStore.syncMessages` diffing
-- [ ] Transcript invariant in Global rules (tool-pair safety)
+- [x] `ChatViewModel` send/truncate/retry logic and `AssistantStreamState`
+- [x] `ChatView.swift` context menus; `ConversationStore.syncMessages` diffing
+- [x] Transcript invariant in Global rules (tool-pair safety)
 
 ### Tests to add first
-- [ ] ViewModel unit tests: `editUserMessage(id:content:)` truncates all subsequent messages, replaces content, triggers resend.
-- [ ] Pairing test: editing a user message that preceded tool turns removes the whole tool turns (no orphan `toolCallId`).
-- [ ] Integration test: post-edit request contains the edited content + truncated history; persistence reflects truncation.
-- [ ] UI test: edit affordance visible; editor opens; cancellation performs nothing.
+- [x] ViewModel unit tests: `editUserMessage(id:content:)` truncates all subsequent messages, replaces content, triggers resend.
+- [x] Pairing test: editing a user message that preceded tool turns removes the whole tool turns (no orphan `toolCallId`).
+- [x] Integration test: post-edit request contains the edited content + truncated history; persistence reflects truncation.
+- [x] UI test: edit affordance visible; editor opens; cancellation performs nothing.
 
 ### Implementation steps
-- [ ] Add edit entry point (context menu) + editor sheet on both platforms.
-- [ ] Reuse the existing regenerate/truncate path; guard against editing while streaming (disable affordance).
-- [ ] Persist truncation via `ConversationStore` (records after the edit point are deleted).
+- [x] Add edit entry point (context menu) + editor sheet on both platforms.
+- [x] Reuse the existing regenerate/truncate path; guard against editing while streaming (disable affordance).
+- [x] Persist truncation via `ConversationStore` (records after the edit point are deleted).
 
 ### Done when
-- [ ] Edit → resend works end-to-end; transcript stays pair-safe; cancel is a no-op.
+- [x] Edit → resend works end-to-end; transcript stays pair-safe; cancel is a no-op.
 
 **Commit:** `phase 12: edit user messages with resend`
 

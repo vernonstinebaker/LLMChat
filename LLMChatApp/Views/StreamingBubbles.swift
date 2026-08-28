@@ -145,6 +145,7 @@ struct LiveToolCallBubble: View {
 struct FinalMessageBubble: View {
     let message: ChatMessage
     var onRetry: (() -> Void)?
+    var onEdit: (() -> Void)?
 
     private var assistantDisplay: (reasoning: String?, response: String) {
         if let reasoning = message.reasoningContent {
@@ -241,6 +242,14 @@ struct FinalMessageBubble: View {
                     copyToClipboard(message.content)
                 } label: {
                     Label("Copy", systemImage: "doc.on.doc")
+                }
+                if let edit = onEdit {
+                    Button {
+                        edit()
+                    } label: {
+                        Label("Edit", systemImage: "pencil")
+                    }
+                    .accessibilityIdentifier("chat.editMessage")
                 }
             }
         }
