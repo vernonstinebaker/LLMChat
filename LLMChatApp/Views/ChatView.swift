@@ -19,6 +19,7 @@ struct ChatView: View {
     @State private var pendingDeleteMessage: ChatMessage?
     @State private var pendingPhotoItems: [PhotosPickerItem] = []
     @State private var showFilePicker = false
+    @State private var templateBeingFilled: PromptTemplateRecord?
     @State private var transcriptSearchText = ""
     @State private var currentMatchIndex = 0
 
@@ -109,6 +110,11 @@ struct ChatView: View {
                 }
                 .background(macChatBackground)
                 .navigationTitle(conversationTitle)
+                .sheet(item: $templateBeingFilled) { template in
+                    TemplateFillSheet(template: template) { filled in
+                        insertTemplate(filled)
+                    }
+                }
                 .sheet(item: $editingMessage) { message in
                     EditUserMessageSheet(message: message) { content in
                         viewModel.editUserMessage(
@@ -353,6 +359,8 @@ struct ChatView: View {
                 .help("Attach a text file")
                 .accessibilityIdentifier("chat.attachFile")
 
+                templateMenu
+
                 TextField("Send a message to the model…", text: $viewModel.inputText, axis: .vertical)
                     .textFieldStyle(.plain)
                     .lineLimit(1 ... 6)
@@ -549,6 +557,10 @@ extension ChatView {
         .accessibilityIdentifier("chat.searchStatus")
     }
 
+    private func insertTemplate(_ text: String) {
+        viewModel.inputText += viewModel.inputText.isEmpty ? text : "\n\n" + text
+    }
+
     private func importTextFiles(_ urls: [URL]) {
         for url in urls {
             let secured = url.startAccessingSecurityScopedResource()
@@ -593,6 +605,40 @@ extension ChatView {
         guard !searchMatches.isEmpty else { return }
         let count = searchMatches.count
         currentMatchIndex = (currentMatchIndex + direction + count) % count
+    }
+}
+
+// MARK: - Prompt Templates
+
+extension ChatView {
+    private var templateMenu: some View {
+        Menu {
+            let templates = appState.promptTemplateStore.templates
+            if templates.isEmpty {
+                Text("No templates — add some in Settings")
+            }
+            ForEach(templates) { template in
+                Button {
+                    let placeholders = PromptTemplateEngine.parsePlaceholders(template.body)
+                    if placeholders.isEmpty {
+                        insertTemplate(template.body)
+                    } else {
+                        templateBeingFilled = template
+                    }
+                } label: {
+                    Text(template.name)
+                }
+                .accessibilityIdentifier("prompt.use.\(template.name)")
+            }
+        } label: {
+            Image(systemName: "text.book.closed")
+                .font(.body)
+                .foregroundStyle(.secondary)
+        }
+        .menuStyle(.borderlessButton)
+        .fixedSize()
+        .help("Insert a prompt template")
+        .accessibilityIdentifier("chat.templateMenu")
     }
 }
 

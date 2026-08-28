@@ -28,6 +28,7 @@ struct SettingsView: View {
         private var macSettingsBody: some View {
             Form {
                 providerSection
+                promptSection
                 if providerType == .openAICompatible {
                     serverSection
                 }
@@ -54,6 +55,7 @@ struct SettingsView: View {
             NavigationStack {
                 Form {
                     providerSection
+                    promptSection
                     mcpSection
                     if providerType == .openAICompatible {
                         serverSection
@@ -138,6 +140,23 @@ struct SettingsView: View {
             }
         case .openAICompatible:
             EmptyView()
+        }
+    }
+
+    private var promptSection: some View {
+        Section {
+            #if os(iOS)
+                NavigationLink {
+                    PromptLibraryView()
+                } label: {
+                    Label("Prompt Library", systemImage: "text.book.closed")
+                }
+                .accessibilityIdentifier("settings.promptLibrary")
+            #else
+                PromptLibraryView()
+            #endif
+        } header: {
+            Text("Prompt Library")
         }
     }
 

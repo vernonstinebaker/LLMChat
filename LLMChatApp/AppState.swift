@@ -228,6 +228,7 @@ final class AppState {
 
     private var modelContainer: ModelContainer
     let conversationStore: ConversationStore
+    let promptTemplateStore: PromptTemplateStore
     let chatViewModel: ChatViewModel
 
     private(set) var currentConversationID: UUID?
@@ -255,6 +256,7 @@ final class AppState {
 
         let store = ConversationStore(modelContext: container.mainContext)
         conversationStore = store
+        promptTemplateStore = PromptTemplateStore(modelContext: container.mainContext)
 
         let vm = ChatViewModel()
         chatViewModel = vm
@@ -516,7 +518,7 @@ final class AppState {
         let configuration = ModelConfiguration(isStoredInMemoryOnly: inMemory)
         do {
             return try ModelContainer(
-                for: ConversationRecord.self, MessageRecord.self,
+                for: ConversationRecord.self, MessageRecord.self, PromptTemplateRecord.self,
                 configurations: configuration
             )
         } catch {

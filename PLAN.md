@@ -46,7 +46,7 @@ Liquid Glass design system).
 | 18 | Usage statistics + cost estimation | done | c83c701 |
 | 19 | Image attachments (vision) | done | 243f7e1 |
 | 20 | Text file attachments | done | bab1f99 |
-| 21 | Prompt library | pending | — |
+| 21 | Prompt library | done | f43f2e5 |
 | 22 | Approval gate for mutating workspace tools | pending | — |
 | 23 | Model catalog refresh + provider health + startup auto-correct | pending | — |
 | 24 | macOS keyboard shortcuts | pending | — |
@@ -502,24 +502,24 @@ Codex (`~/.codex/skills/`); OpenCode already discovers them via `~/.agents/skill
 **Borrow source:** OpenCat/TypingMind prompt libraries.
 
 ### Goal
-- [ ] Saved prompt templates with `{{placeholder}}` slots; manage in Settings; insert into the
+- [x] Saved prompt templates with `{{placeholder}}` slots; manage in Settings; insert into the
       composer from a menu; fill placeholders in a small sheet.
 
 ### Read first
-- [ ] SwiftData patterns in `ConversationRecord`/`ConversationStore`
-- [ ] Settings surfaces on both platforms
+- [x] SwiftData patterns in `ConversationRecord`/`ConversationStore`
+- [x] Settings surfaces on both platforms
 
 ### Tests to add first
-- [ ] Template parser tests: placeholder detection, duplicate/missing names, nested-brace degeneracies.
-- [ ] Substitution tests: values fill slots; unfilled slots left visible; no regex catastrophes.
-- [ ] Store CRUD round-trip; UI smoke for insert flow.
+- [x] Template parser tests: placeholder detection, duplicate/missing names, nested-brace degeneracies.
+- [x] Substitution tests: values fill slots; unfilled slots left visible; no regex catastrophes.
+- [x] Store CRUD round-trip; UI smoke for insert flow.
 
 ### Implementation steps
-- [ ] `PromptTemplate` SwiftData model + store; Settings management UI (CRUD, reorder).
-- [ ] Composer affordance (menu / slash-style listing); placeholder-fill sheet; insertion at caret.
+- [x] `PromptTemplate` SwiftData model + store; Settings management UI (CRUD, reorder).
+- [x] Composer affordance (menu / slash-style listing); placeholder-fill sheet; insertion at caret.
 
 ### Done when
-- [ ] Create → insert → fill → send works on both platforms; templates persist.
+- [x] Create → insert → fill → send works on both platforms; templates persist.
 
 **Commit:** `phase 21: add prompt template library`
 
