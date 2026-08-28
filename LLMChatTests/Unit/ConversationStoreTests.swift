@@ -206,6 +206,50 @@ final class ConversationStoreTests: XCTestCase {
 
     // MARK: - Chat Parameters
 
+    // MARK: - Search
+
+    @MainActor
+    private func seedConversation(store: ConversationStore, title: String, model: String, content: String) {
+        let conv = store.createConversation(selectedModel: model)
+        store.setTitle(title, for: conv)
+        let record = MessageRecord.from(ChatMessage(role: "user", content: content), order: 0, tokens: nil)
+        conv.messages.append(record)
+    }
+
+    func testSearchEmptyQueryReturnsAllConversations() {
+        seedConversation(store: store, title: "Alpha", model: "m1", content: "hello world")
+        seedConversation(store: store, title: "Beta", model: "m2", content: "other topic")
+
+        XCTAssertEqual(store.search(query: "").count, 2)
+        XCTAssertEqual(store.search(query: "   ").count, 2)
+    }
+
+    func testSearchMatchesTitleCaseInsensitively() {
+        seedConversation(store: store, title: "Weather Planning", model: "m1", content: "hello")
+        seedConversation(store: store, title: "Cooking", model: "m2", content: "stew")
+
+        let results = store.search(query: "weather")
+        XCTAssertEqual(results.count, 1)
+        XCTAssertEqual(results.first?.title, "Weather Planning")
+    }
+
+    func testSearchMatchesMessageContent() {
+        seedConversation(store: store, title: "Alpha", model: "m1", content: "Discussing QUANTUM tunneling")
+        seedConversation(store: store, title: "Beta", model: "m2", content: "nothing relevant")
+
+        let results = store.search(query: "quantum")
+        XCTAssertEqual(results.count, 1)
+        XCTAssertEqual(results.first?.title, "Alpha")
+    }
+
+    func testSearchMatchesModelName() {
+        seedConversation(store: store, title: "Alpha", model: "gpt-test", content: "hello")
+        seedConversation(store: store, title: "Beta", model: "gemini-test", content: "hello")
+
+        XCTAssertEqual(store.search(query: "gemini").count, 1)
+        XCTAssertEqual(store.search(query: "gemini").first?.title, "Beta")
+    }
+
     func testChatParametersNilByDefault() {
         let conv = store.createConversation(selectedModel: "gpt-4")
 

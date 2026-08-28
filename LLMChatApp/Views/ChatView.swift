@@ -15,14 +15,51 @@ struct ChatView: View {
     #endif
     @State private var editingMessage: ChatMessage?
     @State private var pendingDeleteMessage: ChatMessage?
+    @State private var transcriptSearchText = ""
+    @State private var currentMatchIndex = 0
+
+    private var searchMatches: [ChatMessage] {
+        let query = transcriptSearchText.trimmingCharacters(in: .whitespaces)
+        guard !query.isEmpty else { return [] }
+        return viewModel.messages.filter { message in
+            message.content.localizedCaseInsensitiveContains(query)
+                || (message.reasoningContent ?? "").localizedCaseInsensitiveContains(query)
+        }
+    }
+
+    private var searchMatchIDs: Set<UUID> {
+        Set(searchMatches.map(\.id))
+    }
+
+    private var currentSearchMatch: ChatMessage? {
+        let matches = searchMatches
+        guard !matches.isEmpty else { return nil }
+        return matches[min(currentMatchIndex, matches.count - 1)]
+    }
 
     var body: some View {
         #if os(macOS)
             macChatBody
                 .persistsChatParameters(appState, viewModel)
+                .searchable(
+                    text: $transcriptSearchText,
+                    placement: .toolbar,
+                    prompt: "Search in conversation…"
+                )
+                .onChange(of: transcriptSearchText) { _, _ in
+                    currentMatchIndex = 0
+                }
         #else
             iosChatBody
                 .persistsChatParameters(appState, viewModel)
+                .searchable(
+                    text: $transcriptSearchText,
+                    placement: .navigationBarDrawer(displayMode: .automatic),
+                    prompt: "Search in conversation…"
+                )
+                .onChange(of: transcriptSearchText) { _, _ in
+                    currentMatchIndex = 0
+                }
         #endif
     }
 
@@ -157,7 +194,9 @@ struct ChatView: View {
                                 ? { retryMessage(message) } : nil,
                             onEdit: message.role == "user" && !viewModel.isStreaming
                                 ? { editingMessage = message } : nil,
-                            onDelete: viewModel.isStreaming ? nil : { pendingDeleteMessage = message }
+                            onDelete: viewModel.isStreaming ? nil : { pendingDeleteMessage = message },
+                            isSearchMatch: searchMatchIDs.contains(message.id),
+                            isCurrentSearchMatch: currentSearchMatch?.id == message.id
                         )
                         .id(message.id)
                         .transition(.identity)
@@ -208,7 +247,55 @@ struct ChatView: View {
             .onChange(of: viewModel.lastError) { _, _ in
                 scrollToLastMessage(proxy: proxy)
             }
+            .onChange(of: currentSearchMatch?.id) { _, newID in
+                guard let newID else { return }
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    proxy.scrollTo(newID, anchor: .center)
+                }
+            }
+            .overlay(alignment: .top) {
+                if !transcriptSearchText.trimmingCharacters(in: .whitespaces).isEmpty {
+                    transcriptSearchStatus
+                }
+            }
         }
+    }
+
+    private var transcriptSearchStatus: some View {
+        HStack(spacing: 10) {
+            Text(searchMatches.isEmpty ? "No matches" : "\(currentMatchIndex + 1) of \(searchMatches.count)")
+                .font(.caption)
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
+            Button {
+                stepSearchMatch(-1)
+            } label: {
+                Image(systemName: "chevron.up")
+            }
+            .buttonStyle(.plain)
+            .disabled(searchMatches.isEmpty)
+            .accessibilityIdentifier("chat.searchPrevious")
+            Button {
+                stepSearchMatch(1)
+            } label: {
+                Image(systemName: "chevron.down")
+            }
+            .buttonStyle(.plain)
+            .disabled(searchMatches.isEmpty)
+            .accessibilityIdentifier("chat.searchNext")
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+        .background(.regularMaterial, in: Capsule())
+        .overlay(Capsule().strokeBorder(.separator, lineWidth: 0.5))
+        .padding(.top, 8)
+        .accessibilityIdentifier("chat.searchStatus")
+    }
+
+    private func stepSearchMatch(_ direction: Int) {
+        guard !searchMatches.isEmpty else { return }
+        let count = searchMatches.count
+        currentMatchIndex = (currentMatchIndex + direction + count) % count
     }
 
     private var emptyChatView: some View {

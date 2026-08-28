@@ -109,6 +109,29 @@ final class ConversationStore {
         setTitle(title, for: conversation)
     }
 
+    // MARK: - Search
+
+    /// Returns conversations whose title, model, or message text matches
+    /// `query` case-insensitively. An empty (or whitespace-only) query returns
+    /// every conversation.
+    func search(query: String) -> [ConversationRecord] {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return conversations }
+
+        return conversations.filter { conversation in
+            if conversation.title.localizedCaseInsensitiveContains(trimmed) {
+                return true
+            }
+            if conversation.selectedModel.localizedCaseInsensitiveContains(trimmed) {
+                return true
+            }
+            return conversation.messages.contains { message in
+                message.content.localizedCaseInsensitiveContains(trimmed)
+                    || (message.reasoningContent ?? "").localizedCaseInsensitiveContains(trimmed)
+            }
+        }
+    }
+
     // MARK: - Import
 
     /// Creates a new conversation from a decoded archive. Decoding failures

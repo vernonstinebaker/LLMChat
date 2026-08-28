@@ -15,11 +15,7 @@ struct ConversationHistoryView: View {
     @State private var exportKind: ConversationTransferKind = .markdown
 
     private var filteredConversations: [ConversationRecord] {
-        guard !searchText.isEmpty else { return appState.conversationStore.conversations }
-        return appState.conversationStore.conversations.filter {
-            $0.title.localizedCaseInsensitiveContains(searchText)
-                || $0.selectedModel.localizedCaseInsensitiveContains(searchText)
-        }
+        appState.conversationStore.search(query: searchText)
     }
 
     var body: some View {

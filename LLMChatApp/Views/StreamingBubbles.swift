@@ -147,6 +147,8 @@ struct FinalMessageBubble: View {
     var onRetry: (() -> Void)?
     var onEdit: (() -> Void)?
     var onDelete: (() -> Void)?
+    var isSearchMatch = false
+    var isCurrentSearchMatch = false
 
     private var assistantDisplay: (reasoning: String?, response: String) {
         if let reasoning = message.reasoningContent {
@@ -266,5 +268,15 @@ struct FinalMessageBubble: View {
         .accessibilityIdentifier(
             message.role == "assistant" ? "chat.assistantMessage" : "chat.userMessage"
         )
+        .background {
+            if isCurrentSearchMatch {
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .stroke(Color.accentColor, lineWidth: 2)
+                    .background(Color.accentColor.opacity(0.08), in: RoundedRectangle(cornerRadius: 18))
+            } else if isSearchMatch {
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .stroke(Color.accentColor.opacity(0.4), lineWidth: 1)
+            }
+        }
     }
 }

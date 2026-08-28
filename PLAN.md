@@ -40,7 +40,7 @@ Liquid Glass design system).
 | 12 | Edit user message and resend | done | 18d6713 |
 | 13 | Regenerate any assistant turn + delete single message | done | c220a38 |
 | 14 | Conversation export and import | done | 478e217 |
-| 15 | Search: in-transcript + message-content search | pending | — |
+| 15 | Search: in-transcript + message-content search | done | 0c4167b |
 | 16 | Pin conversations and sort options | pending | — |
 | 17 | Token estimator + context-window badge | pending | — |
 | 18 | Usage statistics + cost estimation | pending | — |
@@ -335,24 +335,24 @@ Codex (`~/.codex/skills/`); OpenCode already discovers them via `~/.agents/skill
 ## Phase 15: Search — In-Transcript And Message Content
 
 ### Goal
-- [ ] Search within the open transcript (jump/highlight matches) and search conversation
+- [x] Search within the open transcript (jump/highlight matches) and search conversation
       contents from history/sidebar (beyond today's title+model search).
 
 ### Read first
-- [ ] `ConversationHistoryView.swift`, `MacSidebarView.swift` (existing title search)
-- [ ] `ConversationStore` fetch paths; `ChatView` message list
+- [x] `ConversationHistoryView.swift`, `MacSidebarView.swift` (existing title search)
+- [x] `ConversationStore` fetch paths; `ChatView` message list
 
 ### Tests to add first
-- [ ] Store tests: message-content search returns matching conversations (case/diacritic-insensitive).
-- [ ] ViewModel/view tests: transcript search finds matches across user+assistant+tool text and reports counts; empty query = no-op.
+- [x] Store tests: message-content search returns matching conversations (case/diacritic-insensitive).
+- [x] ViewModel/view tests: transcript search finds matches across user+assistant+tool text and reports counts; empty query = no-op.
 
 ### Implementation steps
-- [ ] Transcript search bar (toolbar/keyboard toggle) with prev/next match navigation and highlight.
-- [ ] History/sidebar search extends to message content with a "matches" subtitle; keep it fast (in-memory filter; SwiftData `#Predicate` `CONTAINS` where supported).
-- [ ] Keep iOS + macOS parity for the history search.
+- [x] Transcript search bar (toolbar/keyboard toggle) with prev/next match navigation and highlight.
+- [x] History/sidebar search extends to message content with a "matches" subtitle; keep it fast (in-memory filter; SwiftData `#Predicate` `CONTAINS` where supported).
+- [x] Keep iOS + macOS parity for the history search.
 
 ### Done when
-- [ ] Both search surfaces work on both platforms without regressing list performance.
+- [x] Both search surfaces work on both platforms without regressing list performance.
 
 **Commit:** `phase 15: add transcript and message-content search`
 
