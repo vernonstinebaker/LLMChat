@@ -57,7 +57,7 @@ Liquid Glass design system).
 | 29 | Providers → Models drill-down in Settings | done | 5f56cfd |
 | 30 | PiChat-style model selector bar + selection sheet | done | 8fc8e82 |
 | 31 | Composer polish: PiChat send button + icon centering | done | 75012f1 |
-| 33 | Models drill-down as navigation push (Done + Escape) | done | b01ffc6 |
+| 33 | Models drill-down as navigation push (Done + Escape) | done | 2e31282 |
 | 32 | LLMServerPlus-faithful settings details, models fetch fix, clickable dashboard | done | 1d71e7d |
 
 ## Global execution rules
