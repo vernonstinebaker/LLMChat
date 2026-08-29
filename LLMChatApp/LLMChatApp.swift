@@ -11,7 +11,7 @@ struct LLMChatApp: App {
         }
         #if os(macOS)
             Settings {
-                SettingsView()
+                AppSettingsView()
                     .environment(appState)
             }
         #endif

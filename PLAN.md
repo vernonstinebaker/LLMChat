@@ -51,7 +51,12 @@ Liquid Glass design system).
 | 23 | Model catalog refresh + provider health + startup auto-correct | done | 40ba773 |
 | 24 | macOS keyboard shortcuts | done | f1b33ed |
 | 25 | Design tokens + Liquid Glass polish | done | 8303d1c |
-| 26 | Auto-compaction of long conversations | done | 75ed8d7 |
+| 26 | Auto-compaction of long conversations | done | 47129dc |
+| 27 | Settings window shell (Dashboard/Providers/MCP/Insights/General) + slim inspector, remove Trace | done | 5bc2203 |
+| 28 | Multi-provider registry (unlimited profiles) + migration + Settings Providers UI | pending | — |
+| 29 | Providers → Models drill-down in Settings | pending | — |
+| 30 | PiChat-style model selector bar + selection sheet | pending | — |
+| 31 | Composer polish: PiChat send button + icon centering | pending | — |
 
 ## Global execution rules
 
@@ -669,6 +674,113 @@ Codex (`~/.codex/skills/`); OpenCode already discovers them via `~/.agents/skill
 **Commit:** `phase 26: add auto-compaction for long conversations`
 
 ---
+
+## Phase 27: Settings Window Shell, Slim Inspector, Remove Trace
+
+**Status: done.**
+
+- New `AppSettingsView` (macOS Settings scene, `#if os(macOS)`): LLMServerPlus-style sidebar —
+  Dashboard (stat cards + health dots), Providers (connection config; profile list arrives in
+  phase 28), MCP Servers (`MCPSettingsView`), Insights (`UsageView`), Prompt Library
+  (`PromptLibraryView`).
+- Inspector slimmed to chat-scoped config only: `ChatParametersPane` (system prompt, compaction,
+  sampling). Removed Integrations/Usage/Trace panes, the pane picker, trace toolbar button, and
+  ⌘1–4 pane shortcuts.
+- Deleted `AgentTraceView`, `AgentTraceEntry`, and their tests (thinking is inline/collapsible).
+- `MacInspectorCard` moved to `ChatParametersPane.swift`.
+
+### Done when
+- [x] Settings window shows the five sections; inspector shows only chat parameters.
+- [x] Trace deleted; no references remain.
+- [x] Full gates green on both platforms.
+
+**Commit:** `phase 27: settings window shell, slim inspector, remove trace`
+
+---
+
+## Phase 28: Multi-Provider Registry + Settings Providers UI
+
+**Borrow source:** LLMServerPlus `RemoteProviderConfig` + `ProviderFormSheet`.
+
+### Goal
+- [ ] Unlimited named provider profiles (`ProviderProfile`: id, name, type
+      openAICompatible/anthropic/gemini, baseURL, apiKey, enabled) persisted in UserDefaults JSON.
+- [ ] Migration: existing single connection config + Anthropic/Gemini keys become seeded profiles.
+- [ ] Providers settings UI: card list (name, type badge, health dot, edit/delete) + add/edit
+      sheet (LLMServerPlus form shape, inline validation, secure key field).
+- [ ] Active provider selectable per conversation; `makeBaseProvider` builds from the active
+      profile; model catalog refresh + auto-correct operate across enabled profiles.
+- [ ] Composer model selector aggregates models across enabled profiles.
+
+### Read first
+- [ ] `LLMServerPlus/Sources/LLMServerModels/RemoteProviderConfig.swift`,
+      `Sources/LLMServerUI/ProviderFormSheet.swift` (reference only)
+
+### Tests to add first
+- [ ] `ProviderProfileTests`: Codable round-trip; migration from legacy config seeds profiles.
+- [ ] `AppState` tests: active profile drives `makeBaseProvider`; auto-correct respects profiles.
+
+**Commit:** `phase 28: multi-provider registry with settings UI`
+
+---
+
+## Phase 29: Providers → Models Drill-Down
+
+### Goal
+- [ ] Each provider card navigates to a per-provider Models page (fetch live, search, favorites).
+- [ ] Aggregated count shown on the provider card.
+
+### Tests to add first
+- [ ] Catalog aggregation across profiles (Kit-level, with stubbed fetchers).
+
+**Commit:** `phase 29: providers-to-models drill-down`
+
+---
+
+## Phase 30: PiChat-Style Model Selector
+
+**Borrow source:** PiChat `AgentChatView.modelSelectorBar` + `ModelPickerView`.
+
+### Goal
+- [ ] Replace the toolbar capsule with PiChat's full-width selector bar above the transcript:
+      plain button on `.bar`, cpu icon, two-line provider + model stack, typing indicator while
+      streaming, `chevron.up.chevron.down`.
+- [ ] Selection sheet 340×440: search, favorites section (star swipe), collapsible per-provider
+      groups with counts, custom model-id entry, selection checkmark.
+
+### Tests to add first
+- [ ] Selection/aggregation logic (which profile serves which model id).
+
+**Commit:** `phase 30: PiChat-style model selector`
+
+---
+
+## Phase 31: Composer Polish
+
+### Goal
+- [ ] Send button exactly PiChat: 38×38 plain-style circle — red `stop.fill` while streaming,
+      accent `arrow.up` when ready, `secondary.opacity(0.15)` when disabled; no border rectangle.
+- [ ] Photo / attach / template icons vertically centered with the composer text.
+
+### Done when
+- [ ] Both platforms build; UI tests green; visual self-review on macOS.
+
+**Commit:** `phase 31: PiChat send button and composer alignment`
+
+---
+
+## Phase 27 Detail (completed)
+
+- New `AppSettingsView` (macOS Settings scene, `#if os(macOS)`): LLMServerPlus-style sidebar —
+  Dashboard (stat cards + health dots), Providers (connection config; profile list arrives in
+  phase 28), MCP Servers (`MCPSettingsView`), Insights (`UsageView`), Prompt Library
+  (`PromptLibraryView`).
+- Inspector slimmed to chat-scoped config only: `ChatParametersPane` (system prompt, compaction,
+  sampling). Removed Integrations/Usage/Trace panes, the pane picker, trace toolbar button, and
+  ⌘1–4 pane shortcuts.
+- Deleted `AgentTraceView`, `AgentTraceEntry`, and their tests (thinking is inline/collapsible).
+- `MacInspectorCard` moved to `ChatParametersPane.swift`.
+
 
 ## Backlog (not phased — promote when justified)
 
