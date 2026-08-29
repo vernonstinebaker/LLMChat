@@ -6,7 +6,7 @@ import Foundation
 /// with a size cap and truncation marker so oversized files can't blow up a
 /// request.
 public enum TextFileInliner {
-    public static let defaultMaxContentCharacters = 20_000
+    public static let defaultMaxContentCharacters = 20000
 
     /// Append `filename` + `content` to a message draft as a fenced block.
     public static func inline(

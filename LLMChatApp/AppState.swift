@@ -306,6 +306,7 @@ final class AppState {
 
         loadConversationSortOrder()
         loadContextWindowResolver()
+        Task { await refreshCloudModelCatalogsAndAutoCorrect() }
 
         // Load keychain-backed keys after init properties are set.
         if !isTesting {
@@ -315,6 +316,9 @@ final class AppState {
     }
 
     static let conversationSortDefaultsKey = "llmchat_conversation_sort"
+
+    /// Live cloud model catalogs and provider reachability.
+    var modelCatalogState = ModelCatalogState()
 
     /// Mutating tool call awaiting user approval, if any.
     var pendingToolApproval: PendingToolApproval?
@@ -423,12 +427,6 @@ final class AppState {
                 applyPersistedChatParameters(from: conv)
             }
         }
-    }
-
-    func renameConversation(_ conversation: ConversationRecord, to title: String) {
-        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
-        conversationStore.setTitle(trimmed, for: conversation)
     }
 
     private func uniqueServerIDs(_ ids: [UUID]) -> [UUID] {
@@ -674,6 +672,12 @@ private struct ModelListResponse: Decodable {
 // MARK: - Conversation Helpers
 
 extension AppState {
+    func renameConversation(_ conversation: ConversationRecord, to title: String) {
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        conversationStore.setTitle(trimmed, for: conversation)
+    }
+
     func newConversation() {
         if let reusable = draftConversation() {
             currentConversationID = reusable.id

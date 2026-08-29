@@ -48,7 +48,7 @@ Liquid Glass design system).
 | 20 | Text file attachments | done | bab1f99 |
 | 21 | Prompt library | done | f43f2e5 |
 | 22 | Approval gate for mutating workspace tools | done | ffe9d9f |
-| 23 | Model catalog refresh + provider health + startup auto-correct | pending | — |
+| 23 | Model catalog refresh + provider health + startup auto-correct | done | 40ba773 |
 | 24 | macOS keyboard shortcuts | pending | — |
 | 25 | Design tokens + Liquid Glass polish | pending | — |
 | 26 | Auto-compaction of long conversations | pending | — |
@@ -560,25 +560,25 @@ Codex (`~/.codex/skills/`); OpenCode already discovers them via `~/.agents/skill
 **Borrow source:** PiChat `ProviderModelsView` health dots, startup `validateAndAutoSelectModel`.
 
 ### Goal
-- [ ] Anthropic/Gemini model lists fetched live (with static fallback), provider reachability
+- [x] Anthropic/Gemini model lists fetched live (with static fallback), provider reachability
       indicators, and stale selected models auto-corrected at startup.
 
 ### Read first
-- [ ] `AppState` model loading (`knownModels` hardcoding in `AnthropicProvider`/`GeminiProvider`)
-- [ ] `ModelPreferences` favorites; model picker views
-- [ ] PiChat provider-card probing pattern
+- [x] `AppState` model loading (`knownModels` hardcoding in `AnthropicProvider`/`GeminiProvider`)
+- [x] `ModelPreferences` favorites; model picker views
+- [x] PiChat provider-card probing pattern
 
 ### Tests to add first
-- [ ] Provider tests: model-list fetch + decode for Anthropic (`GET /v1/models`) and Gemini (ListModels) via `MockURLProtocol`; failure → fallback static list.
-- [ ] Auto-correct tests: selected model missing from catalog → pick favorite, else first available; valid selection untouched.
-- [ ] Reachability probe tests (success/timeout/unauthorized states).
+- [x] Provider tests: model-list fetch + decode for Anthropic (`GET /v1/models`) and Gemini (ListModels) via `MockURLProtocol`; failure → fallback static list.
+- [x] Auto-correct tests: selected model missing from catalog → pick favorite, else first available; valid selection untouched.
+- [x] Reachability probe tests (success/timeout/unauthorized states).
 
 ### Implementation steps
-- [ ] Kit: fetch + decode methods per provider; refresh cached static lists (drop dead entries).
-- [ ] App: catalog cache with TTL; provider health dot in settings/model picker; startup auto-correct with silent repair + trace note.
+- [x] Kit: fetch + decode methods per provider; refresh cached static lists (drop dead entries).
+- [x] App: catalog cache with TTL; provider health dot in settings/model picker; startup auto-correct with silent repair + trace note.
 
 ### Done when
-- [ ] Fresh model lists on both cloud providers; stale selections self-heal; health dots accurate.
+- [x] Fresh model lists on both cloud providers; stale selections self-heal; health dots accurate.
 
 **Commit:** `phase 23: dynamic model catalogs with health checks and auto-correct`
 

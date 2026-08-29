@@ -14,6 +14,20 @@ public final class AnthropicProvider: ChatProvider, @unchecked Sendable {
     public static let defaultBaseURL = URL(string: "https://api.anthropic.com/v1")!
     public static let anthropicVersion = "2023-06-01"
 
+    /// Live model catalog from `GET /v1/models`.
+    public func fetchModels() async throws -> [ModelInfo] {
+        let (data, response) = try await session.data(for: URLRequest(url: baseURL.appendingPathComponent("models")))
+        guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
+            throw ProviderError.httpError(
+                statusCode: (response as? HTTPURLResponse)?.statusCode ?? -1,
+                message: String(data: data, encoding: .utf8) ?? ""
+            )
+        }
+        return try JSONDecoder().decode(AnthropicModelListResponse.self, from: data).data.map {
+            ModelInfo(id: $0.id, ownedBy: "anthropic")
+        }
+    }
+
     /// Hardcoded model list shown when the provider is selected.
     public static let knownModels: [ModelInfo] = [
         ModelInfo(id: "claude-opus-4-5", ownedBy: "anthropic"),
@@ -538,4 +552,14 @@ private extension JSONValue {
             case let .object(obj) = decoded else { return [:] }
         return obj
     }
+}
+
+// MARK: - Model List Response
+
+private struct AnthropicModelListResponse: Decodable {
+    struct Entry: Decodable {
+        let id: String
+    }
+
+    let data: [Entry]
 }

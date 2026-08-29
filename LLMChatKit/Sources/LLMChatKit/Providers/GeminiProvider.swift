@@ -13,6 +13,24 @@ public final class GeminiProvider: ChatProvider, @unchecked Sendable {
     // swiftlint:disable:next force_unwrapping
     public static let defaultBaseURL = URL(string: "https://generativelanguage.googleapis.com/v1beta")!
 
+    /// Live model catalog from `GET /v1beta/models`.
+    public func fetchModels() async throws -> [ModelInfo] {
+        var components = URLComponents(url: baseURL.appendingPathComponent("models"), resolvingAgainstBaseURL: false)!
+        components.queryItems = [URLQueryItem(name: "pageSize", value: "200")]
+        var urlRequest = URLRequest(url: components.url!)
+        urlRequest.setValue(apiKey, forHTTPHeaderField: "x-goog-api-key")
+        let (data, response) = try await session.data(for: urlRequest)
+        guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
+            throw ProviderError.httpError(
+                statusCode: (response as? HTTPURLResponse)?.statusCode ?? -1,
+                message: String(data: data, encoding: .utf8) ?? ""
+            )
+        }
+        return try JSONDecoder().decode(GeminiModelListResponse.self, from: data).models.map {
+            ModelInfo(id: $0.name, ownedBy: "google")
+        }
+    }
+
     /// Hardcoded model list shown when the provider is selected.
     public static let knownModels: [ModelInfo] = [
         ModelInfo(id: "gemini-2.5-pro-preview-05-06", ownedBy: "google"),
@@ -382,4 +400,14 @@ private extension JSONValue {
             case let .object(obj) = decoded else { return [:] }
         return obj
     }
+}
+
+// MARK: - Model List Response
+
+private struct GeminiModelListResponse: Decodable {
+    struct Entry: Decodable {
+        let name: String
+    }
+
+    let models: [Entry]
 }
