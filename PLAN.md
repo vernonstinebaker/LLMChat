@@ -58,7 +58,7 @@ Liquid Glass design system).
 | 30 | PiChat-style model selector bar + selection sheet | done | 8fc8e82 |
 | 31 | Composer polish: PiChat send button + icon centering | done | 75012f1 |
 | 33 | Models drill-down as navigation push (Done + Escape) | done | 2e31282 |
-| 34 | MCP servers panel in providers style | done | b50be54 |
+| 34 | MCP servers panel in providers style | done | 6e62e7f |
 | 32 | LLMServerPlus-faithful settings details, models fetch fix, clickable dashboard | done | 1d71e7d |
 
 ## Global execution rules
