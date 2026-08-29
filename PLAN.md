@@ -52,7 +52,7 @@ Liquid Glass design system).
 | 24 | macOS keyboard shortcuts | done | f1b33ed |
 | 25 | Design tokens + Liquid Glass polish | done | 8303d1c |
 | 26 | Auto-compaction of long conversations | done | 47129dc |
-| 27 | Settings window shell (Dashboard/Providers/MCP/Insights/General) + slim inspector, remove Trace | done | 5bc2203 |
+| 27 | Settings window shell (Dashboard/Providers/MCP/Insights/General) + slim inspector, remove Trace | done | 24f3ecd |
 | 28 | Multi-provider registry (unlimited profiles) + migration + Settings Providers UI | pending | — |
 | 29 | Providers → Models drill-down in Settings | pending | — |
 | 30 | PiChat-style model selector bar + selection sheet | pending | — |
