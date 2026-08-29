@@ -59,6 +59,12 @@ struct ProviderProfile: Codable, Identifiable, Equatable, Sendable {
         self.isEnabled = isEnabled
     }
 
+    func withIsEnabled(_ value: Bool) -> ProviderProfile {
+        var copy = self
+        copy.isEnabled = value
+        return copy
+    }
+
     /// Profile base URL, falling back to the type's default endpoint.
     var resolvedBaseURL: String {
         let trimmed = baseURL?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""

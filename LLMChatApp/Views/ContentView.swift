@@ -90,12 +90,6 @@ struct ContentView: View {
                 ChatParametersPane(viewModel: appState.chatViewModel)
             }
             .toolbar {
-                ToolbarItem(placement: .principal) {
-                    modelToolbarMenu(viewModel: vm)
-                }
-
-                ToolbarSpacer(.flexible, placement: .primaryAction)
-
                 ToolbarItem(placement: .primaryAction) {
                     Button {
                         showInspector.toggle()
@@ -118,98 +112,7 @@ struct ContentView: View {
                 }
             }
         }
-
-        private func modelToolbarMenu(viewModel vm: ChatViewModel) -> some View {
-            HStack(spacing: 12) {
-                Button {
-                    showModelPicker.toggle()
-                } label: {
-                    HStack(spacing: 10) {
-                        Text(providerBadgeTitle)
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(.white.opacity(0.82))
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 3)
-                            .background(.white.opacity(0.14), in: Capsule())
-
-                        Text(
-                            vm.selectedModel.isEmpty
-                                ? "Select Model"
-                                : shortModelName(vm.selectedModel)
-                        )
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(.white)
-                        .lineLimit(1)
-
-                        Image(systemName: "chevron.down")
-                            .font(.caption2.weight(.bold))
-                            .foregroundStyle(.white.opacity(0.75))
-                    }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 9)
-                    .keyboardShortcut("k", modifiers: .command)
-                    .background(
-                        LinearGradient(
-                            colors: [
-                                Color.accentColor.opacity(0.95),
-                                Color.accentColor.opacity(0.78)
-                            ],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        ),
-                        in: RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    )
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .strokeBorder(.white.opacity(0.14))
-                    }
-                }
-                .buttonStyle(.plain)
-                .help(vm.selectedModel.isEmpty ? "Select Model" : vm.selectedModel)
-                .popover(isPresented: $showModelPicker, arrowEdge: .bottom) {
-                    ModelPickerSheet(
-                        models: appState.availableModels,
-                        modelPreferences: appState.modelPreferences,
-                        isLoading: appState.isLoadingModels,
-                        errorMessage: appState.modelsError,
-                        onRefresh: {
-                            Task {
-                                await appState.loadModels()
-                                appState.chatViewModel.loadModels(from: appState.availableModels)
-                            }
-                        },
-                        selectedModel: Binding(
-                            get: { vm.selectedModel },
-                            set: { vm.selectedModel = $0 }
-                        )
-                    )
-                    .frame(width: 380, height: 500)
-                }
-
-                if vm.isStreaming {
-                    ToolbarTypingIndicatorBadge()
-                }
-            }
-        }
-
-        private var providerBadgeTitle: String {
-            switch appState.config.providerType {
-            case .openAICompatible: "OpenAI"
-            case .anthropic: "Anthropic"
-            case .gemini: "Gemini"
-            }
-        }
-
-        private func shortModelName(_ id: String) -> String {
-            id.components(separatedBy: "/").last ?? id
-        }
     }
-
-    // MARK: - macOS Inspector Panel (Chat Settings)
-
-    // Chat-scoped configuration lives in ChatParametersPane (parameters only);
-    // app configuration (providers, MCP, insights, prompts) moved to the
-    // Settings window (AppSettingsView).
 #endif
 
 #if os(macOS)

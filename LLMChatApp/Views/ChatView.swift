@@ -120,52 +120,56 @@ struct ChatView: View {
 
     #if os(macOS)
         private var macChatBody: some View {
-            messagesArea
-                .safeAreaInset(edge: .bottom) {
-                    inputArea
+            VStack(spacing: 0) {
+                ModelSelectorBar(viewModel: viewModel)
+                Divider()
+                messagesArea
+            }
+            .safeAreaInset(edge: .bottom) {
+                inputArea
+            }
+            .background(macChatBackground)
+            .navigationTitle(conversationTitle)
+            .sheet(item: $templateBeingFilled) { template in
+                TemplateFillSheet(template: template) { filled in
+                    insertTemplate(filled)
                 }
-                .background(macChatBackground)
-                .navigationTitle(conversationTitle)
-                .sheet(item: $templateBeingFilled) { template in
-                    TemplateFillSheet(template: template) { filled in
-                        insertTemplate(filled)
-                    }
+            }
+            .sheet(item: $editingMessage) { message in
+                EditUserMessageSheet(message: message) { content in
+                    viewModel.editUserMessage(
+                        id: message.id,
+                        content: content,
+                        runtime: appState.makeChatRuntime()
+                    )
                 }
-                .sheet(item: $editingMessage) { message in
-                    EditUserMessageSheet(message: message) { content in
-                        viewModel.editUserMessage(
-                            id: message.id,
-                            content: content,
-                            runtime: appState.makeChatRuntime()
-                        )
-                    }
-                }
-                .confirmationDialog(
-                    "Delete this message?",
-                    isPresented: Binding(
-                        get: { pendingDeleteMessage != nil },
-                        set: {
-                            if !$0 {
-                                pendingDeleteMessage = nil
-                            }
+            }
+            .confirmationDialog(
+                "Delete this message?",
+                isPresented: Binding(
+                    get: { pendingDeleteMessage != nil },
+                    set: {
+                        if !$0 {
+                            pendingDeleteMessage = nil
                         }
-                    ),
-                    titleVisibility: .visible
-                ) {
-                    Button("Delete", role: .destructive) {
-                        if let message = pendingDeleteMessage {
-                            viewModel.deleteMessage(id: message.id)
-                        }
-                        pendingDeleteMessage = nil
                     }
-                    Button("Cancel", role: .cancel) { pendingDeleteMessage = nil }
-                } message: {
-                    if pendingDeleteMessage?.toolCalls != nil {
-                        Text("Its tool results will be removed too.")
-                    } else if pendingDeleteMessage?.role == "tool" {
-                        Text("The tool call that produced it will be removed too.")
+                ),
+                titleVisibility: .visible
+            ) {
+                Button("Delete", role: .destructive) {
+                    if let message = pendingDeleteMessage {
+                        viewModel.deleteMessage(id: message.id)
                     }
+                    pendingDeleteMessage = nil
                 }
+                Button("Cancel", role: .cancel) { pendingDeleteMessage = nil }
+            } message: {
+                if pendingDeleteMessage?.toolCalls != nil {
+                    Text("Its tool results will be removed too.")
+                } else if pendingDeleteMessage?.role == "tool" {
+                    Text("The tool call that produced it will be removed too.")
+                }
+            }
         }
 
         private var macChatBackground: some View {
@@ -318,108 +322,6 @@ struct ChatView: View {
                     transcriptSearchStatus
                 }
             }
-        }
-    }
-
-    private var inputArea: some View {
-        VStack(spacing: 10) {
-            if let error = viewModel.lastError, !error.isEmpty {
-                HStack(spacing: 6) {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.orange)
-                        .font(.caption)
-                    Text(error)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(2)
-                    Spacer()
-                    Button {
-                        viewModel.lastError = nil
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .foregroundStyle(.tertiary)
-                            .font(.caption)
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-
-            #if os(macOS)
-                MacComposerStatusRow(appState: appState, viewModel: viewModel)
-            #else
-                iosComposerActionRow
-            #endif
-
-            if !viewModel.pendingAttachments.isEmpty {
-                PendingAttachmentStrip(attachments: $viewModel.pendingAttachments)
-            }
-
-            HStack(alignment: .bottom, spacing: 10) {
-                PhotosPicker(selection: $pendingPhotoItems, matching: .images) {
-                    Image(systemName: "photo")
-                        .font(.body)
-                        .foregroundStyle(.secondary)
-                }
-                .buttonStyle(.plain)
-                .help("Attach images")
-                .accessibilityIdentifier("chat.attachPhoto")
-
-                Button {
-                    showFilePicker = true
-                } label: {
-                    Image(systemName: "doc.badge.plus")
-                        .font(.body)
-                        .foregroundStyle(.secondary)
-                }
-                .buttonStyle(.plain)
-                .help("Attach a text file")
-                .accessibilityIdentifier("chat.attachFile")
-
-                templateMenu
-
-                TextField("Send a message to the model…", text: $viewModel.inputText, axis: .vertical)
-                    .textFieldStyle(.plain)
-                    .lineLimit(1 ... 6)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 11)
-                    .onSubmit { sendOrStop() }
-                    .accessibilityIdentifier("chat.input")
-
-                Button {
-                    sendOrStop()
-                } label: {
-                    Image(systemName: viewModel.isStreaming ? "stop.fill" : "arrow.up")
-                        .font(.body.bold())
-                        .frame(width: 38, height: 38)
-                        .background(
-                            viewModel.isStreaming
-                                ? Color.white
-                                : (canSend ? Color.accentColor : Color.secondary.opacity(0.18)),
-                            in: Circle()
-                        )
-                        .foregroundStyle(viewModel.isStreaming ? .black : (canSend ? .white : .secondary))
-                }
-                .disabled(!canSend && !viewModel.isStreaming)
-                .keyboardShortcut(.return, modifiers: [.command])
-                .accessibilityIdentifier("chat.sendButton")
-                .accessibilityLabel(viewModel.isStreaming ? "Stop generating" : "Send message")
-            }
-
-            #if os(macOS)
-                MacComposerFooterRow(appState: appState, viewModel: viewModel)
-            #endif
-        }
-        .padding(.horizontal, DesignTokens.Spacing.lg)
-        .padding(.top, 10)
-        .padding(.bottom, DesignTokens.Spacing.md)
-        .frame(maxWidth: 1080)
-        .frame(maxWidth: .infinity)
-        .background {
-            Rectangle()
-                .fill(.bar)
-                .overlay(alignment: .top) {
-                    Divider()
-                }
         }
     }
 
@@ -577,6 +479,148 @@ extension ChatView {
         viewModel.inputText += viewModel.inputText.isEmpty ? text : "\n\n" + text
     }
 
+    private func stepSearchMatch(_ direction: Int) {
+        guard !searchMatches.isEmpty else { return }
+        let count = searchMatches.count
+        currentMatchIndex = (currentMatchIndex + direction + count) % count
+    }
+}
+
+// MARK: - Send Actions
+
+extension ChatView {
+    var inputArea: some View {
+        VStack(spacing: 10) {
+            if let error = viewModel.lastError, !error.isEmpty {
+                HStack(spacing: 6) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.orange)
+                        .font(.caption)
+                    Text(error)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                    Spacer()
+                    Button {
+                        viewModel.lastError = nil
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(.tertiary)
+                            .font(.caption)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+
+            #if os(macOS)
+                MacComposerStatusRow(appState: appState, viewModel: viewModel)
+            #else
+                iosComposerActionRow
+            #endif
+
+            if !viewModel.pendingAttachments.isEmpty {
+                PendingAttachmentStrip(attachments: $viewModel.pendingAttachments)
+            }
+
+            HStack(alignment: .bottom, spacing: 10) {
+                PhotosPicker(selection: $pendingPhotoItems, matching: .images) {
+                    Image(systemName: "photo")
+                        .font(.body)
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+                .help("Attach images")
+                .accessibilityIdentifier("chat.attachPhoto")
+
+                Button {
+                    showFilePicker = true
+                } label: {
+                    Image(systemName: "doc.badge.plus")
+                        .font(.body)
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+                .help("Attach a text file")
+                .accessibilityIdentifier("chat.attachFile")
+
+                templateMenu
+
+                TextField("Send a message to the model…", text: $viewModel.inputText, axis: .vertical)
+                    .textFieldStyle(.plain)
+                    .lineLimit(1 ... 6)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 11)
+                    .onSubmit { sendOrStop() }
+                    .accessibilityIdentifier("chat.input")
+
+                Button {
+                    sendOrStop()
+                } label: {
+                    Image(systemName: viewModel.isStreaming ? "stop.fill" : "arrow.up")
+                        .font(.body.bold())
+                        .frame(width: 38, height: 38)
+                        .background(
+                            viewModel.isStreaming
+                                ? Color.white
+                                : (canSend ? Color.accentColor : Color.secondary.opacity(0.18)),
+                            in: Circle()
+                        )
+                        .foregroundStyle(viewModel.isStreaming ? .black : (canSend ? .white : .secondary))
+                }
+                .disabled(!canSend && !viewModel.isStreaming)
+                .keyboardShortcut(.return, modifiers: [.command])
+                .accessibilityIdentifier("chat.sendButton")
+                .accessibilityLabel(viewModel.isStreaming ? "Stop generating" : "Send message")
+            }
+
+            #if os(macOS)
+                MacComposerFooterRow(appState: appState, viewModel: viewModel)
+            #endif
+        }
+        .padding(.horizontal, DesignTokens.Spacing.lg)
+        .padding(.top, 10)
+        .padding(.bottom, DesignTokens.Spacing.md)
+        .frame(maxWidth: 1080)
+        .frame(maxWidth: .infinity)
+        .background {
+            Rectangle()
+                .fill(.bar)
+                .overlay(alignment: .top) {
+                    Divider()
+                }
+        }
+    }
+
+    private var templateMenu: some View {
+        Menu {
+            let templates = appState.promptTemplateStore.templates
+            if templates.isEmpty {
+                Text("No templates — add some in Settings")
+            }
+            ForEach(templates) { template in
+                Button {
+                    let placeholders = PromptTemplateEngine.parsePlaceholders(template.body)
+                    if placeholders.isEmpty {
+                        insertTemplate(template.body)
+                    } else {
+                        templateBeingFilled = template
+                    }
+                } label: {
+                    Text(template.name)
+                }
+                .accessibilityIdentifier("prompt.use.\(template.name)")
+            }
+        } label: {
+            Image(systemName: "text.book.closed")
+                .font(.body)
+                .foregroundStyle(.secondary)
+        }
+        .menuStyle(.borderlessButton)
+        .fixedSize()
+        .help("Insert a prompt template")
+        .accessibilityIdentifier("chat.templateMenu")
+    }
+
     private func importTextFiles(_ urls: [URL]) {
         for url in urls {
             let secured = url.startAccessingSecurityScopedResource()
@@ -617,50 +661,6 @@ extension ChatView {
         }
     }
 
-    private func stepSearchMatch(_ direction: Int) {
-        guard !searchMatches.isEmpty else { return }
-        let count = searchMatches.count
-        currentMatchIndex = (currentMatchIndex + direction + count) % count
-    }
-}
-
-// MARK: - Prompt Templates
-
-extension ChatView {
-    private var templateMenu: some View {
-        Menu {
-            let templates = appState.promptTemplateStore.templates
-            if templates.isEmpty {
-                Text("No templates — add some in Settings")
-            }
-            ForEach(templates) { template in
-                Button {
-                    let placeholders = PromptTemplateEngine.parsePlaceholders(template.body)
-                    if placeholders.isEmpty {
-                        insertTemplate(template.body)
-                    } else {
-                        templateBeingFilled = template
-                    }
-                } label: {
-                    Text(template.name)
-                }
-                .accessibilityIdentifier("prompt.use.\(template.name)")
-            }
-        } label: {
-            Image(systemName: "text.book.closed")
-                .font(.body)
-                .foregroundStyle(.secondary)
-        }
-        .menuStyle(.borderlessButton)
-        .fixedSize()
-        .help("Insert a prompt template")
-        .accessibilityIdentifier("chat.templateMenu")
-    }
-}
-
-// MARK: - Send Actions
-
-extension ChatView {
     private func sendOrStop() {
         if viewModel.isStreaming {
             viewModel.stop()

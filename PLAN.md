@@ -55,7 +55,7 @@ Liquid Glass design system).
 | 27 | Settings window shell (Dashboard/Providers/MCP/Insights/General) + slim inspector, remove Trace | done | 24f3ecd |
 | 28 | Multi-provider registry (unlimited profiles) + migration + Settings Providers UI | done | 41eaa7e |
 | 29 | Providers → Models drill-down in Settings | done | 5f56cfd |
-| 30 | PiChat-style model selector bar + selection sheet | pending | — |
+| 30 | PiChat-style model selector bar + selection sheet | done | 8fc8e82 |
 | 31 | Composer polish: PiChat send button + icon centering | pending | — |
 
 ## Global execution rules
@@ -742,14 +742,14 @@ Codex (`~/.codex/skills/`); OpenCode already discovers them via `~/.agents/skill
 **Borrow source:** PiChat `AgentChatView.modelSelectorBar` + `ModelPickerView`.
 
 ### Goal
-- [ ] Replace the toolbar capsule with PiChat's full-width selector bar above the transcript:
+- [x] Replace the toolbar capsule with PiChat's full-width selector bar above the transcript:
       plain button on `.bar`, cpu icon, two-line provider + model stack, typing indicator while
       streaming, `chevron.up.chevron.down`.
-- [ ] Selection sheet 340×440: search, favorites section (star swipe), collapsible per-provider
+- [x] Selection sheet 340×440: search, favorites section (star swipe), collapsible per-provider
       groups with counts, custom model-id entry, selection checkmark.
 
 ### Tests to add first
-- [ ] Selection/aggregation logic (which profile serves which model id).
+- [x] Selection/aggregation logic (which profile serves which model id).
 
 **Commit:** `phase 30: PiChat-style model selector`
 
