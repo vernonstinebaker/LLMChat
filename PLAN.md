@@ -56,7 +56,7 @@ Liquid Glass design system).
 | 28 | Multi-provider registry (unlimited profiles) + migration + Settings Providers UI | done | 41eaa7e |
 | 29 | Providers → Models drill-down in Settings | done | 5f56cfd |
 | 30 | PiChat-style model selector bar + selection sheet | done | 8fc8e82 |
-| 31 | Composer polish: PiChat send button + icon centering | pending | — |
+| 31 | Composer polish: PiChat send button + icon centering | done | 75012f1 |
 
 ## Global execution rules
 
