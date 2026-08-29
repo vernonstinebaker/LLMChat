@@ -64,13 +64,18 @@
         private var content: some View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    SettingsSectionHeader(section: selection)
+                    SettingsDetailHeader(title: selection.title, subtitle: selection.subtitle)
                     switch selection {
-                    case .dashboard: DashboardSettingsView()
-                    case .providers: ProvidersSettingsView()
-                    case .mcp: MCPSettingsView(storesGlobally: true)
-                    case .insights: UsageView()
-                    case .prompts: PromptLibraryView()
+                    case .dashboard:
+                        DashboardSettingsView { selection = $0 }
+                    case .providers:
+                        ProvidersSettingsView()
+                    case .mcp:
+                        MCPSettingsView(storesGlobally: true)
+                    case .insights:
+                        UsageView()
+                    case .prompts:
+                        PromptLibraryView()
                     }
                 }
                 .padding(18)
@@ -123,61 +128,53 @@
         }
     }
 
-    private struct SettingsSectionHeader: View {
-        let section: SettingsSection
-
-        var body: some View {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(section.title)
-                    .font(.title3.bold())
-                Text(section.subtitle)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            .padding(.bottom, 4)
-        }
-    }
-
     // MARK: - Dashboard
 
     struct DashboardSettingsView: View {
         @Environment(AppState.self) private var appState
+        let onNavigate: (SettingsSection) -> Void
 
         var body: some View {
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
-                DashboardStatCard(
-                    title: "Providers",
-                    value: "1",
-                    systemImage: "cloud",
-                    tint: .blue,
-                    health: nil
-                )
-                DashboardStatCard(
-                    title: "MCP Servers",
-                    value: "\(appState.configuredMCPServers.count)",
-                    systemImage: "wrench.and.screwdriver",
-                    tint: .purple,
-                    health: nil
-                )
-                DashboardStatCard(
-                    title: "Models Available",
-                    value: "\(appState.availableModels.count)",
-                    systemImage: "cpu",
-                    tint: .orange,
-                    health: activeProfileHealth
-                )
-                DashboardStatCard(
-                    title: "Conversations",
-                    value: "\(appState.conversationStore.conversations.count)",
-                    systemImage: "bubble.left.and.bubble.right",
-                    tint: .green,
-                    health: nil
-                )
+            VStack(alignment: .leading, spacing: 14) {
+                SettingsSectionLabel(title: "Overview")
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
+                    DashboardStatCard(
+                        title: "Providers",
+                        value: "\(appState.providerProfiles.count)",
+                        systemImage: "cloud",
+                        tint: .blue,
+                        health: appState.providerHealthForActiveProfile
+                    ) {
+                        onNavigate(.providers)
+                    }
+                    DashboardStatCard(
+                        title: "MCP Servers",
+                        value: "\(appState.configuredMCPServers.count)",
+                        systemImage: "wrench.and.screwdriver",
+                        tint: .purple,
+                        health: nil
+                    ) {
+                        onNavigate(.mcp)
+                    }
+                    DashboardStatCard(
+                        title: "Models Available",
+                        value: "\(appState.availableModels.count)",
+                        systemImage: "cpu",
+                        tint: .orange,
+                        health: appState.providerHealthForActiveProfile
+                    ) {
+                        onNavigate(.providers)
+                    }
+                    DashboardStatCard(
+                        title: "Conversations",
+                        value: "\(appState.conversationStore.conversations.count)",
+                        systemImage: "bubble.left.and.bubble.right",
+                        tint: .green,
+                        health: nil,
+                        action: nil
+                    )
+                }
             }
-        }
-
-        private var activeProfileHealth: Bool? {
-            appState.providerHealthForActiveProfile
         }
     }
 
@@ -187,8 +184,18 @@
         let systemImage: String
         let tint: Color
         let health: Bool?
+        var action: (() -> Void)?
 
         var body: some View {
+            if let action {
+                Button(action: action) { cardContent }
+                    .buttonStyle(.plain)
+            } else {
+                cardContent
+            }
+        }
+
+        private var cardContent: some View {
             HStack(spacing: 12) {
                 Image(systemName: systemImage)
                     .font(.title3)
@@ -201,7 +208,7 @@
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Text(value)
-                        .font(.title3.bold())
+                        .font(.system(.title3, design: .rounded).bold())
                         .monospacedDigit()
                 }
 
@@ -211,10 +218,15 @@
                     Circle()
                         .fill(health ? Color.green : Color.red)
                         .frame(width: 7, height: 7)
+                } else if action != nil {
+                    Image(systemName: "chevron.right")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(.tertiary)
                 }
             }
             .padding(12)
-            .glassCard()
+            .glassSurface()
+            .contentShape(Rectangle())
         }
     }
 #endif

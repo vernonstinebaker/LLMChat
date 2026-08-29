@@ -55,16 +55,39 @@ extension AppState {
     func fetchModels(for profile: ProviderProfile) async throws -> [ModelInfo] {
         let url = URL(string: profile.resolvedBaseURL) ??
             URL(string: "http://127.0.0.1:5801")! // swiftlint:disable:this force_unwrapping
+        // OpenAI-compatible servers vary: some serve /models at the root,
+        // others under /v1. Try the configured base first, then /v1.
+        var candidates = [url]
+        if profile.type == .openAICompatible, !url.path.hasSuffix("/v1") {
+            candidates.append(url.appendingPathComponent("v1"))
+        }
+
+        var lastError: Error = ProviderError.invalidURL
+        for candidate in candidates {
+            do {
+                let models = try await fetchModels(profile: profile, baseURL: candidate)
+                modelCatalogState.catalogs[profile.id] = models
+                modelCatalogState.health[profile.id] = true
+                return models
+            } catch {
+                lastError = error
+            }
+        }
+        modelCatalogState.health[profile.id] = false
+        throw lastError
+    }
+
+    private func fetchModels(profile: ProviderProfile, baseURL: URL) async throws -> [ModelInfo] {
         switch profile.type {
         case .openAICompatible:
-            return try await OpenAICompatibleProvider(
-                baseURL: url,
+            try await OpenAICompatibleProvider(
+                baseURL: baseURL,
                 authToken: profile.apiKey.isEmpty ? nil : profile.apiKey
             ).fetchModels()
         case .anthropic:
-            return try await AnthropicProvider(apiKey: profile.apiKey, baseURL: url).fetchModels()
+            try await AnthropicProvider(apiKey: profile.apiKey, baseURL: baseURL).fetchModels()
         case .gemini:
-            return try await GeminiProvider(apiKey: profile.apiKey, baseURL: url).fetchModels()
+            try await GeminiProvider(apiKey: profile.apiKey, baseURL: baseURL).fetchModels()
         }
     }
 

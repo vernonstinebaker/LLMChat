@@ -85,9 +85,11 @@ struct MCPSettingsView: View {
                 .navigationBarTitleDisplayMode(.inline)
             #endif
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Done") { dismiss() }
-                    }
+                    #if os(iOS)
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Done") { dismiss() }
+                        }
+                    #endif
                     if storesGlobally {
                         ToolbarItem(placement: .primaryAction) {
                             Button {

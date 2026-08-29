@@ -20,8 +20,7 @@ struct ProvidersSettingsView: View {
     private var providersContent: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
-                Text("Configured Providers")
-                    .font(.headline)
+                SettingsSectionLabel(title: "Configured")
                 Spacer()
                 Button {
                     isNewProfile = true
@@ -89,6 +88,7 @@ private struct ProviderProfileCard: View {
 
     @State private var editing = false
     @State private var confirmDelete = false
+    @State private var showModels = false
 
     var body: some View {
         HStack(spacing: 12) {
@@ -128,14 +128,6 @@ private struct ProviderProfileCard: View {
 
             Spacer(minLength: 8)
 
-            NavigationLink {
-                ProviderModelsView(profile: profile)
-            } label: {
-                Label("Models", systemImage: "cpu")
-            }
-            .buttonStyle(.bordered)
-            .accessibilityIdentifier("providers.models.\(profile.name)")
-
             if let health {
                 Circle()
                     .fill(health ? Color.green : Color.red)
@@ -172,7 +164,17 @@ private struct ProviderProfileCard: View {
         }
         .padding(12)
         .opacity(profile.isEnabled ? 1 : 0.6)
-        .glassCard()
+        .glassSurface()
+        .contentShape(Rectangle())
+        .onTapGesture {
+            showModels = true
+        }
+        .sheet(isPresented: $showModels) {
+            NavigationStack {
+                ProviderModelsView(profile: profile)
+            }
+            .frame(minWidth: 520, minHeight: 480)
+        }
         .confirmationDialog(
             "Delete \(profile.name)?",
             isPresented: $confirmDelete,

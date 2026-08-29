@@ -28,11 +28,17 @@ struct ProviderModelsView: View {
                 ProgressView("Loading models…")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if let errorMessage {
-                ContentUnavailableView(
-                    "Couldn't Load Models",
-                    systemImage: "exclamationmark.triangle",
-                    description: Text(errorMessage)
-                )
+                ContentUnavailableView {
+                    Label("Couldn't Load Models", systemImage: "exclamationmark.triangle")
+                } description: {
+                    Text(errorMessage)
+                } actions: {
+                    Button("Retry") {
+                        Task { await load() }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("providerModels.retry")
+                }
             } else if filtered.isEmpty {
                 ContentUnavailableView.search(text: searchText)
             } else {

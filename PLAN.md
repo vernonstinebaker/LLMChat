@@ -57,6 +57,7 @@ Liquid Glass design system).
 | 29 | Providers → Models drill-down in Settings | done | 5f56cfd |
 | 30 | PiChat-style model selector bar + selection sheet | done | 8fc8e82 |
 | 31 | Composer polish: PiChat send button + icon centering | done | 75012f1 |
+| 32 | LLMServerPlus-faithful settings details, models fetch fix, clickable dashboard | done | 2bb8ddc |
 
 ## Global execution rules
 
@@ -780,6 +781,23 @@ Codex (`~/.codex/skills/`); OpenCode already discovers them via `~/.agents/skill
   ⌘1–4 pane shortcuts.
 - Deleted `AgentTraceView`, `AgentTraceEntry`, and their tests (thinking is inline/collapsible).
 - `MacInspectorCard` moved to `ChatParametersPane.swift`.
+
+
+## Phase 32: LLMServerPlus-Faithful Settings Details, Models Fetch Fix, Clickable Dashboard
+
+- New shared settings components: `SettingsDetailHeader` (large title + description),
+  `SettingsSectionLabel` (tracked uppercase micro-label), `.glassSurface()` (thin material +
+  hairline stroke) — mirroring LLMServerPlus's detail visual language.
+- Dashboard cards are now **clickable**: Providers/MCP/Models cards navigate to their sections;
+  rounded numeric type; chevron on actionable cards. Providers count reflects the profile registry.
+- Provider cards: whole card taps open the Models drill-down sheet (previous small Models button
+  removed); cards use `glassSurface`.
+- Models fetch robustness: try the configured base URL first, then `/v1` (OpenAI-compatible);
+  cache + health update per candidate outcome; error state gained a Retry action. Verified live
+  against llmserverplus (44 models decode at both `/models` and `/v1/models`).
+- MCP Servers: iOS-only "Done" toolbar button no longer leaks into the macOS settings window.
+
+**Commit:** `phase 32: LLMServerPlus-style settings details, models fetch fix, clickable dashboard`
 
 
 ## Backlog (not phased — promote when justified)
