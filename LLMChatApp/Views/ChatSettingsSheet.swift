@@ -10,6 +10,8 @@ import SwiftUI
         @Bindable var viewModel: ChatViewModel
         @Environment(\.dismiss) private var dismiss
         @State private var showMCPTools = false
+        @AppStorage("llmchat_compaction_enabled") private var compactionEnabled = false
+        @AppStorage("llmchat_compaction_threshold") private var compactionThreshold = 0.8
 
         var body: some View {
             NavigationStack {
@@ -53,6 +55,19 @@ import SwiftUI
                         }
 
                         Toggle("Include Reasoning", isOn: $viewModel.includeReasoning)
+
+                        Toggle("Compact Long Conversations", isOn: $compactionEnabled)
+                        if compactionEnabled {
+                            VStack(alignment: .leading) {
+                                HStack {
+                                    Text("Threshold")
+                                    Spacer()
+                                    Text(String(format: "%.0f%%", compactionThreshold * 100))
+                                        .monospacedDigit()
+                                }
+                                Slider(value: $compactionThreshold, in: 0.5 ... 0.95, step: 0.05)
+                            }
+                        }
                     }
                 }
                 .navigationTitle("Chat Settings")

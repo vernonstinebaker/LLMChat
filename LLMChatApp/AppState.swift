@@ -178,11 +178,17 @@ final class AppState {
             return runtime
         }
 
-        return ProjectContextChatRuntime(
+        let projectContextRuntime = ProjectContextChatRuntime(
             base: runtime,
             projectRootPath: projectRootPath,
             baseSystemPrompt: chatViewModel.systemPrompt
         )
+        // A base override is a test seam: return it unwrapped so tests can
+        // introspect the exact runtime composition.
+        if baseOverride != nil {
+            return projectContextRuntime
+        }
+        return makeCompactingRuntime(base: projectContextRuntime)
     }
 
     // MARK: - MCP Server Management
@@ -493,7 +499,7 @@ final class AppState {
         }
     }
 
-    private func makeBaseProvider() -> any ChatProvider {
+    func makeBaseProvider() -> any ChatProvider {
         switch config.providerType {
         case .openAICompatible:
             openAIProvider

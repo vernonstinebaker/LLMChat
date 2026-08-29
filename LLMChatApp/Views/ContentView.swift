@@ -375,6 +375,9 @@ struct ContentView: View {
             }
         }
 
+        @AppStorage("llmchat_compaction_enabled") private var compactionEnabled = false
+        @AppStorage("llmchat_compaction_threshold") private var compactionThreshold = 0.8
+
         private var parametersPane: some View {
             VStack(alignment: .leading, spacing: 14) {
                 MacInspectorCard(title: "System Prompt", subtitle: "Instructions pinned to this chat.") {
@@ -388,6 +391,26 @@ struct ContentView: View {
                     .padding(10)
                     .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
+                MacInspectorCard(
+                    title: "Context Compaction",
+                    subtitle: "Fold old turns into a summary when the context fills up."
+                ) {
+                    Toggle("Compact long conversations", isOn: $compactionEnabled)
+                    if compactionEnabled {
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack {
+                                Text("Threshold")
+                                    .foregroundStyle(.secondary)
+                                Spacer()
+                                Text(String(format: "%.0f%%", compactionThreshold * 100))
+                                    .foregroundStyle(.secondary)
+                                    .monospacedDigit()
+                            }
+                            Slider(value: $compactionThreshold, in: 0.5 ... 0.95, step: 0.05)
+                        }
+                    }
+                }
+
                 MacInspectorCard(title: "Sampling", subtitle: "Tune creativity and response budget.") {
                     VStack(alignment: .leading, spacing: 12) {
                         VStack(alignment: .leading, spacing: 6) {

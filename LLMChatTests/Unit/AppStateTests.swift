@@ -251,10 +251,9 @@ final class AppStateTests: XCTestCase {
         appState.updateWorkspaceToolsEnabled(true)
 
         let runtime = appState.makeChatRuntime()
-        let wrappedRuntime = runtime as? ProjectContextChatRuntime
-        let agentRuntime = wrappedRuntime?.base as? AgentRuntime
+        XCTAssertTrue(runtime is CompactingChatRuntime)
+        let agentRuntime = unwrapToAgentRuntime(runtime)
 
-        XCTAssertNotNil(wrappedRuntime)
         XCTAssertNotNil(agentRuntime)
         XCTAssertTrue(agentRuntime?.toolCatalog is CompositeToolCatalog)
         XCTAssertTrue(agentRuntime?.toolExecutor is CompositeToolExecutor)
@@ -277,8 +276,7 @@ final class AppStateTests: XCTestCase {
         appState.updateWorkspaceToolsEnabled(true)
 
         let runtime = appState.makeChatRuntime()
-        let wrappedRuntime = runtime as? ProjectContextChatRuntime
-        let agentRuntime = wrappedRuntime?.base as? AgentRuntime
+        let agentRuntime = unwrapToAgentRuntime(runtime)
 
         XCTAssertNotNil(agentRuntime)
         XCTAssertTrue(agentRuntime?.toolCatalog is CompositeToolCatalog)
@@ -291,8 +289,7 @@ final class AppStateTests: XCTestCase {
         appState.updateWorkspaceMutatingToolsEnabled(true)
 
         let runtime = appState.makeChatRuntime()
-        let wrappedRuntime = try XCTUnwrap(runtime as? ProjectContextChatRuntime)
-        let agentRuntime = try XCTUnwrap(wrappedRuntime.base as? AgentRuntime)
+        let agentRuntime = try XCTUnwrap(unwrapToAgentRuntime(runtime))
         let compositeCatalog = try XCTUnwrap(agentRuntime.toolCatalog as? CompositeToolCatalog)
 
         let toolNames = try await compositeCatalog.listTools().map(\.name)
@@ -423,6 +420,25 @@ final class AppStateTests: XCTestCase {
         XCTAssertEqual(appState.currentConversationProjectRootPath, "/tmp/SecondProject")
         XCTAssertTrue(appState.currentConversationWorkspaceToolsEnabled)
         XCTAssertFalse(appState.currentConversationWorkspaceMutatingToolsEnabled)
+    }
+
+    /// Unwraps runtime decorators (compaction, project context) to reach the
+    /// composed AgentRuntime under test.
+    private func unwrapToAgentRuntime(_ runtime: any ChatRuntime) -> AgentRuntime? {
+        var current = runtime
+        for _ in 0 ..< 4 {
+            if let agent = current as? AgentRuntime {
+                return agent
+            }
+            if let compacting = current as? CompactingChatRuntime {
+                current = compacting.base
+            } else if let context = current as? ProjectContextChatRuntime {
+                current = context.base
+            } else {
+                return nil
+            }
+        }
+        return nil
     }
 
     private func requireCurrentConversation(in appState: AppState) throws -> ConversationRecord {

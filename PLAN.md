@@ -51,7 +51,7 @@ Liquid Glass design system).
 | 23 | Model catalog refresh + provider health + startup auto-correct | done | 40ba773 |
 | 24 | macOS keyboard shortcuts | done | f1b33ed |
 | 25 | Design tokens + Liquid Glass polish | done | 8303d1c |
-| 26 | Auto-compaction of long conversations | pending | — |
+| 26 | Auto-compaction of long conversations | done | 75ed8d7 |
 
 ## Global execution rules
 
@@ -645,26 +645,26 @@ Codex (`~/.codex/skills/`); OpenCode already discovers them via `~/.agents/skill
 **Borrow source:** PiChat `SessionCompactor.swift` (pair-safe split), `/compress` UX.
 
 ### Goal
-- [ ] When context usage crosses a threshold, older turns are folded into an LLM-generated
+- [x] When context usage crosses a threshold, older turns are folded into an LLM-generated
       summary **in the request path only** — the visible transcript is untouched — with
       pair-safe splitting and a visible status note.
 
 ### Read first
-- [ ] Phase 17 badge + budget hook
-- [ ] PiChat `SessionCompactor.swift` + `AgentViewModel.compressNow`
-- [ ] `ChatRuntime` decorator pattern (`ProjectContextChatRuntime`)
+- [x] Phase 17 badge + budget hook
+- [x] PiChat `SessionCompactor.swift` + `AgentViewModel.compressNow`
+- [x] `ChatRuntime` decorator pattern (`ProjectContextChatRuntime`)
 
 ### Tests to add first
-- [ ] Planner unit tests (Kit, UI-free): threshold triggers; summary request message construction; pair-safe split never separates a tool call from its results; conversation shorter than threshold = no-op.
-- [ ] Decorator integration tests: compacted request contains summary + retained tail; transcript records unchanged; status event emitted.
-- [ ] Failure tests: summarization request fails → send proceeds uncompacted with a note (never blocks the user).
+- [x] Planner unit tests (Kit, UI-free): threshold triggers; summary request message construction; pair-safe split never separates a tool call from its results; conversation shorter than threshold = no-op.
+- [x] Decorator integration tests: compacted request contains summary + retained tail; transcript records unchanged; status event emitted.
+- [x] Failure tests: summarization request fails → send proceeds uncompacted with a note (never blocks the user).
 
 ### Implementation steps
-- [ ] Kit: `CompactionPlanner` (pure) + runtime event for status notes.
-- [ ] App: `CompactingChatRuntime` decorator (uses the same provider to summarize); Settings threshold slider (default off → recommend on); manual "Compact now" affordance; `/compress` composer command.
+- [x] Kit: `CompactionPlanner` (pure) + runtime event for status notes.
+- [x] App: `CompactingChatRuntime` decorator (uses the same provider to summarize); Settings threshold slider (default off → recommend on); manual "Compact now" affordance; `/compress` composer command.
 
 ### Done when
-- [ ] Long conversations keep working past the context window; summary injection is transparent and pair-safe.
+- [x] Long conversations keep working past the context window; summary injection is transparent and pair-safe.
 
 **Commit:** `phase 26: add auto-compaction for long conversations`
 
@@ -710,12 +710,12 @@ xcodebuild test -project LLMChat.xcodeproj -scheme LLMChat-Mac \
 
 ## Per-phase workflow
 
-- [ ] Read the target files first; check the Current state section — never re-implement what exists.
-- [ ] Add or update tests first; observe the expected failure.
-- [ ] Implement the minimal production change; re-run focused tests, then nearby regressions.
-- [ ] If UI-impacting, run the relevant UI tests on both platforms where the feature applies.
-- [ ] Run full validation; review the diff for accidental unrelated changes.
-- [ ] Update this plan's checkboxes **and** Progress Ledger (status + commit hash) as part of the phase commit; push; only then start the next phase.
+- [x] Read the target files first; check the Current state section — never re-implement what exists.
+- [x] Add or update tests first; observe the expected failure.
+- [x] Implement the minimal production change; re-run focused tests, then nearby regressions.
+- [x] If UI-impacting, run the relevant UI tests on both platforms where the feature applies.
+- [x] Run full validation; review the diff for accidental unrelated changes.
+- [x] Update this plan's checkboxes **and** Progress Ledger (status + commit hash) as part of the phase commit; push; only then start the next phase.
 
 ## Final reminder
 
