@@ -57,6 +57,7 @@ Liquid Glass design system).
 | 29 | Providers → Models drill-down in Settings | done | 5f56cfd |
 | 30 | PiChat-style model selector bar + selection sheet | done | 8fc8e82 |
 | 31 | Composer polish: PiChat send button + icon centering | done | 75012f1 |
+| 33 | Models drill-down as navigation push (Done + Escape) | done | b01ffc6 |
 | 32 | LLMServerPlus-faithful settings details, models fetch fix, clickable dashboard | done | 1d71e7d |
 
 ## Global execution rules
@@ -798,6 +799,17 @@ Codex (`~/.codex/skills/`); OpenCode already discovers them via `~/.agents/skill
 - MCP Servers: iOS-only "Done" toolbar button no longer leaks into the macOS settings window.
 
 **Commit:** `phase 32: LLMServerPlus-style settings details, models fetch fix, clickable dashboard`
+
+
+## Phase 33: Models Drill-Down as Navigation Push
+
+- Providers → Models is now a **navigation push** inside the Providers section (as requested),
+  not a modal sheet: clicking a provider card pushes the Models page with an automatic back
+  button.
+- Dismissal affordances: toolbar Done button, and Escape pops the page on macOS
+  (`onExitCommand`, gated to macOS).
+
+**Commit:** `phase 33: models drill-down as navigation push with done and escape`
 
 
 ## Backlog (not phased — promote when justified)

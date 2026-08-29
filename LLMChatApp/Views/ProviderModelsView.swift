@@ -13,6 +13,7 @@ struct ProviderModelsView: View {
     @State private var isLoading = false
     @State private var errorMessage: String?
     @State private var searchText = ""
+    @Environment(\.dismiss) private var dismiss
 
     private var filtered: [ModelInfo] {
         let query = searchText.trimmingCharacters(in: .whitespaces)
@@ -48,6 +49,14 @@ struct ProviderModelsView: View {
         .navigationTitle(profile.name.isEmpty ? "Models" : profile.name)
         #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
+        #endif
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        #if os(macOS)
+            .onExitCommand { dismiss() }
         #endif
             .searchable(text: $searchText, prompt: "Search models…")
             .task { await load() }

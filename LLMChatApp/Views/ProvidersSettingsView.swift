@@ -39,11 +39,16 @@ struct ProvidersSettingsView: View {
                 )
             } else {
                 ForEach(appState.providerProfiles) { profile in
-                    ProviderProfileCard(
-                        profile: profile,
-                        isActive: profile.id == appState.activeProviderProfileID,
-                        health: appState.modelCatalogState.health[profile.id]
-                    )
+                    NavigationLink {
+                        ProviderModelsView(profile: profile)
+                    } label: {
+                        ProviderProfileCard(
+                            profile: profile,
+                            isActive: profile.id == appState.activeProviderProfileID,
+                            health: appState.modelCatalogState.health[profile.id]
+                        )
+                    }
+                    .buttonStyle(.plain)
                 }
             }
         }
@@ -88,7 +93,6 @@ private struct ProviderProfileCard: View {
 
     @State private var editing = false
     @State private var confirmDelete = false
-    @State private var showModels = false
 
     var body: some View {
         HStack(spacing: 12) {
@@ -165,16 +169,6 @@ private struct ProviderProfileCard: View {
         .padding(12)
         .opacity(profile.isEnabled ? 1 : 0.6)
         .glassSurface()
-        .contentShape(Rectangle())
-        .onTapGesture {
-            showModels = true
-        }
-        .sheet(isPresented: $showModels) {
-            NavigationStack {
-                ProviderModelsView(profile: profile)
-            }
-            .frame(minWidth: 520, minHeight: 480)
-        }
         .confirmationDialog(
             "Delete \(profile.name)?",
             isPresented: $confirmDelete,
