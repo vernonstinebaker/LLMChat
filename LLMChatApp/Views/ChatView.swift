@@ -522,7 +522,7 @@ extension ChatView {
                 PendingAttachmentStrip(attachments: $viewModel.pendingAttachments)
             }
 
-            HStack(alignment: .bottom, spacing: 10) {
+            HStack(alignment: .center, spacing: 10) {
                 PhotosPicker(selection: $pendingPhotoItems, matching: .images) {
                     Image(systemName: "photo")
                         .font(.body)
@@ -561,12 +561,13 @@ extension ChatView {
                         .frame(width: 38, height: 38)
                         .background(
                             viewModel.isStreaming
-                                ? Color.white
-                                : (canSend ? Color.accentColor : Color.secondary.opacity(0.18)),
+                                ? Color.red
+                                : (canSend ? Color.accentColor : Color.secondary.opacity(0.15)),
                             in: Circle()
                         )
-                        .foregroundStyle(viewModel.isStreaming ? .black : (canSend ? .white : .secondary))
+                        .foregroundStyle(viewModel.isStreaming ? .white : (canSend ? .white : .secondary))
                 }
+                .buttonStyle(.plain)
                 .disabled(!canSend && !viewModel.isStreaming)
                 .keyboardShortcut(.return, modifiers: [.command])
                 .accessibilityIdentifier("chat.sendButton")

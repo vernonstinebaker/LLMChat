@@ -758,12 +758,12 @@ Codex (`~/.codex/skills/`); OpenCode already discovers them via `~/.agents/skill
 ## Phase 31: Composer Polish
 
 ### Goal
-- [ ] Send button exactly PiChat: 38×38 plain-style circle — red `stop.fill` while streaming,
+- [x] Send button exactly PiChat: 38×38 plain-style circle — red `stop.fill` while streaming,
       accent `arrow.up` when ready, `secondary.opacity(0.15)` when disabled; no border rectangle.
-- [ ] Photo / attach / template icons vertically centered with the composer text.
+- [x] Photo / attach / template icons vertically centered with the composer text.
 
 ### Done when
-- [ ] Both platforms build; UI tests green; visual self-review on macOS.
+- [x] Both platforms build; UI tests green; visual self-review on macOS.
 
 **Commit:** `phase 31: PiChat send button and composer alignment`
 
