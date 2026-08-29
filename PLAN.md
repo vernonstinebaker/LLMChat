@@ -49,7 +49,7 @@ Liquid Glass design system).
 | 21 | Prompt library | done | f43f2e5 |
 | 22 | Approval gate for mutating workspace tools | done | ffe9d9f |
 | 23 | Model catalog refresh + provider health + startup auto-correct | done | 40ba773 |
-| 24 | macOS keyboard shortcuts | pending | — |
+| 24 | macOS keyboard shortcuts | done | f1b33ed |
 | 25 | Design tokens + Liquid Glass polish | pending | — |
 | 26 | Auto-compaction of long conversations | pending | — |
 
@@ -587,21 +587,21 @@ Codex (`~/.codex/skills/`); OpenCode already discovers them via `~/.agents/skill
 ## Phase 24: macOS Keyboard Shortcuts
 
 ### Goal
-- [ ] Standard shortcuts: Cmd+N new conversation, Cmd+K model picker, Cmd+F transcript search
+- [x] Standard shortcuts: Cmd+N new conversation, Cmd+K model picker, Cmd+F transcript search
       (focuses Phase 15 bar), Cmd+R regenerate last, Cmd+E export (Phase 14), Cmd+1/2/3 inspector panes.
 
 ### Read first
-- [ ] `ContentView.swift` / `MacContentView` toolbar + inspector wiring
-- [ ] Existing `.keyboardShortcut` usages (Cmd+Return)
+- [x] `ContentView.swift` / `MacContentView` toolbar + inspector wiring
+- [x] Existing `.keyboardShortcut` usages (Cmd+Return)
 
 ### Tests to add first
-- [ ] Lightweight: assert the shortcut-producing views exist with expected accessibility identifiers; document any manual verification in the phase notes.
+- [x] Lightweight: assert the shortcut-producing views exist with expected accessibility identifiers; document any manual verification in the phase notes.
 
 ### Implementation steps
-- [ ] Add `.keyboardShortcut` modifiers guarded by `#if os(macOS)`; ensure no conflicts with system/menu defaults; add a Shortcuts help hint in the Help menu or settings footer.
+- [x] Add `.keyboardShortcut` modifiers guarded by `#if os(macOS)`; ensure no conflicts with system/menu defaults; add a Shortcuts help hint in the Help menu or settings footer.
 
 ### Done when
-- [ ] All listed shortcuts work; iOS unaffected.
+- [x] All listed shortcuts work; iOS unaffected.
 
 **Commit:** `phase 24: add macOS keyboard shortcuts`
 

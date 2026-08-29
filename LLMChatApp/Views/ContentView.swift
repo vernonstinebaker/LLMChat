@@ -141,6 +141,11 @@ struct ContentView: View {
                     .help("Agent Trace")
                 }
 
+                ToolbarItem {
+                    inspectorPaneShortcuts
+                        .frame(width: 0, height: 0)
+                }
+
                 ToolbarItem(placement: .primaryAction) {
                     Button {
                         appState.newConversation()
@@ -148,8 +153,24 @@ struct ContentView: View {
                         Image(systemName: "square.and.pencil")
                     }
                     .disabled(vm.messages.isEmpty || vm.isStreaming)
+                    .keyboardShortcut("n", modifiers: .command)
                     .help("New Conversation")
                 }
+            }
+        }
+
+        private var inspectorPaneShortcuts: some View {
+            ForEach(
+                Array(zip([MacInspectorPane.integrations, .parameters, .usage, .trace], ["1", "2", "3", "4"])),
+                id: \.0
+            ) { pane, digit in
+                Button(pane.title + " Shortcut") {
+                    inspectorPane = pane
+                    showInspector = true
+                }
+                .keyboardShortcut(KeyEquivalent(Character(digit)), modifiers: .command)
+                .frame(width: 0, height: 0)
+                .opacity(0)
             }
         }
 
@@ -181,6 +202,7 @@ struct ContentView: View {
                     }
                     .padding(.horizontal, 14)
                     .padding(.vertical, 9)
+                    .keyboardShortcut("k", modifiers: .command)
                     .background(
                         LinearGradient(
                             colors: [
