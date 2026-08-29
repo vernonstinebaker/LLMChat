@@ -52,7 +52,7 @@ extension AppState {
         }
     }
 
-    private func fetchModels(for profile: ProviderProfile) async throws -> [ModelInfo] {
+    func fetchModels(for profile: ProviderProfile) async throws -> [ModelInfo] {
         let url = URL(string: profile.resolvedBaseURL) ??
             URL(string: "http://127.0.0.1:5801")! // swiftlint:disable:this force_unwrapping
         switch profile.type {

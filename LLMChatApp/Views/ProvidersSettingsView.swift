@@ -12,6 +12,12 @@ struct ProvidersSettingsView: View {
     @State private var isNewProfile = false
 
     var body: some View {
+        NavigationStack {
+            providersContent
+        }
+    }
+
+    private var providersContent: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
                 Text("Configured Providers")
@@ -121,6 +127,14 @@ private struct ProviderProfileCard: View {
             }
 
             Spacer(minLength: 8)
+
+            NavigationLink {
+                ProviderModelsView(profile: profile)
+            } label: {
+                Label("Models", systemImage: "cpu")
+            }
+            .buttonStyle(.bordered)
+            .accessibilityIdentifier("providers.models.\(profile.name)")
 
             if let health {
                 Circle()

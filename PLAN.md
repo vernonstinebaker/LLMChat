@@ -54,7 +54,7 @@ Liquid Glass design system).
 | 26 | Auto-compaction of long conversations | done | 47129dc |
 | 27 | Settings window shell (Dashboard/Providers/MCP/Insights/General) + slim inspector, remove Trace | done | 24f3ecd |
 | 28 | Multi-provider registry (unlimited profiles) + migration + Settings Providers UI | done | 41eaa7e |
-| 29 | Providers → Models drill-down in Settings | pending | — |
+| 29 | Providers → Models drill-down in Settings | done | 5f56cfd |
 | 30 | PiChat-style model selector bar + selection sheet | pending | — |
 | 31 | Composer polish: PiChat send button + icon centering | pending | — |
 
@@ -727,11 +727,11 @@ Codex (`~/.codex/skills/`); OpenCode already discovers them via `~/.agents/skill
 ## Phase 29: Providers → Models Drill-Down
 
 ### Goal
-- [ ] Each provider card navigates to a per-provider Models page (fetch live, search, favorites).
-- [ ] Aggregated count shown on the provider card.
+- [x] Each provider card navigates to a per-provider Models page (fetch live, search, favorites).
+- [x] Aggregated count shown on the provider card.
 
 ### Tests to add first
-- [ ] Catalog aggregation across profiles (Kit-level, with stubbed fetchers).
+- [x] Catalog aggregation across profiles (Kit-level, with stubbed fetchers).
 
 **Commit:** `phase 29: providers-to-models drill-down`
 
