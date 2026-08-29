@@ -58,6 +58,7 @@ Liquid Glass design system).
 | 30 | PiChat-style model selector bar + selection sheet | done | 8fc8e82 |
 | 31 | Composer polish: PiChat send button + icon centering | done | 75012f1 |
 | 33 | Models drill-down as navigation push (Done + Escape) | done | 2e31282 |
+| 34 | MCP servers panel in providers style | done | b50be54 |
 | 32 | LLMServerPlus-faithful settings details, models fetch fix, clickable dashboard | done | 1d71e7d |
 
 ## Global execution rules
@@ -810,6 +811,18 @@ Codex (`~/.codex/skills/`); OpenCode already discovers them via `~/.agents/skill
   (`onExitCommand`, gated to macOS).
 
 **Commit:** `phase 33: models drill-down as navigation push with done and escape`
+
+
+## Phase 34: MCP Servers Panel in Providers Style
+
+- Purpose-built `MCPServersSettingsView` for the settings window (replacing the reused
+  iOS-oriented `MCPSettingsView` form): "Configured" subsection label + Add button on one row,
+  glass-surface server cards (transport icon, name, HTTP/stdio badge, URL/command caption,
+  edit/delete), consistent empty state, delete confirmation.
+- Keep `MCPSettingsView` for iOS (activation + global management) and `MCPServerEditView` as the
+  shared edit sheet. No more stray navigation title / Done / floating + on macOS.
+
+**Commit:** `phase 34: MCP servers panel in providers style`
 
 
 ## Backlog (not phased — promote when justified)

@@ -71,7 +71,7 @@
                     case .providers:
                         ProvidersSettingsView()
                     case .mcp:
-                        MCPSettingsView(storesGlobally: true)
+                        MCPServersSettingsView()
                     case .insights:
                         UsageView()
                     case .prompts:
