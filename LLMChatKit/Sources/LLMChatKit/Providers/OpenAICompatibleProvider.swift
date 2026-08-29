@@ -37,6 +37,22 @@ public final class OpenAICompatibleProvider: ChatProvider, @unchecked Sendable {
 
     // MARK: - ChatProvider
 
+    /// Live model catalog from `GET /models`.
+    public func fetchModels() async throws -> [ModelInfo] {
+        var urlRequest = URLRequest(url: baseURL.appendingPathComponent("models"))
+        if let authToken, !authToken.isEmpty {
+            urlRequest.setValue("Bearer \(authToken)", forHTTPHeaderField: "Authorization")
+        }
+        let (data, response) = try await session.data(for: urlRequest)
+        guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
+            throw ProviderError.httpError(
+                statusCode: (response as? HTTPURLResponse)?.statusCode ?? -1,
+                message: String(data: data, encoding: .utf8) ?? ""
+            )
+        }
+        return try JSONDecoder().decode(ModelListResponse.self, from: data).data
+    }
+
     public func stream(_ request: ChatCompletionRequest) -> AsyncThrowingStream<ChatStreamChunk, Error> {
         AsyncThrowingStream { continuation in
             let task = Task {

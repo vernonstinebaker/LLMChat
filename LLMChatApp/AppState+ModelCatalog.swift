@@ -4,63 +4,79 @@ import SwiftUI
 
 // MARK: - Model Catalog State
 
-/// Live model catalogs and provider reachability for the cloud providers.
+/// Live model catalogs and provider reachability, keyed by provider profile.
 @MainActor
 @Observable
 final class ModelCatalogState {
-    var catalogs: [ProviderType: [ModelInfo]] = [:]
-    var health: [ProviderType: Bool] = [:]
+    var catalogs: [UUID: [ModelInfo]] = [:]
+    var health: [UUID: Bool] = [:]
 }
 
 // MARK: - AppState Catalog Refresh & Auto-Correct
 
 extension AppState {
-    /// Fetch live model lists for the cloud providers (when keys exist),
-    /// record reachability, and repair a stale selected model.
+    /// Fetch live model lists for every enabled provider profile, record
+    /// reachability, and repair a stale selected model.
     func refreshCloudModelCatalogsAndAutoCorrect() async {
-        await refreshCatalog(for: .anthropic)
-        await refreshCatalog(for: .gemini)
+        for profile in providerProfiles where profile.isEnabled {
+            await refreshCatalog(for: profile)
+        }
+        refreshAvailableModels()
         autoCorrectSelectedModel()
     }
 
-    private func refreshCatalog(for provider: ProviderType) async {
+    private func refreshCatalog(for profile: ProviderProfile) async {
         do {
-            switch provider {
-            case .anthropic:
-                guard !anthropicAPIKey.isEmpty else { return }
-                let client = AnthropicProvider(apiKey: anthropicAPIKey)
-                let models = try await client.fetchModels()
-                guard !models.isEmpty else { return }
-                modelCatalogState.catalogs[provider] = models
-                modelCatalogState.health[provider] = true
-            case .gemini:
-                guard !geminiAPIKey.isEmpty else { return }
-                let client = GeminiProvider(apiKey: geminiAPIKey)
-                let models = try await client.fetchModels()
-                guard !models.isEmpty else { return }
-                modelCatalogState.catalogs[provider] = models
-                modelCatalogState.health[provider] = true
-            case .openAICompatible:
-                return
-            }
+            let models = try await fetchModels(for: profile)
+            guard !models.isEmpty else { return }
+            modelCatalogState.catalogs[profile.id] = models
+            modelCatalogState.health[profile.id] = true
         } catch {
-            modelCatalogState.health[provider] = false
+            modelCatalogState.health[profile.id] = false
+        }
+    }
+
+    /// Aggregates models across enabled provider profiles (deduplicated by id,
+    /// first profile wins).
+    func refreshAvailableModels() {
+        var seen = Set<String>()
+        var models: [ModelInfo] = []
+        for profile in providerProfiles where profile.isEnabled {
+            for model in modelCatalogState.catalogs[profile.id] ?? [] where !seen.contains(model.id) {
+                seen.insert(model.id)
+                models.append(model)
+            }
+        }
+        if !models.isEmpty {
+            availableModels = models
+        }
+    }
+
+    private func fetchModels(for profile: ProviderProfile) async throws -> [ModelInfo] {
+        let url = URL(string: profile.resolvedBaseURL) ??
+            URL(string: "http://127.0.0.1:5801")! // swiftlint:disable:this force_unwrapping
+        switch profile.type {
+        case .openAICompatible:
+            return try await OpenAICompatibleProvider(
+                baseURL: url,
+                authToken: profile.apiKey.isEmpty ? nil : profile.apiKey
+            ).fetchModels()
+        case .anthropic:
+            return try await AnthropicProvider(apiKey: profile.apiKey, baseURL: url).fetchModels()
+        case .gemini:
+            return try await GeminiProvider(apiKey: profile.apiKey, baseURL: url).fetchModels()
         }
     }
 
     /// Wraps `base` so oversized requests fold old turns into an LLM summary.
-    func makeCompactingRuntime(base: some ChatRuntime) -> some ChatRuntime {
-        let provider = makeBaseProvider()
+    func makeCompactingRuntime(base: any ChatRuntime) -> any ChatRuntime {
+        let provider = makeProvider(for: activeProviderProfile)
         let model = chatViewModel.selectedModel
         let window = windowTokens(for: model)
         return CompactingChatRuntime(
             base: base,
             summarizer: { [self] source in
-                try await summarizeTranscript(
-                    source,
-                    provider: provider,
-                    model: model
-                )
+                try await summarizeTranscript(source, provider: provider, model: model)
             },
             settingsProvider: {
                 CompactionSettings(

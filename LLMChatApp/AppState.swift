@@ -191,55 +191,6 @@ final class AppState {
         return makeCompactingRuntime(base: projectContextRuntime)
     }
 
-    // MARK: - MCP Server Management
-
-    var currentConversationMCPServerIDs: [UUID] {
-        guard let conversation = currentConversation else { return [] }
-        return decodeMCPServerSelection(from: conversation.mcpServersJSON)
-    }
-
-    var currentConversationMCPServers: [MCPServerConfig] {
-        let configuredByID = Dictionary(uniqueKeysWithValues: configuredMCPServers.map { ($0.id, $0) })
-        return currentConversationMCPServerIDs.compactMap { configuredByID[$0] }
-    }
-
-    var currentConversationProjectRootPath: String? {
-        currentConversation?.projectRootPath
-    }
-
-    var currentConversationWorkspaceToolsEnabled: Bool {
-        currentConversation?.workspaceToolsEnabled == true
-    }
-
-    var currentConversationWorkspaceMutatingToolsEnabled: Bool {
-        currentConversation?.workspaceMutatingToolsEnabled == true
-    }
-
-    func updateMCPServerSelection(_ serverIDs: [UUID]) {
-        guard let conversation = currentConversation else { return }
-        conversationStore.setMCPServerSelection(uniqueServerIDs(serverIDs), for: conversation)
-    }
-
-    func updateProjectRootPath(_ path: String?) {
-        guard let conversation = currentConversation else { return }
-        conversationStore.setProjectRootPath(path, for: conversation)
-    }
-
-    func updateWorkspaceToolsEnabled(_ isEnabled: Bool) {
-        guard let conversation = currentConversation else { return }
-        conversationStore.setWorkspaceToolsEnabled(isEnabled, for: conversation)
-    }
-
-    func updateWorkspaceMutatingToolsEnabled(_ isEnabled: Bool) {
-        guard let conversation = currentConversation else { return }
-        conversationStore.setWorkspaceMutatingToolsEnabled(isEnabled, for: conversation)
-    }
-
-    func updateConfiguredMCPServers(_ servers: [MCPServerConfig]) {
-        configuredMCPServers = servers
-        pruneMCPSelections(toConfiguredServerIDs: Set(servers.map(\.id)))
-    }
-
     // MARK: - Persistence
 
     private var modelContainer: ModelContainer
@@ -247,11 +198,11 @@ final class AppState {
     let promptTemplateStore: PromptTemplateStore
     let chatViewModel: ChatViewModel
 
-    private(set) var currentConversationID: UUID?
+    var currentConversationID: UUID?
 
     // MARK: - Private
 
-    private var openAIProvider: OpenAICompatibleProvider
+    var openAIProvider: OpenAICompatibleProvider
     private let keychain = KeychainStore()
 
     // MARK: - Init
@@ -312,7 +263,14 @@ final class AppState {
 
         loadConversationSortOrder()
         loadContextWindowResolver()
-        Task { await refreshCloudModelCatalogsAndAutoCorrect() }
+        loadProviderProfiles(
+            legacyConfig: cfg,
+            legacyAnthropicKey: keychain.retrieve(for: .anthropicAPIKey) ?? "",
+            legacyGeminiKey: keychain.retrieve(for: .geminiAPIKey) ?? ""
+        )
+        if !isTesting {
+            Task { await refreshCloudModelCatalogsAndAutoCorrect() }
+        }
 
         // Load keychain-backed keys after init properties are set.
         if !isTesting {
@@ -325,6 +283,23 @@ final class AppState {
 
     /// Live cloud model catalogs and provider reachability.
     var modelCatalogState = ModelCatalogState()
+
+    /// Named provider profiles (unlimited); one is active for new requests.
+    var providerProfiles: [ProviderProfile] = [] {
+        didSet {
+            guard providerProfiles != oldValue else { return }
+            ProviderProfileStore.save(providerProfiles)
+        }
+    }
+
+    var activeProviderProfileID: UUID? {
+        didSet {
+            guard activeProviderProfileID != oldValue else { return }
+            if let activeProviderProfileID {
+                ProviderProfileStore.saveActiveID(activeProviderProfileID)
+            }
+        }
+    }
 
     /// Mutating tool call awaiting user approval, if any.
     var pendingToolApproval: PendingToolApproval?
@@ -387,7 +362,7 @@ final class AppState {
         )
     }
 
-    private func applyPersistedChatParameters(from conversation: ConversationRecord) {
+    func applyPersistedChatParameters(from conversation: ConversationRecord) {
         chatViewModel.resetChatParameters()
         if let systemPrompt = conversation.systemPrompt {
             chatViewModel.systemPrompt = systemPrompt
@@ -435,7 +410,7 @@ final class AppState {
         }
     }
 
-    private func uniqueServerIDs(_ ids: [UUID]) -> [UUID] {
+    func uniqueServerIDs(_ ids: [UUID]) -> [UUID] {
         var seen = Set<UUID>()
         return ids.filter { seen.insert($0).inserted }
     }
@@ -453,7 +428,7 @@ final class AppState {
         return catalogs
     }
 
-    private func decodeMCPServerSelection(from json: String) -> [UUID] {
+    func decodeMCPServerSelection(from json: String) -> [UUID] {
         let data = Data(json.utf8)
         if let ids = try? JSONDecoder().decode([UUID].self, from: data) {
             return uniqueServerIDs(ids)
@@ -467,7 +442,7 @@ final class AppState {
         return []
     }
 
-    private func pruneMCPSelections(toConfiguredServerIDs configuredIDs: Set<UUID>) {
+    func pruneMCPSelections(toConfiguredServerIDs configuredIDs: Set<UUID>) {
         for conversation in conversationStore.conversations {
             let validIDs = decodeMCPServerSelection(from: conversation.mcpServersJSON)
                 .filter { configuredIDs.contains($0) }
@@ -482,230 +457,12 @@ final class AppState {
     private static func resetUITestPersistentState() {
         UserDefaults.standard.removeObject(forKey: configKey)
         UserDefaults.standard.removeObject(forKey: configuredMCPServersKey)
+        UserDefaults.standard.removeObject(forKey: ProviderProfileStore.profilesKey)
+        UserDefaults.standard.removeObject(forKey: ProviderProfileStore.activeProfileKey)
+        UserDefaults.standard.removeObject(forKey: ProviderProfileStore.migratedKey)
 
         let keychain = KeychainStore()
         keychain.delete(for: .anthropicAPIKey)
         keychain.delete(for: .geminiAPIKey)
-    }
-
-    // MARK: - Provider Factory
-
-    func rebuildProvider() {
-        openAIProvider = AppState.makeOpenAIProvider(from: config)
-        modelsError = nil
-        Task {
-            await loadModels()
-            chatViewModel.loadModels(from: availableModels)
-        }
-    }
-
-    func makeBaseProvider() -> any ChatProvider {
-        switch config.providerType {
-        case .openAICompatible:
-            openAIProvider
-        case .anthropic:
-            AnthropicProvider(apiKey: anthropicAPIKey)
-        case .gemini:
-            GeminiProvider(apiKey: geminiAPIKey)
-        }
-    }
-
-    private static func makeOpenAIProvider(from config: ServerConnectionConfig) -> OpenAICompatibleProvider {
-        let url = config.baseURL ?? URL(string: "http://127.0.0.1:5801")! // swiftlint:disable:this force_unwrapping
-        return OpenAICompatibleProvider(baseURL: url, authToken: config.authToken)
-    }
-
-    // MARK: - Model Container Factory
-
-    private static func makeModelContainer(inMemory: Bool) -> ModelContainer {
-        let configuration = ModelConfiguration(isStoredInMemoryOnly: inMemory)
-        do {
-            return try ModelContainer(
-                for: ConversationRecord.self, MessageRecord.self, PromptTemplateRecord.self,
-                configurations: configuration
-            )
-        } catch {
-            fatalError("Failed to create SwiftData ModelContainer: \(error)")
-        }
-    }
-
-    // MARK: - Model Loading
-
-    func loadModels() async {
-        isLoadingModels = true
-        modelsError = nil
-        defer { isLoadingModels = false }
-
-        switch config.providerType {
-        case .anthropic:
-            availableModels = AnthropicProvider.knownModels
-        case .gemini:
-            availableModels = GeminiProvider.knownModels
-        case .openAICompatible:
-            await loadModelsFromServer()
-        }
-    }
-
-    private func loadModelsFromServer() async {
-        guard let baseURL = config.baseURL else {
-            modelsError = "Invalid server URL"
-            return
-        }
-
-        var request = URLRequest(url: baseURL.appendingPathComponent("models"))
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
-        if let token = config.authToken, !token.isEmpty {
-            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        }
-
-        do {
-            let (data, _) = try await URLSession.shared.data(for: request)
-            let response = try JSONDecoder().decode(ModelListResponse.self, from: data)
-            availableModels = response.data
-        } catch {
-            modelsError = error.localizedDescription
-        }
-    }
-}
-
-private extension AppState {
-    static let configKey = "llmchat_connection_config"
-    static let configuredMCPServersKey = "llmchat_configured_mcp_servers"
-    static let uiTestServerURLKey = "TEST_SERVER_URL"
-    static let uiTestSelectedModelKey = "TEST_SELECTED_MODEL"
-    static let uiTestProjectRootPathKey = "TEST_PROJECT_ROOT_PATH"
-    static let uiTestWorkspaceToolsEnabledKey = "TEST_WORKSPACE_TOOLS_ENABLED"
-    static let uiTestWorkspaceMutatingToolsEnabledKey = "TEST_WORKSPACE_MUTATING_TOOLS_ENABLED"
-
-    func saveConfig() {
-        if let data = try? JSONEncoder().encode(config) {
-            UserDefaults.standard.set(data, forKey: Self.configKey)
-        }
-    }
-
-    static func loadConfig() -> ServerConnectionConfig {
-        if
-            CommandLine.arguments.contains("--uitesting"),
-            let overrideURL = ProcessInfo.processInfo.environment[uiTestServerURLKey],
-            !overrideURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        {
-            return ServerConnectionConfig(serverURL: overrideURL)
-        }
-
-        if
-            let data = UserDefaults.standard.data(forKey: configKey),
-            let cfg = try? JSONDecoder().decode(ServerConnectionConfig.self, from: data)
-        {
-            return cfg
-        }
-        return ServerConnectionConfig()
-    }
-
-    static func loadUITestSelectedModel() -> String? {
-        guard CommandLine.arguments.contains("--uitesting") else { return nil }
-        guard let model = ProcessInfo.processInfo.environment[uiTestSelectedModelKey] else {
-            return nil
-        }
-
-        let trimmed = model.trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.isEmpty ? nil : trimmed
-    }
-
-    func applyUITestWorkspaceOverridesIfNeeded() {
-        guard CommandLine.arguments.contains("--uitesting") else { return }
-        guard let conversation = currentConversation else { return }
-
-        if let projectRootPath = Self.loadUITestProjectRootPath() {
-            conversationStore.setProjectRootPath(projectRootPath, for: conversation)
-        }
-
-        if let workspaceToolsEnabled = Self.loadUITestBool(Self.uiTestWorkspaceToolsEnabledKey) {
-            conversationStore.setWorkspaceToolsEnabled(workspaceToolsEnabled, for: conversation)
-        }
-
-        if let workspaceMutatingToolsEnabled = Self.loadUITestBool(Self.uiTestWorkspaceMutatingToolsEnabledKey) {
-            conversationStore.setWorkspaceMutatingToolsEnabled(workspaceMutatingToolsEnabled, for: conversation)
-        }
-    }
-
-    static func loadUITestProjectRootPath() -> String? {
-        guard CommandLine.arguments.contains("--uitesting") else { return nil }
-        guard let path = ProcessInfo.processInfo.environment[uiTestProjectRootPathKey] else {
-            return nil
-        }
-
-        let trimmed = path.trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.isEmpty ? nil : trimmed
-    }
-
-    static func loadUITestBool(_ key: String) -> Bool? {
-        guard CommandLine.arguments.contains("--uitesting") else { return nil }
-        guard let value = ProcessInfo.processInfo.environment[key] else { return nil }
-
-        switch value.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
-        case "1", "true", "yes", "on":
-            return true
-        case "0", "false", "no", "off":
-            return false
-        default:
-            return nil
-        }
-    }
-
-    func saveConfiguredMCPServers() {
-        if let data = try? JSONEncoder().encode(configuredMCPServers) {
-            UserDefaults.standard.set(data, forKey: Self.configuredMCPServersKey)
-        }
-    }
-
-    static func loadConfiguredMCPServers() -> [MCPServerConfig] {
-        guard
-            let data = UserDefaults.standard.data(forKey: configuredMCPServersKey),
-            let servers = try? JSONDecoder().decode([MCPServerConfig].self, from: data) else
-        {
-            return []
-        }
-        return servers
-    }
-}
-
-// MARK: - Model List Response (local decode type)
-
-private struct ModelListResponse: Decodable {
-    let data: [ModelInfo]
-}
-
-// MARK: - Conversation Helpers
-
-extension AppState {
-    func renameConversation(_ conversation: ConversationRecord, to title: String) {
-        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
-        conversationStore.setTitle(trimmed, for: conversation)
-    }
-
-    func newConversation() {
-        if let reusable = draftConversation() {
-            currentConversationID = reusable.id
-            chatViewModel.clearConversation()
-            applyPersistedChatParameters(from: reusable)
-            return
-        }
-
-        chatViewModel.clearConversation()
-        let conv = conversationStore.createConversation(selectedModel: chatViewModel.selectedModel)
-        currentConversationID = conv.id
-        applyPersistedChatParameters(from: conv)
-    }
-
-    private func draftConversation() -> ConversationRecord? {
-        conversationStore.conversations.first {
-            $0.title == "New Conversation" && $0.messages.isEmpty
-        }
-    }
-
-    var currentConversation: ConversationRecord? {
-        guard let id = currentConversationID else { return nil }
-        return conversationStore.conversations.first(where: { $0.id == id })
     }
 }

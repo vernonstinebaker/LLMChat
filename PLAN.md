@@ -53,7 +53,7 @@ Liquid Glass design system).
 | 25 | Design tokens + Liquid Glass polish | done | 8303d1c |
 | 26 | Auto-compaction of long conversations | done | 47129dc |
 | 27 | Settings window shell (Dashboard/Providers/MCP/Insights/General) + slim inspector, remove Trace | done | 24f3ecd |
-| 28 | Multi-provider registry (unlimited profiles) + migration + Settings Providers UI | pending | — |
+| 28 | Multi-provider registry (unlimited profiles) + migration + Settings Providers UI | done | 41eaa7e |
 | 29 | Providers → Models drill-down in Settings | pending | — |
 | 30 | PiChat-style model selector bar + selection sheet | pending | — |
 | 31 | Composer polish: PiChat send button + icon centering | pending | — |
@@ -703,22 +703,22 @@ Codex (`~/.codex/skills/`); OpenCode already discovers them via `~/.agents/skill
 **Borrow source:** LLMServerPlus `RemoteProviderConfig` + `ProviderFormSheet`.
 
 ### Goal
-- [ ] Unlimited named provider profiles (`ProviderProfile`: id, name, type
+- [x] Unlimited named provider profiles (`ProviderProfile`: id, name, type
       openAICompatible/anthropic/gemini, baseURL, apiKey, enabled) persisted in UserDefaults JSON.
-- [ ] Migration: existing single connection config + Anthropic/Gemini keys become seeded profiles.
-- [ ] Providers settings UI: card list (name, type badge, health dot, edit/delete) + add/edit
+- [x] Migration: existing single connection config + Anthropic/Gemini keys become seeded profiles.
+- [x] Providers settings UI: card list (name, type badge, health dot, edit/delete) + add/edit
       sheet (LLMServerPlus form shape, inline validation, secure key field).
-- [ ] Active provider selectable per conversation; `makeBaseProvider` builds from the active
+- [x] Active provider selectable per conversation; `makeBaseProvider` builds from the active
       profile; model catalog refresh + auto-correct operate across enabled profiles.
-- [ ] Composer model selector aggregates models across enabled profiles.
+- [x] Composer model selector aggregates models across enabled profiles.
 
 ### Read first
-- [ ] `LLMServerPlus/Sources/LLMServerModels/RemoteProviderConfig.swift`,
+- [x] `LLMServerPlus/Sources/LLMServerModels/RemoteProviderConfig.swift`,
       `Sources/LLMServerUI/ProviderFormSheet.swift` (reference only)
 
 ### Tests to add first
-- [ ] `ProviderProfileTests`: Codable round-trip; migration from legacy config seeds profiles.
-- [ ] `AppState` tests: active profile drives `makeBaseProvider`; auto-correct respects profiles.
+- [x] `ProviderProfileTests`: Codable round-trip; migration from legacy config seeds profiles.
+- [x] `AppState` tests: active profile drives `makeBaseProvider`; auto-correct respects profiles.
 
 **Commit:** `phase 28: multi-provider registry with settings UI`
 

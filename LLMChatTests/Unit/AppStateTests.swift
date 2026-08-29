@@ -11,6 +11,9 @@ final class AppStateTests: XCTestCase {
         super.setUp()
         UserDefaults.standard.removeObject(forKey: configKey)
         UserDefaults.standard.removeObject(forKey: mcpServersKey)
+        UserDefaults.standard.removeObject(forKey: ProviderProfileStore.profilesKey)
+        UserDefaults.standard.removeObject(forKey: ProviderProfileStore.activeProfileKey)
+        UserDefaults.standard.removeObject(forKey: ProviderProfileStore.migratedKey)
 
         #if os(iOS)
         let keychain = KeychainStore()

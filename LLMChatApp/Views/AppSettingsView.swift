@@ -67,7 +67,7 @@
                     SettingsSectionHeader(section: selection)
                     switch selection {
                     case .dashboard: DashboardSettingsView()
-                    case .providers: SettingsView()
+                    case .providers: ProvidersSettingsView()
                     case .mcp: MCPSettingsView(storesGlobally: true)
                     case .insights: UsageView()
                     case .prompts: PromptLibraryView()
@@ -164,7 +164,7 @@
                     value: "\(appState.availableModels.count)",
                     systemImage: "cpu",
                     tint: .orange,
-                    health: anthropicHealth
+                    health: activeProfileHealth
                 )
                 DashboardStatCard(
                     title: "Conversations",
@@ -176,8 +176,8 @@
             }
         }
 
-        private var anthropicHealth: Bool? {
-            appState.modelCatalogState.health[.anthropic]
+        private var activeProfileHealth: Bool? {
+            appState.providerHealthForActiveProfile
         }
     }
 

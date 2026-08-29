@@ -471,6 +471,9 @@ final class AgentRuntimeIntegrationTests: XCTestCase {
     private func clearPersistentState() {
         UserDefaults.standard.removeObject(forKey: configKey)
         UserDefaults.standard.removeObject(forKey: mcpServersKey)
+        UserDefaults.standard.removeObject(forKey: ProviderProfileStore.profilesKey)
+        UserDefaults.standard.removeObject(forKey: ProviderProfileStore.activeProfileKey)
+        UserDefaults.standard.removeObject(forKey: ProviderProfileStore.migratedKey)
 
         // Keychain reads require authentication UI (userPresence vault); only
         // the iOS test host can exercise them headlessly.
