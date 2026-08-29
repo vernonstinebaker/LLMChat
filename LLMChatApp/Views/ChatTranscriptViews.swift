@@ -39,7 +39,7 @@ struct ToolCallTranscriptRow: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
-        .background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 10))
+        .background(.quaternary.opacity(0.5), in: .rect(cornerRadius: DesignTokens.CornerRadius.chip))
         .accessibilityElement(children: .contain)
     }
 }
@@ -86,7 +86,7 @@ struct ToolResultTranscriptBubble: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
-        .background(.regularMaterial.opacity(0.5), in: .rect(cornerRadius: 16))
+        .background(.regularMaterial.opacity(0.5), in: .rect(cornerRadius: DesignTokens.CornerRadius.bubble))
         .accessibilityElement(children: .contain)
     }
 }
@@ -149,7 +149,7 @@ struct ThinkingBubble: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
-        .background(.regularMaterial.opacity(0.5), in: .rect(cornerRadius: 16))
+        .background(.regularMaterial.opacity(0.5), in: .rect(cornerRadius: DesignTokens.CornerRadius.bubble))
         .accessibilityIdentifier("chat.thinkingBubble")
     }
 }

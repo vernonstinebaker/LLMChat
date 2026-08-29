@@ -13,7 +13,7 @@ struct StreamingBubble: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
-            .background(.regularMaterial, in: .rect(cornerRadius: 16))
+            .background(.regularMaterial, in: .rect(cornerRadius: DesignTokens.CornerRadius.bubble))
             .foregroundStyle(.primary)
             .accessibilityIdentifier("chat.streamingBubble")
     }
@@ -62,7 +62,7 @@ struct LiveStructuredBubble: View {
                         .foregroundStyle(.primary)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 10)
-                        .background(.regularMaterial, in: .rect(cornerRadius: 16))
+                        .background(.regularMaterial, in: .rect(cornerRadius: DesignTokens.CornerRadius.bubble))
                 }
             }
             .animation(.easeOut(duration: 0.2), value: responseHasStarted)
@@ -93,11 +93,11 @@ struct LiveThinkingBubble: View {
                 .textSelection(.enabled)
                 .padding(8)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(.ultraThinMaterial, in: .rect(cornerRadius: 8))
+                .background(.ultraThinMaterial, in: .rect(cornerRadius: DesignTokens.CornerRadius.chip))
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
-        .background(.regularMaterial.opacity(0.5), in: .rect(cornerRadius: 16))
+        .background(.regularMaterial.opacity(0.5), in: .rect(cornerRadius: DesignTokens.CornerRadius.bubble))
     }
 }
 
@@ -135,7 +135,7 @@ struct LiveToolCallBubble: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
-        .background(.regularMaterial.opacity(0.5), in: .rect(cornerRadius: 16))
+        .background(.regularMaterial.opacity(0.5), in: .rect(cornerRadius: DesignTokens.CornerRadius.bubble))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Executing")
         .accessibilityIdentifier("chat.liveToolBubble")
@@ -193,7 +193,7 @@ struct FinalMessageBubble: View {
                         }
                         .padding(.horizontal, 14)
                         .padding(.vertical, 10)
-                        .background(.regularMaterial, in: .rect(cornerRadius: 16))
+                        .background(.regularMaterial, in: .rect(cornerRadius: DesignTokens.CornerRadius.bubble))
                         .foregroundStyle(.primary)
                     }
                 } else if message.role == "tool" {
@@ -210,7 +210,7 @@ struct FinalMessageBubble: View {
                     }
                     .padding(.horizontal, 14)
                     .padding(.vertical, 10)
-                    .background(Color.accentColor, in: .rect(cornerRadius: 16))
+                    .background(Color.accentColor, in: .rect(cornerRadius: DesignTokens.CornerRadius.bubble))
                     .foregroundStyle(.white)
                 }
             }

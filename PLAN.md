@@ -50,7 +50,7 @@ Liquid Glass design system).
 | 22 | Approval gate for mutating workspace tools | done | ffe9d9f |
 | 23 | Model catalog refresh + provider health + startup auto-correct | done | 40ba773 |
 | 24 | macOS keyboard shortcuts | done | f1b33ed |
-| 25 | Design tokens + Liquid Glass polish | pending | — |
+| 25 | Design tokens + Liquid Glass polish | done | 8303d1c |
 | 26 | Auto-compaction of long conversations | pending | — |
 
 ## Global execution rules
@@ -612,28 +612,28 @@ Codex (`~/.codex/skills/`); OpenCode already discovers them via `~/.agents/skill
 **Borrow source:** ZeroControl `DesignTokens.swift` / `SharedComponents.swift` (GlassCard, StatusBadge, CopyButton); Apple Liquid Glass documentation.
 
 ### Goal
-- [ ] Unify visual language via a `DesignTokens` namespace (corner radii, spacing, font sizes)
+- [x] Unify visual language via a `DesignTokens` namespace (corner radii, spacing, font sizes)
       and shared components, and adopt proper **Liquid Glass** treatment per Apple's current
       guidance — system materials and glass effects, not hand-rolled opacity stacks.
 
 ### Read first
-- [ ] `~/Desktop/Adopting Liquid Glass.pdf` and `~/Desktop/Landmarks: Building an app with Liquid Glass.pdf`
-- [ ] ZeroControl design system files
-- [ ] `swiftui-whats-new-27` toolbar reference (`toolbarMinimizeBehavior`, `topBarPinnedTrailing`, `contentMarginsRemoved`)
-- [ ] All LLMChat view files (inventory magic constants and current material usage)
+- [x] `~/Desktop/Adopting Liquid Glass.pdf` and `~/Desktop/Landmarks: Building an app with Liquid Glass.pdf`
+- [x] ZeroControl design system files
+- [x] `swiftui-whats-new-27` toolbar reference (`toolbarMinimizeBehavior`, `topBarPinnedTrailing`, `contentMarginsRemoved`)
+- [x] All LLMChat view files (inventory magic constants and current material usage)
 
 ### Tests to add first
-- [ ] Existing UI tests must stay green (refactor phase); add token-value unit assertions only where a component standardizes (e.g., card modifier).
+- [x] Existing UI tests must stay green (refactor phase); add token-value unit assertions only where a component standardizes (e.g., card modifier).
 
 ### Implementation steps
-- [ ] Introduce tokens; migrate chat bubbles, composer, cards, sheets; keep macOS/iOS idioms.
-- [ ] Apply Liquid Glass to toolbars, composer surface, sidebar, and inspector panes using
+- [x] Introduce tokens; migrate chat bubbles, composer, cards, sheets; keep macOS/iOS idioms.
+- [x] Apply Liquid Glass to toolbars, composer surface, sidebar, and inspector panes using
       system materials/effects and SDK 27 toolbar behaviors (minimize-on-scroll for the chat bar)
       rather than custom `.opacity` layering.
-- [ ] Visual self-review on both platforms before committing; no behavior changes.
+- [x] Visual self-review on both platforms before committing; no behavior changes.
 
 ### Done when
-- [ ] No stray magic spacing/radius constants in chat surfaces; Liquid Glass reads as native on
+- [x] No stray magic spacing/radius constants in chat surfaces; Liquid Glass reads as native on
       both platforms; all UI tests green.
 
 **Commit:** `phase 25: adopt design tokens and Liquid Glass across chat UI`

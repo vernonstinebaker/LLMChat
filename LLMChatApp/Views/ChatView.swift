@@ -409,9 +409,9 @@ struct ChatView: View {
                 MacComposerFooterRow(appState: appState, viewModel: viewModel)
             #endif
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, DesignTokens.Spacing.lg)
         .padding(.top, 10)
-        .padding(.bottom, 14)
+        .padding(.bottom, DesignTokens.Spacing.md)
         .frame(maxWidth: 1080)
         .frame(maxWidth: .infinity)
         .background {
