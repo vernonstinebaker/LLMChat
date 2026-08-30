@@ -67,7 +67,7 @@ Liquid Glass design system).
 | 43 | Remove redundant Done button from Models page | done | 532db1f |
 | 45 | Sidebar selection correctness, edge-to-edge highlight | done | 8acd27d |
 | 42b | Grouped, scrollable MCP tool disclosure | done | 6b6ece5 |
-| 46 | Fix sidebar selection mis-targeting (updatedAt churn) | done | 2d282f9 |
+| 46 | Fix sidebar selection mis-targeting (updatedAt churn) | done | fbaa68b |
 | 44 | Sidebar active row cleanup: full-cell shade, no dot | done | b8b9035 |
 | 34 | MCP servers panel in providers style | done | 6e62e7f |
 | 38 | Settings popover from sidebar gear, toolbar cleanup | done | db47680 |
