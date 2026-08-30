@@ -61,7 +61,7 @@ Liquid Glass design system).
 | 36 | Settings style parity with LLMServerPlus — reorder, swipe, insights, forms | done | 33fd5d8 |
 | 37 | Settings screens rebuilt on ported LLMServerPlus components | done | aeb9920 |
 | 39 | Full-window settings navigation with back item (ZCode pattern) | done | a61e871 |
-| 40 | Prompt Library flow aligned with Providers/MCP | done | fe77d03 |
+| 40 | Prompt Library flow aligned with Providers/MCP | done | 333e1ca |
 | 34 | MCP servers panel in providers style | done | 6e62e7f |
 | 38 | Settings popover from sidebar gear, toolbar cleanup | done | db47680 |
 | 32 | LLMServerPlus-faithful settings details, models fetch fix, clickable dashboard | done | 1d71e7d |
