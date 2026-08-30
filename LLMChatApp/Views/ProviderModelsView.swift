@@ -52,21 +52,16 @@ struct ProviderModelsView: View {
         #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
         #endif
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
-                }
-            }
         #if os(macOS)
-            .onExitCommand { dismiss() }
+        .onExitCommand { dismiss() }
         #endif
-            .searchable(
-                text: $searchText,
-                placement: .toolbar,
-                prompt: "Search models..."
-            )
-            .task { await load() }
-            .refreshable { await load() }
+        .searchable(
+            text: $searchText,
+            placement: .toolbar,
+            prompt: "Search models..."
+        )
+        .task { await load() }
+        .refreshable { await load() }
     }
 
     @State private var groupExpanded = true
