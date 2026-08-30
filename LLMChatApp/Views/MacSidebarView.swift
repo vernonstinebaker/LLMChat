@@ -51,7 +51,11 @@
                             )
                             .tag(conv.id)
                             .listRowInsets(EdgeInsets(top: 4, leading: 8, bottom: 4, trailing: 8))
-                            .listRowBackground(Color.clear)
+                            .listRowBackground(
+                                selectedConversationID == conv.id
+                                    ? Color.accentColor.opacity(0.12)
+                                    : Color.clear
+                            )
                             .contextMenu {
                                 Button {
                                     beginRename(conv)
@@ -316,10 +320,6 @@
                     }
 
                     Spacer(minLength: 0)
-
-                    Circle()
-                        .fill(isSelected ? Color.accentColor : Color.clear)
-                        .frame(width: 7, height: 7)
                 }
 
                 HStack(spacing: 6) {
@@ -343,10 +343,6 @@
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 8)
-            .background(
-                isSelected ? Color.accentColor.opacity(0.10) : Color.clear,
-                in: RoundedRectangle(cornerRadius: 12, style: .continuous)
-            )
         }
 
         private func shortModelName(_ id: String) -> String {

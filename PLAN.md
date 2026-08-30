@@ -66,6 +66,7 @@ Liquid Glass design system).
 | 41 | MCP tool discovery + disclosure in settings | done | a291f8a |
 | 43 | Remove redundant Done button from Models page | done | 532db1f |
 | 42b | Grouped, scrollable MCP tool disclosure | done | 6b6ece5 |
+| 44 | Sidebar active row cleanup: full-cell shade, no dot | done | a3153ac |
 | 34 | MCP servers panel in providers style | done | 6e62e7f |
 | 38 | Settings popover from sidebar gear, toolbar cleanup | done | db47680 |
 | 32 | LLMServerPlus-faithful settings details, models fetch fix, clickable dashboard | done | 1d71e7d |
@@ -990,6 +991,16 @@ Codex (`~/.codex/skills/`); OpenCode already discovers them via `~/.agents/skill
 - New pure helper `MCPToolGrouper` (Kit) + 4 unit tests.
 
 **Commit:** `phase 42b: grouped scrollable MCP tool disclosure`
+
+
+## Phase 44: Sidebar Active-Conversation Row Cleanup
+
+- Removed the blue active-conversation dot from sidebar rows.
+- Removed the inset rounded custom highlight (source of the dual-shading artifact with the List's
+  own selection painting) — the **entire cell** now shades uniformly via `listRowBackground` for
+  the selected conversation.
+
+**Commit:** `phase 44: sidebar active row cleanup — full-cell shade, no dot`
 
 
 ## Backlog (not phased — promote when justified)
