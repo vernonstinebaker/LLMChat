@@ -979,6 +979,18 @@ Codex (`~/.codex/skills/`); OpenCode already discovers them via `~/.agents/skill
 **Commit:** `phase 43: remove redundant done button from models page`
 
 
+## Phase 42b: Grouped, Scrollable MCP Tool Disclosure
+
+- Expanded MCP tool lists are **grouped by the proxied source server** implied by the tool-name
+  prefix (`mempalace_*` → mempalace, `webdav_*` → webdav, `imcp_*` → imcp, …), each group with an
+  uppercase tracked label and its tools sorted alphabetically.
+- The disclosure list is independently **scrollable** (max height 280) instead of flowing into the
+  page, so expanding a large aggregate server no longer pushes the rest of the settings view away.
+- New pure helper `MCPToolGrouper` (Kit) + 4 unit tests.
+
+**Commit:** `phase 42b: grouped scrollable MCP tool disclosure`
+
+
 ## Backlog (not phased — promote when justified)
 
 - Voice input (Speech framework) and TTS playback

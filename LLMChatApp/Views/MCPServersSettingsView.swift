@@ -208,30 +208,40 @@ private struct MCPServerSettingsCard: View {
 
         if expanded, let tools, !tools.isEmpty {
             Divider().opacity(0.4).padding(.leading, 30)
-            VStack(alignment: .leading, spacing: 0) {
-                ForEach(tools) { tool in
-                    HStack(spacing: 8) {
-                        Image(systemName: "wrench")
-                            .font(.system(size: 10))
-                            .foregroundStyle(.secondary)
-                            .frame(width: 16)
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(tool.name)
-                                .font(.system(size: 11, weight: .medium, design: .monospaced))
-                            if !tool.description.isEmpty {
-                                Text(tool.description)
-                                    .font(.system(size: 10))
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(1)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                    ForEach(MCPToolGrouper.group(tools)) { group in
+                        VStack(alignment: .leading, spacing: 0) {
+                            SettingsSectionLabel(title: group.prefix)
+                                .padding(.horizontal, 10)
+                                .padding(.top, 6)
+                            ForEach(group.tools) { tool in
+                                HStack(spacing: 8) {
+                                    Image(systemName: "wrench")
+                                        .font(.system(size: 10))
+                                        .foregroundStyle(.secondary)
+                                        .frame(width: 16)
+                                    VStack(alignment: .leading, spacing: 1) {
+                                        Text(tool.name)
+                                            .font(.system(size: 11, weight: .medium, design: .monospaced))
+                                        if !tool.description.isEmpty {
+                                            Text(tool.description)
+                                                .font(.system(size: 10))
+                                                .foregroundStyle(.secondary)
+                                                .lineLimit(1)
+                                        }
+                                    }
+                                    Spacer(minLength: 0)
+                                }
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 5)
                             }
                         }
-                        Spacer(minLength: 0)
                     }
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    Divider().opacity(0.3).padding(.leading, 34)
                 }
+                .padding(.bottom, 8)
             }
+            .frame(maxHeight: 280)
         }
     }
 }
