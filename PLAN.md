@@ -64,7 +64,7 @@ Liquid Glass design system).
 | 42 | Per-conversation provider routing (fixes cross-provider mis-routing) | done | 3437bf5 |
 | 40 | Prompt Library flow aligned with Providers/MCP | done | 333e1ca |
 | 41 | MCP tool discovery + disclosure in settings | done | a291f8a |
-| 43 | Remove redundant Done button from Models page | done | e952539 |
+| 43 | Remove redundant Done button from Models page | done | 532db1f |
 | 34 | MCP servers panel in providers style | done | 6e62e7f |
 | 38 | Settings popover from sidebar gear, toolbar cleanup | done | db47680 |
 | 32 | LLMServerPlus-faithful settings details, models fetch fix, clickable dashboard | done | 1d71e7d |
