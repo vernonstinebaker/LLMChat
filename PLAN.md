@@ -60,7 +60,7 @@ Liquid Glass design system).
 | 33 | Models drill-down as navigation push (Done + Escape) | done | 2e31282 |
 | 34 | MCP servers panel in providers style | done | 6e62e7f |
 | 32 | LLMServerPlus-faithful settings details, models fetch fix, clickable dashboard | done | 1d71e7d |
-| 35 | UI feedback fixes: copy superscript, Tools capsule, providers push + swipe, form restyle | done | 196d97e |
+| 35 | UI feedback fixes: copy superscript, Tools capsule, providers push + swipe, form restyle | done | 3d8d350 |
 
 ## Global execution rules
 
