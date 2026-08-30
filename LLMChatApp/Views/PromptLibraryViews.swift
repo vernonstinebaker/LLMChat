@@ -52,123 +52,233 @@ struct TemplateFillSheet: View {
     }
 }
 
-// MARK: - Prompt Library Manager
+// MARK: - Prompt Library Manager (Providers/MCP conventions)
 
-/// Settings surface for creating, editing, and deleting prompt templates.
+/// Settings surface for creating, editing, and deleting prompt templates:
+/// Add button opens a form sheet; cards support edit and delete.
 struct PromptLibraryView: View {
     @Environment(AppState.self) private var appState
-    @State private var newName = ""
-    @State private var newBody = ""
+
     @State private var editingTemplate: PromptTemplateRecord?
-    @State private var editName = ""
-    @State private var editBody = ""
+    @State private var isNewTemplate = false
+    @State private var confirmDeleteID: UUID?
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                newTemplateSection
-                savedTemplatesSection
+        VStack(alignment: .leading, spacing: 20) {
+            SettingsSubsection(label: "Configured") {
+                VStack(alignment: .leading, spacing: 0) {
+                    if appState.promptTemplateStore.templates.isEmpty {
+                        SettingsEmptyState(
+                            title: "No templates configured",
+                            subtitle: "Add reusable prompt templates with {{placeholder}} fill-ins.",
+                            systemImage: "text.book.closed"
+                        )
+                    } else {
+                        ForEach(appState.promptTemplateStore.templates) { template in
+                            PromptTemplateSettingsCard(
+                                template: template,
+                                onEdit: {
+                                    editingTemplate = template
+                                    isNewTemplate = false
+                                },
+                                onDelete: { confirmDeleteID = template.id }
+                            )
+                        }
+                    }
+                    HStack {
+                        Button {
+                            isNewTemplate = true
+                            editingTemplate = PromptTemplateRecord(name: "", body: "")
+                        } label: {
+                            Label("Add Template", systemImage: "plus")
+                        }
+                        .buttonStyle(SettingsButtonStyle(isPrimary: true))
+                        .accessibilityIdentifier("prompt.add")
+                        Spacer()
+                    }
+                    .padding(.top, 10)
+                }
             }
-            .padding(18)
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .sheet(item: $editingTemplate) { template in
-            NavigationStack {
-                Form {
-                    TextField("Name", text: $editName)
-                    TextField("Body", text: $editBody, axis: .vertical)
-                        .lineLimit(4 ... 10)
-                }
-                .navigationTitle("Edit Template")
-                #if os(iOS)
-                    .navigationBarTitleDisplayMode(.inline)
-                #endif
-                    .toolbar {
-                        ToolbarItem(placement: .cancellationAction) {
-                            Button("Cancel") { editingTemplate = nil }
-                        }
-                        ToolbarItem(placement: .confirmationAction) {
-                            Button("Save") {
-                                let name = editName.trimmingCharacters(in: .whitespaces)
-                                let body = editBody.trimmingCharacters(in: .whitespacesAndNewlines)
-                                guard !name.isEmpty, !body.isEmpty else { return }
-                                appState.promptTemplateStore.update(template, name: name, body: body)
-                                editingTemplate = nil
-                            }
-                        }
-                    }
-            }
-            .frame(minWidth: 340, minHeight: 220)
-        }
-    }
-
-    // MARK: - Sections
-
-    private var newTemplateSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            SettingsSectionLabel(title: "New Template")
-            VStack(alignment: .leading, spacing: 10) {
-                TextField("Name", text: $newName)
-                    .accessibilityIdentifier("prompt.newName")
-                TextField("Prompt body — use {{placeholders}} for fill-ins", text: $newBody, axis: .vertical)
-                    .lineLimit(3 ... 8)
-                    .accessibilityIdentifier("prompt.newBody")
-                Button("Add Template") {
-                    let name = newName.trimmingCharacters(in: .whitespaces)
-                    let body = newBody.trimmingCharacters(in: .whitespacesAndNewlines)
-                    guard !name.isEmpty, !body.isEmpty else { return }
+            PromptTemplateFormSheet(
+                initial: template,
+                isNew: isNewTemplate
+            ) { name, body in
+                if isNewTemplate {
                     appState.promptTemplateStore.add(name: name, body: body)
-                    newName = ""
-                    newBody = ""
+                } else if let existing = appState.promptTemplateStore.templates.first(where: { $0.id == template.id }) {
+                    appState.promptTemplateStore.update(existing, name: name, body: body)
                 }
-                .disabled(newName.trimmingCharacters(in: .whitespaces).isEmpty
-                    || newBody.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                .accessibilityIdentifier("prompt.add")
             }
-            .padding(12)
-            .glassSurface()
         }
-        .padding(.bottom, 8)
-    }
-
-    private var savedTemplatesSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            SettingsSectionLabel(title: "Saved Templates")
-            if appState.promptTemplateStore.templates.isEmpty {
-                Text("No templates yet.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            } else {
-                VStack(spacing: 0) {
-                    ForEach(appState.promptTemplateStore.templates) { template in
-                        Button {
-                            editName = template.name
-                            editBody = template.body
-                            editingTemplate = template
-                        } label: {
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(template.name)
-                                    .font(.subheadline)
-                                Text(PromptTemplateEngine.parsePlaceholders(template.body).map { "{{\($0)}}" }
-                                    .joined(separator: " "))
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 8)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        if template.id != appState.promptTemplateStore.templates.last?.id {
-                            Divider().padding(.leading, 12)
-                        }
+        .confirmationDialog(
+            "Delete template?",
+            isPresented: Binding(
+                get: { confirmDeleteID != nil },
+                set: {
+                    if !$0 {
+                        confirmDeleteID = nil
                     }
                 }
-                .glassSurface()
+            ),
+            titleVisibility: .visible
+        ) {
+            Button("Delete", role: .destructive) {
+                if
+                    let id = confirmDeleteID,
+                    let template = appState.promptTemplateStore.templates.first(where: { $0.id == id })
+                {
+                    appState.promptTemplateStore.delete(template)
+                }
+                confirmDeleteID = nil
             }
+            Button("Cancel", role: .cancel) { confirmDeleteID = nil }
         }
-        .padding(.bottom, 8)
+    }
+}
+
+// MARK: - Template Card
+
+private struct PromptTemplateSettingsCard: View {
+    let template: PromptTemplateRecord
+    let onEdit: () -> Void
+    let onDelete: () -> Void
+
+    private var placeholderSummary: String? {
+        let placeholders = PromptTemplateEngine.parsePlaceholders(template.body)
+        guard !placeholders.isEmpty else { return nil }
+        return placeholders.map { "{{\($0)}}" }.joined(separator: " ")
+    }
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "text.book.closed")
+                .font(.system(size: 13))
+                .foregroundStyle(Color.accentColor)
+                .frame(width: 20, alignment: .center)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(template.name)
+                    .font(.system(size: 13, weight: .semibold, design: .rounded))
+                if let placeholderSummary {
+                    Text(placeholderSummary)
+                        .font(.system(size: 11, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Spacer(minLength: 8)
+
+            Button {
+                onEdit()
+            } label: {
+                Image(systemName: "pencil")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 28, height: 28)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("Edit")
+
+            Button {
+                onDelete()
+            } label: {
+                Image(systemName: "trash")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 28, height: 28)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("Remove")
+        }
+        .padding(.vertical, 9)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+// MARK: - Template Form Sheet (LLMServerPlus form conventions)
+
+struct PromptTemplateFormSheet: View {
+    let initial: PromptTemplateRecord
+    let isNew: Bool
+    let onSave: (String, String) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = ""
+    @State private var body_ = ""
+    @State private var loaded = false
+
+    private var isValid: Bool {
+        !name.trimmingCharacters(in: .whitespaces).isEmpty
+            && !body_.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    var body: some View {
+        NavigationStack {
+            VStack(alignment: .leading, spacing: 0) {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 18) {
+                        SettingsField(label: "Name") {
+                            StyledSettingsTextField(text: $name, placeholder: "My Template")
+                                .accessibilityIdentifier("prompt.form.name")
+                        }
+
+                        SettingsField(
+                            label: "Body",
+                            hint: "Use {{placeholder}} slots for fill-ins."
+                        ) {
+                            TextField("", text: $body_, axis: .vertical)
+                                .textFieldStyle(.plain)
+                                .font(.system(size: 13))
+                                .lineLimit(6 ... 12)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 11)
+                                .background {
+                                    InputSurface(cornerRadius: 12)
+                                }
+                                .accessibilityIdentifier("prompt.form.body")
+                        }
+                    }
+                    .padding(20)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+
+                Divider()
+                HStack {
+                    Spacer()
+                    Button("Cancel") { dismiss() }
+                        .keyboardShortcut(.cancelAction)
+                    Button("Save") {
+                        dismiss()
+                        onSave(
+                            name.trimmingCharacters(in: .whitespaces),
+                            body_.trimmingCharacters(in: .whitespacesAndNewlines)
+                        )
+                    }
+                    .keyboardShortcut(.defaultAction)
+                    .buttonStyle(SettingsButtonStyle(isPrimary: true))
+                    .disabled(!isValid)
+                    .accessibilityIdentifier("prompt.form.save")
+                }
+                .padding(.horizontal, 20)
+                .padding(.vertical, 14)
+            }
+            .navigationTitle(isNew ? "Add Template" : "Edit Template")
+            #if os(iOS)
+                .navigationBarTitleDisplayMode(.inline)
+            #endif
+                .frame(minWidth: 480, minHeight: 380)
+                .onAppear {
+                    guard !loaded else { return }
+                    loaded = true
+                    name = initial.name
+                    body_ = initial.body
+                }
+        }
     }
 }
 

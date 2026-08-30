@@ -61,6 +61,7 @@ Liquid Glass design system).
 | 36 | Settings style parity with LLMServerPlus — reorder, swipe, insights, forms | done | 33fd5d8 |
 | 37 | Settings screens rebuilt on ported LLMServerPlus components | done | aeb9920 |
 | 39 | Full-window settings navigation with back item (ZCode pattern) | done | a61e871 |
+| 40 | Prompt Library flow aligned with Providers/MCP | done | fe77d03 |
 | 34 | MCP servers panel in providers style | done | 6e62e7f |
 | 38 | Settings popover from sidebar gear, toolbar cleanup | done | db47680 |
 | 32 | LLMServerPlus-faithful settings details, models fetch fix, clickable dashboard | done | 1d71e7d |
@@ -922,6 +923,19 @@ Codex (`~/.codex/skills/`); OpenCode already discovers them via `~/.agents/skill
   between chat and settings views with animation.
 
 **Commit:** `phase 39: full-window settings navigation with back item`
+
+
+## Phase 40: Prompt Library Flow Aligned with Providers/MCP
+
+- Replaced the always-visible inline add form with the Providers/MCP flow: primary-styled
+  "Add Template" button opens a form sheet; clicking a card opens the same sheet prefilled for
+  editing; trash button deletes.
+- Form sheet uses the shared conventions: `SettingsField` + `StyledSettingsTextField` +
+  InputSurface body editor with `{{placeholder}}` hint, Cancel/Save bottom bar, validation.
+- Cards use the MCP card layout: text.book.closed icon, rounded semibold name, monospaced
+  `{{placeholder}}` summary caption, pencil/trash buttons.
+
+**Commit:** `phase 40: prompt library flow aligned with providers/MCP`
 
 
 ## Backlog (not phased — promote when justified)
