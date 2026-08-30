@@ -60,6 +60,7 @@ Liquid Glass design system).
 | 33 | Models drill-down as navigation push (Done + Escape) | done | 2e31282 |
 | 36 | Settings style parity with LLMServerPlus — reorder, swipe, insights, forms | done | 33fd5d8 |
 | 37 | Settings screens rebuilt on ported LLMServerPlus components | done | aeb9920 |
+| 39 | Full-window settings navigation with back item (ZCode pattern) | done | 8e109cb |
 | 34 | MCP servers panel in providers style | done | 6e62e7f |
 | 38 | Settings popover from sidebar gear, toolbar cleanup | done | db47680 |
 | 32 | LLMServerPlus-faithful settings details, models fetch fix, clickable dashboard | done | 1d71e7d |
@@ -908,6 +909,19 @@ Codex (`~/.codex/skills/`); OpenCode already discovers them via `~/.agents/skill
   (shortcut preserved, now on the sidebar button).
 
 **Commit:** `phase 38: settings popover from sidebar gear, toolbar cleanup`
+
+
+## Phase 39: Full-Window Settings Navigation (ZCode pattern)
+
+- Settings now replaces the entire main window content when opened (gear in sidebar bottom-left):
+  full-window settings shell with sidebar + detail, per ZCode/LLMServerPlus pattern.
+- "Back to Chat" navigation item at the top of the settings sidebar (Escape also returns);
+  gear button in the toolbar area toggles back.
+- Child-window `SettingsWindowController` removed (superseded by full-window navigation).
+- AppSettingsView gained `onClose` closure; ContentView holds `showSettings` state and swaps
+  between chat and settings views with animation.
+
+**Commit:** `phase 39: full-window settings navigation with back item`
 
 
 ## Backlog (not phased — promote when justified)

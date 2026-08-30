@@ -70,13 +70,23 @@ struct ContentView: View {
 
         @State private var showModelPicker = false
         @State private var showInspector = false
+        @State private var showSettings = false
 
         var body: some View {
             @Bindable var vm = appState.chatViewModel
 
+            if showSettings {
+                AppSettingsView(onClose: { withAnimation(.easeOut(duration: 0.2)) { showSettings = false } })
+            } else {
+                mainContent
+            }
+        }
+
+        private var mainContent: some View {
             NavigationSplitView {
                 MacSidebarView(
-                    onNewConversation: { appState.newConversation() }
+                    onNewConversation: { appState.newConversation() },
+                    onSettings: { withAnimation(.easeOut(duration: 0.2)) { showSettings = true } }
                 )
                 .navigationSplitViewColumnWidth(min: 250, ideal: 300, max: 360)
             } detail: {

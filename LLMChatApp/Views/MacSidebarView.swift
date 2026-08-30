@@ -13,6 +13,7 @@
         @State private var renamingConversation: ConversationRecord?
         @State private var renameText = ""
         let onNewConversation: () -> Void
+        let onSettings: () -> Void
 
         private var filteredConversations: [ConversationRecord] {
             appState.conversationStore.search(query: searchText)
@@ -88,11 +89,6 @@
                     .padding(.vertical, 8)
             }
             .background(.bar)
-            .popover(isPresented: $showSettings, arrowEdge: .bottom) {
-                AppSettingsView()
-                    .environment(appState)
-                    .frame(width: 760, height: 600)
-            }
             .searchable(
                 text: $searchText,
                 placement: .sidebar,
@@ -164,7 +160,6 @@
         }
 
         @State private var exportTarget: ConversationRecord?
-        @State private var showSettings = false
         @State private var exportKind: ConversationTransferKind = .markdown
         @State private var showImporter = false
 
@@ -192,19 +187,13 @@
         private var settingsGear: some View {
             HStack {
                 Button {
-                    showSettings.toggle()
+                    onSettings()
                 } label: {
                     Image(systemName: "gearshape")
                         .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(.secondary)
                         .frame(width: 28, height: 28)
                         .background(Color.primary.opacity(0.06), in: .circle)
-                        .overlay {
-                            if showSettings {
-                                Circle()
-                                    .strokeBorder(Color.accentColor.opacity(0.4), lineWidth: 1)
-                            }
-                        }
                 }
                 .buttonStyle(.plain)
                 .keyboardShortcut(",", modifiers: .command)
@@ -213,7 +202,7 @@
 
                 Text("Settings")
                     .font(.caption)
-                    .foregroundStyle(showSettings ? Color.accentColor : .secondary)
+                    .foregroundStyle(.secondary)
 
                 Spacer()
             }

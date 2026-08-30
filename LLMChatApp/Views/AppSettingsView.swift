@@ -10,6 +10,7 @@
     /// lives in the main window's inspector instead.
     struct AppSettingsView: View {
         @Environment(AppState.self) private var appState
+        var onClose: () -> Void
 
         @State private var selection: SettingsSection = .dashboard
         @Namespace private var sidebarSelection
@@ -20,14 +21,32 @@
                 divider
                 contentArea
             }
-            .frame(minWidth: 720, minHeight: 560)
+            .frame(minWidth: 900, minHeight: 680)
             .background(Color(nsColor: .windowBackgroundColor))
+            .onExitCommand { onClose() }
         }
 
         // MARK: Sidebar (LLMServerPlus SidebarViews style)
 
         private var sidebar: some View {
             VStack(alignment: .leading, spacing: 0) {
+                Button {
+                    onClose()
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "chevron.left")
+                            .font(.caption.weight(.semibold))
+                        Text("Back to Chat")
+                            .font(.subheadline)
+                    }
+                    .foregroundStyle(.secondary)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .keyboardShortcut(.escape, modifiers: [])
+                .accessibilityIdentifier("settings.back")
+                .padding(.bottom, 14)
+
                 Text("Settings")
                     .font(.system(size: 15, weight: .bold, design: .rounded))
                     .foregroundStyle(.secondary)
