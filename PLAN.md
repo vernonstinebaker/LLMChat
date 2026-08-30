@@ -65,6 +65,7 @@ Liquid Glass design system).
 | 40 | Prompt Library flow aligned with Providers/MCP | done | 333e1ca |
 | 41 | MCP tool discovery + disclosure in settings | done | a291f8a |
 | 43 | Remove redundant Done button from Models page | done | 532db1f |
+| 45 | Sidebar selection correctness, edge-to-edge highlight | done | caeff67 |
 | 42b | Grouped, scrollable MCP tool disclosure | done | 6b6ece5 |
 | 44 | Sidebar active row cleanup: full-cell shade, no dot | done | b8b9035 |
 | 34 | MCP servers panel in providers style | done | 6e62e7f |
@@ -1001,6 +1002,18 @@ Codex (`~/.codex/skills/`); OpenCode already discovers them via `~/.agents/skill
   the selected conversation.
 
 **Commit:** `phase 44: sidebar active row cleanup — full-cell shade, no dot`
+
+
+## Phase 45: Sidebar Selection Correctness
+
+- Sidebar rows no longer rely on `List(selection:)` + a mirrored `selectedConversationID` state
+  (two selection mechanisms fighting, causing highlight/off-by-one mis-targets when rows
+  re-sort). Rows are explicit tap targets that call `loadConversation` directly; the full-cell
+  shade derives from `appState.currentConversationID` — a single source of truth.
+- `listRowInsets` zeroed so the active shade spans edge-to-edge; row content carries its own
+  padding.
+
+**Commit:** `phase 45: sidebar selection correctness and edge-to-edge highlight`
 
 
 ## Backlog (not phased — promote when justified)

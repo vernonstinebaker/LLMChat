@@ -8,7 +8,6 @@
     @MainActor
     struct MacSidebarView: View {
         @Environment(AppState.self) private var appState
-        @State private var selectedConversationID: UUID?
         @State private var searchText = ""
         @State private var renamingConversation: ConversationRecord?
         @State private var renameText = ""
@@ -28,7 +27,7 @@
             VStack(spacing: 0) {
                 sidebarHeader
 
-                List(selection: $selectedConversationID) {
+                List {
                     if filteredConversations.isEmpty {
                         ContentUnavailableView(
                             appState.conversationStore.conversations.isEmpty
@@ -47,13 +46,13 @@
                         ForEach(filteredConversations, id: \.id) { conv in
                             ConversationSidebarRow(
                                 conversation: conv,
-                                isSelected: conv.id == selectedConversationID
+                                isSelected: appState.currentConversationID == conv.id
                             )
                             .tag(conv.id)
-                            .listRowInsets(EdgeInsets(top: 4, leading: 8, bottom: 4, trailing: 8))
+                            .listRowInsets(EdgeInsets())
                             .listRowBackground(
-                                selectedConversationID == conv.id
-                                    ? Color.accentColor.opacity(0.12)
+                                appState.currentConversationID == conv.id
+                                    ? Color.accentColor.opacity(0.14)
                                     : Color.clear
                             )
                             .contextMenu {
@@ -82,6 +81,10 @@
                                     Label("Delete", systemImage: "trash")
                                 }
                             }
+                            .contentShape(Rectangle())
+                            .onTapGesture {
+                                appState.loadConversation(conv)
+                            }
                         }
                     }
                 }
@@ -98,15 +101,7 @@
                 placement: .sidebar,
                 prompt: "Search conversations…"
             )
-            .onAppear {
-                selectedConversationID = appState.currentConversationID
-            }
             .onChange(of: appState.currentConversationID) { _, newID in
-                if newID != selectedConversationID {
-                    selectedConversationID = newID
-                }
-            }
-            .onChange(of: selectedConversationID) { _, newID in
                 guard
                     let newID,
                     newID != appState.currentConversationID,
