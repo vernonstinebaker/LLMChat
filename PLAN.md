@@ -68,6 +68,7 @@ Liquid Glass design system).
 | 45 | Sidebar selection correctness, edge-to-edge highlight | done | 8acd27d |
 | 42b | Grouped, scrollable MCP tool disclosure | done | 6b6ece5 |
 | 46 | Fix sidebar selection mis-targeting (updatedAt churn) | done | fbaa68b |
+| 46b | Deadline-based parameter persistence suppression | done | d403828 |
 | 44 | Sidebar active row cleanup: full-cell shade, no dot | done | b8b9035 |
 | 34 | MCP servers panel in providers style | done | 6e62e7f |
 | 38 | Settings popover from sidebar gear, toolbar cleanup | done | db47680 |
@@ -1029,6 +1030,17 @@ Codex (`~/.codex/skills/`); OpenCode already discovers them via `~/.agents/skill
   full-cell shade from phase 44 remains the single highlight).
 
 **Commit:** `phase 46: fix sidebar selection mis-targeting from updatedAt churn`
+
+
+## Phase 46b: Deadline-Based Parameter-Persistence Suppression
+
+- Replaced the boolean suppression (cleared by `defer` before SwiftUI's async `onChange`
+  handlers fire — the persistence still ran and bumped `updatedAt`, re-sorting the sidebar
+  mid-interaction) with a **deadline**: parameter persistence is suppressed until 0.75s after a
+  programmatic apply, so load/switch-time `onChange` persistence is a guaranteed no-op while
+  genuine user edits (which always come later) still persist.
+
+**Commit:** `phase 46b: deadline-based chat parameter persistence suppression`
 
 
 ## Backlog (not phased — promote when justified)

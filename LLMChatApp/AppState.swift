@@ -307,7 +307,11 @@ final class AppState {
     /// True while conversation state is being loaded/switched programmatically —
     /// parameter persistence is suppressed so loading never bumps `updatedAt`
     /// (which would visibly re-sort the sidebar).
-    var suppressChatParameterPersistence = false
+    /// Parameter persistence is suppressed until this instant — covers the
+    /// async `onChange` handlers that fire while a conversation is being
+    /// loaded/switched, so programmatic state changes never bump `updatedAt`
+    /// (which would visibly re-sort the sidebar).
+    var chatParameterPersistenceSuppressedUntil = Date.distantPast
 
     var contextWindowResolver: ContextWindowResolver = .init() {
         didSet {
@@ -355,6 +359,7 @@ final class AppState {
 
     /// Persists the current chat parameters onto the current conversation.
     func persistChatParameters() {
+        guard Date() >= chatParameterPersistenceSuppressedUntil else { return }
         guard let conv = currentConversation else { return }
         conversationStore.setChatParameters(
             ChatParameters(
@@ -368,8 +373,7 @@ final class AppState {
     }
 
     func applyPersistedChatParameters(from conversation: ConversationRecord) {
-        defer { suppressChatParameterPersistence = false }
-        suppressChatParameterPersistence = true
+        chatParameterPersistenceSuppressedUntil = Date().addingTimeInterval(0.75)
         chatViewModel.resetChatParameters()
         if let systemPrompt = conversation.systemPrompt {
             chatViewModel.systemPrompt = systemPrompt
