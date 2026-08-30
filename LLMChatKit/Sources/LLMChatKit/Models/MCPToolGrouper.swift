@@ -11,7 +11,9 @@ public enum MCPToolGrouper {
         public let prefix: String
         public let tools: [ToolDefinition]
 
-        public var id: String { prefix }
+        public var id: String {
+            prefix
+        }
     }
 
     /// Groups tools by the segment before the first underscore, sorted
