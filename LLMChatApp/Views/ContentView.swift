@@ -99,17 +99,6 @@ struct ContentView: View {
                     }
                     .help("Configuration")
                 }
-
-                ToolbarItem(placement: .primaryAction) {
-                    Button {
-                        appState.newConversation()
-                    } label: {
-                        Image(systemName: "square.and.pencil")
-                    }
-                    .disabled(vm.messages.isEmpty || vm.isStreaming)
-                    .keyboardShortcut("n", modifiers: .command)
-                    .help("New Conversation")
-                }
             }
         }
     }

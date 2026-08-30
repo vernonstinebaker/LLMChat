@@ -20,7 +20,7 @@
                 divider
                 contentArea
             }
-            .frame(minWidth: 900, minHeight: 680)
+            .frame(minWidth: 720, minHeight: 560)
             .background(Color(nsColor: .windowBackgroundColor))
         }
 

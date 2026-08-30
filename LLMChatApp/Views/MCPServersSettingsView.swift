@@ -61,7 +61,11 @@ struct MCPServersSettingsView: View {
             "Delete server?",
             isPresented: Binding(
                 get: { confirmDeleteID != nil },
-                set: { if !$0 { confirmDeleteID = nil } }
+                set: {
+                    if !$0 {
+                        confirmDeleteID = nil
+                    }
+                }
             ),
             titleVisibility: .visible
         ) {

@@ -9,11 +9,5 @@ struct LLMChatApp: App {
             ContentView()
                 .environment(appState)
         }
-        #if os(macOS)
-            Settings {
-                AppSettingsView()
-                    .environment(appState)
-            }
-        #endif
     }
 }

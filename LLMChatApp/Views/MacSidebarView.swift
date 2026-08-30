@@ -81,8 +81,18 @@
                     }
                 }
                 .listStyle(.sidebar)
+
+                Divider()
+                settingsGear
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
             }
             .background(.bar)
+            .popover(isPresented: $showSettings, arrowEdge: .bottom) {
+                AppSettingsView()
+                    .environment(appState)
+                    .frame(width: 760, height: 600)
+            }
             .searchable(
                 text: $searchText,
                 placement: .sidebar,
@@ -154,6 +164,7 @@
         }
 
         @State private var exportTarget: ConversationRecord?
+        @State private var showSettings = false
         @State private var exportKind: ConversationTransferKind = .markdown
         @State private var showImporter = false
 
@@ -176,6 +187,37 @@
         private func beginRename(_ conv: ConversationRecord) {
             renameText = conv.title
             renamingConversation = conv
+        }
+
+        private var settingsGear: some View {
+            HStack {
+                Button {
+                    showSettings.toggle()
+                } label: {
+                    Image(systemName: "gearshape")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 28, height: 28)
+                        .background(Color.primary.opacity(0.06), in: .circle)
+                        .overlay {
+                            if showSettings {
+                                Circle()
+                                    .strokeBorder(Color.accentColor.opacity(0.4), lineWidth: 1)
+                            }
+                        }
+                }
+                .buttonStyle(.plain)
+                .keyboardShortcut(",", modifiers: .command)
+                .help("Settings (⌘,)")
+                .accessibilityIdentifier("sidebar.settingsGear")
+
+                Text("Settings")
+                    .font(.caption)
+                    .foregroundStyle(showSettings ? Color.accentColor : .secondary)
+
+                Spacer()
+            }
+            .padding(.top, 6)
         }
 
         private var sidebarHeader: some View {
@@ -241,6 +283,7 @@
                         Image(systemName: "square.and.pencil")
                     }
                     .buttonStyle(.plain)
+                    .keyboardShortcut("n", modifiers: .command)
                     .help("New Conversation")
                 }
 

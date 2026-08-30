@@ -61,6 +61,7 @@ Liquid Glass design system).
 | 36 | Settings style parity with LLMServerPlus — reorder, swipe, insights, forms | done | 33fd5d8 |
 | 37 | Settings screens rebuilt on ported LLMServerPlus components | done | aeb9920 |
 | 34 | MCP servers panel in providers style | done | 6e62e7f |
+| 38 | Settings popover from sidebar gear, toolbar cleanup | done | db47680 |
 | 32 | LLMServerPlus-faithful settings details, models fetch fix, clickable dashboard | done | 1d71e7d |
 | 35 | UI feedback fixes: copy superscript, Tools capsule, providers push + swipe, form restyle | done | 3d8d350 |
 
@@ -895,6 +896,18 @@ Codex (`~/.codex/skills/`); OpenCode already discovers them via `~/.agents/skill
   `StyledSettingsTextField`, and `StyledSecureSettingsTextField`.
 
 **Commit:** `phase 37: rebuild settings screens on ported LLMServerPlus components`
+
+
+## Phase 38: Settings Popover + Toolbar Cleanup
+
+- macOS Settings migrated from a standalone window (`Settings` scene) to a **popover anchored to a
+  gear button at the bottom-left of the sidebar** (under the sessions list) — HIG-appropriate child
+  presentation for a desktop app; ⌘, still opens it, Escape/click-away dismisses.
+- Removed the redundant new-conversation button from the top bar: toolbar now holds only the model
+  selector, Configuration toggle, and search. New chat remains via the sidebar's top button and ⌘N
+  (shortcut preserved, now on the sidebar button).
+
+**Commit:** `phase 38: settings popover from sidebar gear, toolbar cleanup`
 
 
 ## Backlog (not phased — promote when justified)
