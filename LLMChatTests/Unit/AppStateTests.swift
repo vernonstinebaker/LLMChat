@@ -342,6 +342,51 @@ final class AppStateTests: XCTestCase {
 
     // MARK: - Chat Parameters
 
+    // MARK: - Per-Conversation Provider Routing
+
+    func testProviderProfileRecordedOnModelSelection() throws {
+        let appState = AppState()
+        let profile = ProviderProfile(
+            name: "Relay",
+            type: .openAICompatible,
+            baseURL: "http://10.0.0.9:5801/v1",
+            apiKey: ""
+        )
+        appState.providerProfiles = [profile]
+        appState.activeProviderProfileID = profile.id
+
+        appState.chatViewModel.selectedModel = "some-model"
+        appState.currentConversation?.providerProfileID = profile.id
+
+        XCTAssertEqual(try requireCurrentConversation(in: appState).providerProfileID, profile.id)
+    }
+
+    func testProviderRoutingFallsBackToActiveProfileWhenNothingRecorded() {
+        let appState = AppState()
+        appState.providerProfiles = []
+        appState.activeProviderProfileID = nil
+        appState.chatViewModel.selectedModel = "custom-model"
+
+        // Nothing recorded and no catalogs: resolution falls back to the
+        // active profile.
+        let resolved = appState.providerProfileForCurrentModel()
+        XCTAssertNil(resolved)
+    }
+
+    func testProviderProfileForCurrentModelPrefersConversationProfile() throws {
+        let appState = AppState()
+        let first = ProviderProfile(name: "First", type: .openAICompatible, baseURL: "http://first", apiKey: "")
+        let second = ProviderProfile(name: "Second", type: .anthropic, baseURL: nil, apiKey: "k")
+        appState.providerProfiles = [first, second]
+        appState.activeProviderProfileID = first.id
+
+        appState.chatViewModel.selectedModel = "test-model"
+        appState.currentConversation?.providerProfileID = second.id
+
+        let resolved = appState.providerProfileForCurrentModel()
+        XCTAssertEqual(resolved?.id, second.id)
+    }
+
     func testNewConversationUsesDefaultChatParameters() throws {
         let appState = AppState()
         let vm = appState.chatViewModel

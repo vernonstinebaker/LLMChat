@@ -20,6 +20,9 @@ final class ConversationRecord {
     var workspaceMutatingToolsEnabled: Bool
     /// Pinned conversations sort above all others in lists.
     var isPinned: Bool = false
+    /// Provider profile this conversation's model was selected from — requests
+    /// route to it so a model id always reaches the endpoint that serves it.
+    var providerProfileID: UUID?
     /// "Always allow" for mutating workspace tools on this conversation.
     var mutatingToolApprovalGranted: Bool = false
     /// Per-conversation chat parameters; `nil` means "never customized" and the

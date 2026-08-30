@@ -114,7 +114,30 @@ extension AppState {
     }
 
     func makeBaseProvider() -> any ChatProvider {
-        makeProvider(for: activeProviderProfile)
+        makeProvider(for: providerProfileForCurrentModel())
+    }
+
+    /// Resolve the provider that should serve the current request: the
+    /// conversation's recorded profile, else the profile whose catalog
+    /// contains the selected model, else the active profile.
+    func providerProfileForCurrentModel() -> ProviderProfile? {
+        if
+            let id = currentConversation?.providerProfileID,
+            let profile = providerProfiles.first(where: { $0.id == id && $0.isEnabled })
+        {
+            return profile
+        }
+        if !chatViewModel.selectedModel.isEmpty {
+            for profile in providerProfiles where profile.isEnabled {
+                if
+                    let models = modelCatalogState.catalogs[profile.id],
+                    models.contains(where: { $0.id == chatViewModel.selectedModel })
+                {
+                    return profile
+                }
+            }
+        }
+        return activeProviderProfile
     }
 
     static func makeOpenAIProvider(from config: ServerConnectionConfig) -> OpenAICompatibleProvider {

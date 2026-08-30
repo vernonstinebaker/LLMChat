@@ -69,6 +69,7 @@ struct ModelSelectorBar: View {
                 viewModel.selectedModel = modelID
                 appState.activeProviderProfileID = profileID
                 appState.currentConversation?.selectedModel = modelID
+                appState.currentConversation?.providerProfileID = profileID
                 appState.persistChatParameters()
             }
         }

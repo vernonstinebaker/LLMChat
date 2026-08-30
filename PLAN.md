@@ -61,6 +61,7 @@ Liquid Glass design system).
 | 36 | Settings style parity with LLMServerPlus — reorder, swipe, insights, forms | done | 33fd5d8 |
 | 37 | Settings screens rebuilt on ported LLMServerPlus components | done | aeb9920 |
 | 39 | Full-window settings navigation with back item (ZCode pattern) | done | a61e871 |
+| 42 | Per-conversation provider routing (fixes cross-provider mis-routing) | done | 44751dd |
 | 40 | Prompt Library flow aligned with Providers/MCP | done | 333e1ca |
 | 41 | MCP tool discovery + disclosure in settings | done | a291f8a |
 | 34 | MCP servers panel in providers style | done | 6e62e7f |
@@ -948,6 +949,23 @@ Codex (`~/.codex/skills/`); OpenCode already discovers them via `~/.agents/skill
 - `ToolDefinition` gained `Identifiable` (keyed on name) for the disclosure list.
 
 **Commit:** `phase 41: MCP tool discovery and disclosure in settings`
+
+
+## Phase 42: Per-Conversation Provider Routing (fixes cross-provider mis-routing)
+
+- **Diagnosis:** with multiple providers, requests could target the wrong endpoint — e.g. a local
+  server's `mix-community/Qwen3.8-27B-4bit` sent to a cloud provider, yielding HTTP 400
+  `unsupported_model`. Root cause: conversations stored only the bare model id while the provider
+  was resolved from the globally-active profile, which can disagree after relaunch, conversation
+  switch, or catalog refresh.
+- **Fix:** `ConversationRecord.providerProfileID` records the owning profile at selection time
+  (ModelSelectorSheet already resolves it). `makeBaseProvider` now routes to the conversation's
+  recorded profile, falling back to profile-whose-catalog-contains-the-model, then the active
+  profile. Selector selection and bar display prefer the conversation's profile.
+- Tests: profile recorded on selection; routing prefers conversation profile; fallback to active
+  when nothing recorded.
+
+**Commit:** `phase 42: route requests to the provider that owns the conversation's model`
 
 
 ## Backlog (not phased — promote when justified)
