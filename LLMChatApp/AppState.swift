@@ -304,6 +304,11 @@ final class AppState {
     /// Mutating tool call awaiting user approval, if any.
     var pendingToolApproval: PendingToolApproval?
 
+    /// True while conversation state is being loaded/switched programmatically —
+    /// parameter persistence is suppressed so loading never bumps `updatedAt`
+    /// (which would visibly re-sort the sidebar).
+    var suppressChatParameterPersistence = false
+
     var contextWindowResolver: ContextWindowResolver = .init() {
         didSet {
             guard contextWindowResolver != oldValue else { return }
@@ -363,6 +368,8 @@ final class AppState {
     }
 
     func applyPersistedChatParameters(from conversation: ConversationRecord) {
+        defer { suppressChatParameterPersistence = false }
+        suppressChatParameterPersistence = true
         chatViewModel.resetChatParameters()
         if let systemPrompt = conversation.systemPrompt {
             chatViewModel.systemPrompt = systemPrompt

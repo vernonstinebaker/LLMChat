@@ -88,7 +88,7 @@
                         }
                     }
                 }
-                .listStyle(.sidebar)
+                .listStyle(.plain)
 
                 Divider()
                 settingsGear
