@@ -11,6 +11,7 @@ struct MCPServersSettingsView: View {
     @State private var editingServer: MCPServerConfig?
     @State private var isNewServer = false
     @State private var confirmDeleteID: UUID?
+    @State private var serverTools: [UUID: [ToolDefinition]] = [:]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
@@ -26,6 +27,7 @@ struct MCPServersSettingsView: View {
                         ForEach(appState.configuredMCPServers) { server in
                             MCPServerSettingsCard(
                                 server: server,
+                                tools: serverTools[server.id],
                                 onEdit: { editingServer = server },
                                 onDelete: { confirmDeleteID = server.id }
                             )
@@ -57,6 +59,12 @@ struct MCPServersSettingsView: View {
                 appState.updateConfiguredMCPServers(servers)
             }
         }
+        .task {
+            await loadServerTools()
+        }
+        .onChange(of: appState.configuredMCPServers) { _, _ in
+            Task { await loadServerTools() }
+        }
         .confirmationDialog(
             "Delete server?",
             isPresented: Binding(
@@ -82,13 +90,34 @@ struct MCPServersSettingsView: View {
     }
 }
 
+// MARK: - Tool Discovery
+
+extension MCPServersSettingsView {
+    /// Connects to each configured server and caches its advertised tools so
+    /// the cards can show tool counts and expandable tool lists.
+    private func loadServerTools() async {
+        for server in appState.configuredMCPServers {
+            guard serverTools[server.id] == nil else { continue }
+            guard let client = server.makeClient() else {
+                serverTools[server.id] = []
+                continue
+            }
+            let tools = await (try? client.listTools()) ?? []
+            serverTools[server.id] = tools
+        }
+    }
+}
+
 // MARK: - Server Card (LLMServerPlus MCPServerCard conventions)
 
 private struct MCPServerSettingsCard: View {
     @Environment(AppState.self) private var appState
     let server: MCPServerConfig
+    let tools: [ToolDefinition]?
     let onEdit: () -> Void
     let onDelete: () -> Void
+
+    @State private var expanded = false
 
     private var detailText: String {
         server.transportType == .http ? server.url : server.command
@@ -124,6 +153,32 @@ private struct MCPServerSettingsCard: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             Spacer(minLength: 8)
 
+            if let tools {
+                Button {
+                    withAnimation(.easeInOut(duration: 0.18)) {
+                        expanded.toggle()
+                    }
+                } label: {
+                    HStack(spacing: 3) {
+                        Text("\(tools.count)")
+                            .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                            .foregroundStyle(.secondary)
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 9, weight: .bold))
+                            .foregroundStyle(.secondary)
+                            .rotationEffect(.degrees(expanded ? 90 : 0))
+                    }
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 3)
+                    .background(Capsule().fill(Color.primary.opacity(0.06)))
+                    .frame(minWidth: 38, minHeight: 28)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help("\(tools.count) tools")
+                .accessibilityIdentifier("mcp.server.tools.\(server.label)")
+            }
+
             Button {
                 onEdit()
             } label: {
@@ -150,5 +205,33 @@ private struct MCPServerSettingsCard: View {
         }
         .padding(.vertical, 9)
         .frame(maxWidth: .infinity, alignment: .leading)
+
+        if expanded, let tools, !tools.isEmpty {
+            Divider().opacity(0.4).padding(.leading, 30)
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(tools) { tool in
+                    HStack(spacing: 8) {
+                        Image(systemName: "wrench")
+                            .font(.system(size: 10))
+                            .foregroundStyle(.secondary)
+                            .frame(width: 16)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(tool.name)
+                                .font(.system(size: 11, weight: .medium, design: .monospaced))
+                            if !tool.description.isEmpty {
+                                Text(tool.description)
+                                    .font(.system(size: 10))
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                            }
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    Divider().opacity(0.3).padding(.leading, 34)
+                }
+            }
+        }
     }
 }

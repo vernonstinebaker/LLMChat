@@ -62,6 +62,7 @@ Liquid Glass design system).
 | 37 | Settings screens rebuilt on ported LLMServerPlus components | done | aeb9920 |
 | 39 | Full-window settings navigation with back item (ZCode pattern) | done | a61e871 |
 | 40 | Prompt Library flow aligned with Providers/MCP | done | 333e1ca |
+| 41 | MCP tool discovery + disclosure in settings | done | 36dd78e |
 | 34 | MCP servers panel in providers style | done | 6e62e7f |
 | 38 | Settings popover from sidebar gear, toolbar cleanup | done | db47680 |
 | 32 | LLMServerPlus-faithful settings details, models fetch fix, clickable dashboard | done | 1d71e7d |
@@ -936,6 +937,17 @@ Codex (`~/.codex/skills/`); OpenCode already discovers them via `~/.agents/skill
   `{{placeholder}}` summary caption, pencil/trash buttons.
 
 **Commit:** `phase 40: prompt library flow aligned with providers/MCP`
+
+
+## Phase 41: MCP Tool Discovery + Disclosure in Settings
+
+- MCP Servers panel now connects to each configured server on appear (and when the list changes)
+  and caches its advertised tools via `MCPClient.listTools()`.
+- Cards show a **tool-count capsule** (count + rotating chevron, LLMServerPlus MCPServerCard
+  style) that expands an inline tool list: wrench icon, monospaced tool name, one-line description.
+- `ToolDefinition` gained `Identifiable` (keyed on name) for the disclosure list.
+
+**Commit:** `phase 41: MCP tool discovery and disclosure in settings`
 
 
 ## Backlog (not phased — promote when justified)

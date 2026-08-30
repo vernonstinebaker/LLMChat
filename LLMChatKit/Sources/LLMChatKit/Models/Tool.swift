@@ -8,11 +8,17 @@ import Foundation
 /// - OpenAI: `{"type":"function","function":{…}}`
 /// - Anthropic: `{"name":…,"input_schema":{…}}`
 /// - Gemini: `{"functionDeclarations":[{…}]}`
-public struct ToolDefinition: Codable, Hashable, Sendable, Equatable {
+public struct ToolDefinition: Codable, Hashable, Sendable, Equatable, Identifiable {
     /// The tool's unique name, used when submitting results.
     public let name: String
     /// Human-readable description of what the tool does.
     public let description: String
+
+    /// Identifiable conformance keyed on the tool name (unique per server).
+    public var id: String {
+        name
+    }
+
     /// JSON Schema describing the input parameters.
     public let inputSchema: [String: JSONValue]
 
