@@ -70,6 +70,7 @@ Liquid Glass design system).
 | 46 | Fix sidebar selection mis-targeting (updatedAt churn) | done | fbaa68b |
 | 46b | Deadline-based parameter persistence suppression | done | 97f2586 |
 | 44 | Sidebar active row cleanup: full-cell shade, no dot | done | b8b9035 |
+| 45 | Sidebar selection correctness, edge-to-edge highlight | done | d5cf0b3 |
 | 34 | MCP servers panel in providers style | done | 6e62e7f |
 | 38 | Settings popover from sidebar gear, toolbar cleanup | done | db47680 |
 | 32 | LLMServerPlus-faithful settings details, models fetch fix, clickable dashboard | done | 1d71e7d |
@@ -1041,6 +1042,18 @@ Codex (`~/.codex/skills/`); OpenCode already discovers them via `~/.agents/skill
   genuine user edits (which always come later) still persist.
 
 **Commit:** `phase 46b: deadline-based chat parameter persistence suppression`
+
+
+## Phase 45: Sidebar Selection Correctness + Edge-to-Edge Highlight
+
+- Sidebar rows decoupled from `List(selection:)` + mirrored state (two selection mechanisms were
+  fighting, producing the click-third/highlight-second mis-targets). Rows are explicit tap targets
+  calling `loadConversation` directly; the full-cell shade derives from
+  `appState.currentConversationID` — one source of truth.
+- `listRowInsets` zeroed so the active shade spans the entire cell edge-to-edge; row content
+  carries its own padding.
+
+**Commit:** `phase 45: sidebar selection correctness and edge-to-edge highlight`
 
 
 ## Backlog (not phased — promote when justified)

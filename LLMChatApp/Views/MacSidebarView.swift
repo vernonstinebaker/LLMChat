@@ -1,5 +1,6 @@
 #if os(macOS)
     import LLMChatKit
+    import OSLog
     import SwiftUI
     import UniformTypeIdentifiers
 
@@ -44,47 +45,16 @@
                         .listRowSeparator(.hidden)
                     } else {
                         ForEach(filteredConversations, id: \.id) { conv in
-                            ConversationSidebarRow(
+                            SidebarConversationItem(
                                 conversation: conv,
-                                isSelected: appState.currentConversationID == conv.id
+                                isSelected: appState.currentConversationID == conv.id,
+                                onTap: { appState.loadConversation(conv) },
+                                onRename: { beginRename(conv) },
+                                onTogglePin: { appState.togglePinned(for: conv) },
+                                onDelete: { appState.deleteConversation(conv) },
+                                exportTarget: $exportTarget,
+                                exportKind: $exportKind
                             )
-                            .tag(conv.id)
-                            .listRowInsets(EdgeInsets())
-                            .listRowBackground(
-                                appState.currentConversationID == conv.id
-                                    ? Color.accentColor.opacity(0.14)
-                                    : Color.clear
-                            )
-                            .contextMenu {
-                                Button {
-                                    beginRename(conv)
-                                } label: {
-                                    Label("Rename", systemImage: "pencil")
-                                }
-                                Button {
-                                    appState.togglePinned(for: conv)
-                                } label: {
-                                    Label(
-                                        conv.isPinned ? "Unpin" : "Pin",
-                                        systemImage: conv.isPinned ? "pin.slash" : "pin"
-                                    )
-                                }
-                                ConversationTransferMenu(
-                                    conversation: conv,
-                                    exportTarget: $exportTarget,
-                                    exportKind: $exportKind
-                                )
-                                Divider()
-                                Button(role: .destructive) {
-                                    appState.deleteConversation(conv)
-                                } label: {
-                                    Label("Delete", systemImage: "trash")
-                                }
-                            }
-                            .contentShape(Rectangle())
-                            .onTapGesture {
-                                appState.loadConversation(conv)
-                            }
                         }
                     }
                 }
@@ -342,6 +312,65 @@
 
         private func shortModelName(_ id: String) -> String {
             id.components(separatedBy: "/").last ?? id
+        }
+    }
+
+    // MARK: - Sidebar Item
+
+    /// One conversation row in the sidebar: card styling, tap-to-load,
+    /// context menu (rename / pin / transfer / delete).
+    private struct SidebarConversationItem: View {
+        let conversation: ConversationRecord
+        let isSelected: Bool
+        let onTap: () -> Void
+        let onRename: () -> Void
+        let onTogglePin: () -> Void
+        let onDelete: () -> Void
+        @Binding var exportTarget: ConversationRecord?
+        @Binding var exportKind: ConversationTransferKind
+
+        @State private var confirmDelete = false
+
+        var body: some View {
+            ConversationSidebarRow(
+                conversation: conversation,
+                isSelected: isSelected
+            )
+            .contentShape(Rectangle())
+            .onTapGesture(perform: onTap)
+            .contextMenu {
+                Button {
+                    onRename()
+                } label: {
+                    Label("Rename", systemImage: "pencil")
+                }
+                Button {
+                    onTogglePin()
+                } label: {
+                    Label(
+                        conversation.isPinned ? "Unpin" : "Pin",
+                        systemImage: conversation.isPinned ? "pin.slash" : "pin"
+                    )
+                }
+                ConversationTransferMenu(
+                    conversation: conversation,
+                    exportTarget: $exportTarget,
+                    exportKind: $exportKind
+                )
+                Divider()
+                Button(role: .destructive) {
+                    onDelete()
+                } label: {
+                    Label("Delete", systemImage: "trash")
+                }
+            }
+            .confirmationDialog(
+                "Delete \(conversation.title)?",
+                isPresented: $confirmDelete,
+                titleVisibility: .visible
+            ) {
+                Button("Delete", role: .destructive) { onDelete() }
+            }
         }
     }
 

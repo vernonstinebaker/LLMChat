@@ -1,5 +1,6 @@
 import Foundation
 import LLMChatKit
+import OSLog
 import SwiftData
 
 // MARK: - Provider Type
@@ -68,6 +69,8 @@ extension ServerConnectionConfig: Codable {
 @MainActor
 @Observable
 final class AppState {
+    static let appLogger = Logger(subsystem: "plus.agility.llmchat", category: "sidebar")
+
     // MARK: - Persisted Config
 
     var config: ServerConnectionConfig {
@@ -333,6 +336,10 @@ final class AppState {
     // MARK: - Conversation Management
 
     func loadConversation(_ conversation: ConversationRecord) {
+        AppState.appLogger
+            .debug(
+                "LOAD conv id=\(conversation.id.uuidString.prefix(6), privacy: .public) title[\(conversation.title, privacy: .public)] (prev \(self.currentConversationID?.uuidString.prefix(6) ?? "nil", privacy: .public))"
+            )
         currentConversationID = conversation.id
         let msgs = conversation.messages
             .sorted { $0.order < $1.order }
