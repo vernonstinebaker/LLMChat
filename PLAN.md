@@ -66,7 +66,7 @@ Liquid Glass design system).
 | 41 | MCP tool discovery + disclosure in settings | done | a291f8a |
 | 43 | Remove redundant Done button from Models page | done | 532db1f |
 | 42b | Grouped, scrollable MCP tool disclosure | done | 6b6ece5 |
-| 44 | Sidebar active row cleanup: full-cell shade, no dot | done | a3153ac |
+| 44 | Sidebar active row cleanup: full-cell shade, no dot | done | b8b9035 |
 | 34 | MCP servers panel in providers style | done | 6e62e7f |
 | 38 | Settings popover from sidebar gear, toolbar cleanup | done | db47680 |
 | 32 | LLMServerPlus-faithful settings details, models fetch fix, clickable dashboard | done | 1d71e7d |
