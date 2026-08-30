@@ -64,8 +64,50 @@ struct PromptLibraryView: View {
     @State private var editBody = ""
 
     var body: some View {
-        Form {
-            Section {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                newTemplateSection
+                savedTemplatesSection
+            }
+            .padding(18)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .sheet(item: $editingTemplate) { template in
+            NavigationStack {
+                Form {
+                    TextField("Name", text: $editName)
+                    TextField("Body", text: $editBody, axis: .vertical)
+                        .lineLimit(4 ... 10)
+                }
+                .navigationTitle("Edit Template")
+                #if os(iOS)
+                    .navigationBarTitleDisplayMode(.inline)
+                #endif
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Cancel") { editingTemplate = nil }
+                        }
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Save") {
+                                let name = editName.trimmingCharacters(in: .whitespaces)
+                                let body = editBody.trimmingCharacters(in: .whitespacesAndNewlines)
+                                guard !name.isEmpty, !body.isEmpty else { return }
+                                appState.promptTemplateStore.update(template, name: name, body: body)
+                                editingTemplate = nil
+                            }
+                        }
+                    }
+            }
+            .frame(minWidth: 340, minHeight: 220)
+        }
+    }
+
+    // MARK: - Sections
+
+    private var newTemplateSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            SettingsSectionLabel(title: "New Template")
+            VStack(alignment: .leading, spacing: 10) {
                 TextField("Name", text: $newName)
                     .accessibilityIdentifier("prompt.newName")
                 TextField("Prompt body — use {{placeholders}} for fill-ins", text: $newBody, axis: .vertical)
@@ -82,75 +124,55 @@ struct PromptLibraryView: View {
                 .disabled(newName.trimmingCharacters(in: .whitespaces).isEmpty
                     || newBody.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 .accessibilityIdentifier("prompt.add")
-            } header: {
-                Text("New Template")
             }
+            .padding(12)
+            .glassSurface()
+        }
+        .padding(.bottom, 8)
+    }
 
-            Section("Saved Templates") {
-                if appState.promptTemplateStore.templates.isEmpty {
-                    Text("No templates yet.")
-                        .foregroundStyle(.secondary)
-                }
-                ForEach(appState.promptTemplateStore.templates) { template in
-                    Button {
-                        editName = template.name
-                        editBody = template.body
-                        editingTemplate = template
-                    } label: {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(template.name)
-                            Text(PromptTemplateEngine.parsePlaceholders(template.body).map { "{{\($0)}}" }
-                                .joined(separator: " "))
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+    private var savedTemplatesSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            SettingsSectionLabel(title: "Saved Templates")
+            if appState.promptTemplateStore.templates.isEmpty {
+                Text("No templates yet.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            } else {
+                VStack(spacing: 0) {
+                    ForEach(appState.promptTemplateStore.templates) { template in
+                        Button {
+                            editName = template.name
+                            editBody = template.body
+                            editingTemplate = template
+                        } label: {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(template.name)
+                                    .font(.subheadline)
+                                Text(PromptTemplateEngine.parsePlaceholders(template.body).map { "{{\($0)}}" }
+                                    .joined(separator: " "))
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 8)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        if template.id != appState.promptTemplateStore.templates.last?.id {
+                            Divider().padding(.leading, 12)
                         }
                     }
-                    .buttonStyle(.plain)
                 }
-                .onDelete { offsets in
-                    for index in offsets {
-                        if let template = appState.promptTemplateStore.templates[safe: index] {
-                            appState.promptTemplateStore.delete(template)
-                        }
-                    }
-                }
+                .glassSurface()
             }
         }
-        .formStyle(.grouped)
-        .navigationTitle("Prompt Library")
-        #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
-        #endif
-            .sheet(item: $editingTemplate) { template in
-                NavigationStack {
-                    Form {
-                        TextField("Name", text: $editName)
-                        TextField("Body", text: $editBody, axis: .vertical)
-                            .lineLimit(4 ... 10)
-                    }
-                    .navigationTitle("Edit Template")
-                    #if os(iOS)
-                        .navigationBarTitleDisplayMode(.inline)
-                    #endif
-                        .toolbar {
-                            ToolbarItem(placement: .cancellationAction) {
-                                Button("Cancel") { editingTemplate = nil }
-                            }
-                            ToolbarItem(placement: .confirmationAction) {
-                                Button("Save") {
-                                    let name = editName.trimmingCharacters(in: .whitespaces)
-                                    let body = editBody.trimmingCharacters(in: .whitespacesAndNewlines)
-                                    guard !name.isEmpty, !body.isEmpty else { return }
-                                    appState.promptTemplateStore.update(template, name: name, body: body)
-                                    editingTemplate = nil
-                                }
-                            }
-                        }
-                }
-                .frame(minWidth: 340, minHeight: 220)
-            }
+        .padding(.bottom, 8)
     }
 }
+
+// MARK: - Safe Subscript
 
 extension Array {
     subscript(safe index: Int) -> Element? {

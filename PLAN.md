@@ -58,6 +58,7 @@ Liquid Glass design system).
 | 30 | PiChat-style model selector bar + selection sheet | done | 8fc8e82 |
 | 31 | Composer polish: PiChat send button + icon centering | done | 75012f1 |
 | 33 | Models drill-down as navigation push (Done + Escape) | done | 2e31282 |
+| 36 | Settings style parity with LLMServerPlus — reorder, swipe, insights, forms | done | 3c5b462 |
 | 34 | MCP servers panel in providers style | done | 6e62e7f |
 | 32 | LLMServerPlus-faithful settings details, models fetch fix, clickable dashboard | done | 1d71e7d |
 | 35 | UI feedback fixes: copy superscript, Tools capsule, providers push + swipe, form restyle | done | 3d8d350 |
@@ -845,6 +846,28 @@ Codex (`~/.codex/skills/`); OpenCode already discovers them via `~/.agents/skill
   bottom bar, Base URL field retained.
 
 **Commit:** `phase 35: UI feedback fixes — copy superscript, tools capsule, providers push and swipe, form restyle`
+
+
+## Phase 36: UI Feedback Round 2 (settings style parity with LLMServerPlus)
+
+- Providers: **Use button and Active badge removed** — the active provider is implied by the
+  model selected from the composer selector (all enabled providers are always available there).
+- Providers: **drag-to-reorder** via the SDK 27 `reorderable()`/`reorderContainer` API; order is
+  persisted and drives the composer selector's group ordering.
+- Provider cards: drag handle at leading, type badge (OpenAI-Compatible/Anthropic/Gemini),
+  Disabled badge, health dot, trailing chevron. Pencil/trash icons removed — **swipe actions**
+  (Edit/Delete) via `swipeActionsContainer()` on the cards list.
+- Provider add/edit form restyled to LLMServerPlus `ProviderFormSheet` conventions: full-width
+  labeled fields on input surfaces, Provider/Authentication sections, prominent Save, Cancel/Save
+  bottom bar, Base URL field.
+- Insights (Usage) restyled to LLMServerPlus Insights conventions: stat-card grid (Turns, Prompt,
+  Completion, Total, Estimated Cost) + "By Model"/"By Day" glass-surface lists + Price Table with
+  add-row.
+- Prompt Library restyled: New Template + Saved Templates as glass-surface sections with
+  uppercase tracked labels.
+- MCP + Providers empty states centered in the detail area.
+
+**Commit:** `phase 36: settings style parity with LLMServerPlus — reorder, swipe, insights, forms`
 
 
 ## Backlog (not phased — promote when justified)

@@ -45,7 +45,6 @@ struct ProvidersSettingsView: View {
                             } label: {
                                 ProviderProfileCard(
                                     profile: profile,
-                                    isActive: profile.id == appState.activeProviderProfileID,
                                     health: appState.modelCatalogState.health[profile.id]
                                 )
                             }
@@ -67,6 +66,10 @@ struct ProvidersSettingsView: View {
                                 }
                             }
                         }
+                        .reorderable()
+                    }
+                    .reorderContainer(for: ProviderProfile.self) { difference in
+                        applyReorder(difference)
                     }
                 }
                 .swipeActionsContainer()
@@ -81,6 +84,25 @@ struct ProvidersSettingsView: View {
                 apply(profile: profile, result: result)
             }
         }
+    }
+
+    private func applyReorder(_ difference: ReorderDifference<UUID, ReorderableSingleCollectionIdentifier>) {
+        var reordered = appState.providerProfiles
+        let moving = Set(difference.sources)
+        var dragged: [ProviderProfile] = []
+        reordered.removeAll { profile in
+            guard moving.contains(profile.id) else { return false }
+            dragged.append(profile)
+            return true
+        }
+        switch difference.destination.position {
+        case let .before(id):
+            let index = reordered.firstIndex { $0.id == id } ?? reordered.endIndex
+            reordered.insert(contentsOf: dragged, at: index)
+        case .end:
+            reordered.append(contentsOf: dragged)
+        }
+        appState.providerProfiles = reordered
     }
 
     private func apply(profile: ProviderProfile, result: ProviderProfileFormSheet.Result) {
@@ -107,13 +129,15 @@ struct ProvidersSettingsView: View {
 // MARK: - Profile Card
 
 private struct ProviderProfileCard: View {
-    @Environment(AppState.self) private var appState
     let profile: ProviderProfile
-    let isActive: Bool
     let health: Bool?
 
     var body: some View {
         HStack(spacing: 12) {
+            Image(systemName: "line.3.horizontal")
+                .font(.caption)
+                .foregroundStyle(.tertiary)
+
             Image(systemName: "cloud")
                 .font(.title3)
                 .foregroundStyle(.tint)
@@ -124,14 +148,12 @@ private struct ProviderProfileCard: View {
                 HStack(spacing: 6) {
                     Text(profile.name)
                         .font(.subheadline.weight(.semibold))
-                    if isActive {
-                        Text("Active")
-                            .font(.caption2)
-                            .foregroundStyle(Color.accentColor)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(Color.accentColor.opacity(0.12), in: Capsule())
-                    }
+                    Text(profile.type.displayName)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(.quaternary, in: Capsule())
                     if !profile.isEnabled {
                         Text("Disabled")
                             .font(.caption2)
@@ -155,14 +177,6 @@ private struct ProviderProfileCard: View {
                     .fill(health ? Color.green : Color.red)
                     .frame(width: 7, height: 7)
                     .help(health ? "Reachable" : "Unreachable")
-            }
-
-            if !isActive {
-                Button("Use") {
-                    appState.activeProviderProfileID = profile.id
-                }
-                .buttonStyle(.bordered)
-                .accessibilityIdentifier("providers.use.\(profile.name)")
             }
 
             Image(systemName: "chevron.right")

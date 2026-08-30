@@ -5,6 +5,7 @@ import SwiftUI
 
 /// Token usage across all conversations: totals, per-model and per-day
 /// breakdowns, plus an estimated cost from the user-configured price table.
+/// Follows LLMServerPlus Insights conventions: stat cards + sectioned lists.
 struct UsageView: View {
     @Environment(AppState.self) private var appState
 
@@ -20,81 +21,132 @@ struct UsageView: View {
     }
 
     var body: some View {
-        Form {
-            Section("Total") {
-                LabeledContent("Turns", value: "\(summary.turns)")
-                LabeledContent("Prompt tokens", value: TokenEstimator.formattedCount(summary.promptTokens))
-                LabeledContent("Completion tokens", value: TokenEstimator.formattedCount(summary.completionTokens))
-                LabeledContent("Total tokens", value: TokenEstimator.formattedCount(summary.totalTokens))
-                if !prices.isEmpty {
-                    let cost = summary.cost(prices: prices)
-                    LabeledContent("Estimated cost") {
-                        Text(cost, format: .currency(code: "USD"))
-                            .foregroundStyle(.secondary)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                statsGrid
+
+                usageSection(label: "By Model") {
+                    if summary.byModel.isEmpty {
+                        emptyText
+                    } else {
+                        ForEach(summary.byModel) { bucket in
+                            usageRow(title: bucket.key, turns: bucket.turns, totalTokens: bucket.totalTokens)
+                        }
                     }
                 }
-            }
 
-            Section("By Model") {
-                if summary.byModel.isEmpty {
-                    Text("No usage recorded yet.")
-                        .foregroundStyle(.secondary)
+                usageSection(label: "By Day") {
+                    ForEach(summary.byDay, id: \.key) { bucket in
+                        usageRow(title: bucket.key, turns: bucket.turns, totalTokens: bucket.totalTokens)
+                    }
                 }
-                ForEach(summary.byModel) { bucket in
-                    usageRow(title: bucket.key, bucket: bucket)
-                }
-            }
 
-            Section("By Day") {
-                ForEach(summary.byDay) { bucket in
-                    usageRow(title: bucket.key, bucket: bucket)
-                }
+                priceSection
             }
-
-            priceSection
+            .padding(18)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .formStyle(.grouped)
         .onAppear(perform: loadPrices)
         .onChange(of: prices) { _, newValue in
             savePrices(newValue)
         }
     }
 
-    private func usageRow(title: String, bucket: UsageSummary.Bucket) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            HStack {
-                Text(title)
-                    .lineLimit(1)
-                Spacer()
-                Text(TokenEstimator.formattedCount(bucket.totalTokens) + " tok")
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
-            }
-            Text(
-                "\(bucket.turns) turn\(bucket.turns == 1 ? "" : "s") · \(TokenEstimator.formattedCount(bucket.promptTokens)) in / \(TokenEstimator.formattedCount(bucket.completionTokens)) out"
-            )
-            .font(.caption)
+    private var emptyText: some View {
+        Text("No usage recorded yet.")
+            .font(.footnote)
             .foregroundStyle(.secondary)
-        }
-        .padding(.vertical, 2)
     }
 
+    private var statsGrid: some View {
+        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
+            statCard(title: "Turns", value: "\(summary.turns)")
+            statCard(title: "Prompt Tokens", value: TokenEstimator.formattedCount(summary.promptTokens))
+            statCard(title: "Completion Tokens", value: TokenEstimator.formattedCount(summary.completionTokens))
+            statCard(title: "Total Tokens", value: TokenEstimator.formattedCount(summary.totalTokens))
+            if !prices.isEmpty {
+                statCard(
+                    title: "Estimated Cost",
+                    value: summary.cost(prices: prices).formatted(.currency(code: "USD"))
+                )
+            }
+        }
+    }
+
+    private func statCard(title: String, value: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Text(value)
+                .font(.system(.title3, design: .rounded).bold())
+                .monospacedDigit()
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassSurface()
+    }
+
+    private func usageSection(
+        label: String,
+        @ViewBuilder rows: () -> some View
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            SettingsSectionLabel(title: label)
+            VStack(spacing: 0) {
+                rows()
+            }
+            .glassSurface()
+        }
+    }
+
+    private func usageRow(title: String, turns: Int, totalTokens: Int) -> some View {
+        HStack {
+            Text(title)
+                .font(.subheadline)
+                .lineLimit(1)
+            Spacer()
+            Text("\(turns) turn\(turns == 1 ? "" : "s")")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Text(TokenEstimator.formattedCount(totalTokens) + " tok")
+                .font(.subheadline)
+                .monospacedDigit()
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+    }
+
+    // MARK: - Price Table
+
     private var priceSection: some View {
-        Section {
-            ForEach(prices) { price in
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(price.modelSubstring)
-                        .font(.subheadline)
-                    Text(
-                        "$\(String(format: "%.2f", price.inputDollarsPerMillion)) in / $\(String(format: "%.2f", price.outputDollarsPerMillion)) per 1M"
-                    )
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 10) {
+            SettingsSectionLabel(title: "Price Table")
+
+            VStack(spacing: 0) {
+                ForEach(prices) { price in
+                    HStack {
+                        Text(price.modelSubstring)
+                            .font(.subheadline)
+                        Spacer()
+                        Text(
+                            "$\(String(format: "%.2f", price.inputDollarsPerMillion)) in / $\(String(format: "%.2f", price.outputDollarsPerMillion)) per 1M"
+                        )
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                }
+                if prices.isEmpty {
+                    Text("No prices configured.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
                 }
             }
-            .onDelete { offsets in
-                prices.remove(atOffsets: offsets)
-            }
+            .glassSurface()
 
             HStack {
                 TextField("Model contains…", text: $newSubstring)
@@ -104,12 +156,13 @@ struct UsageView: View {
                 Button("Add") { addPrice() }
                     .disabled(!canAddPrice)
             }
-        } header: {
-            Text("Price Table")
-        } footer: {
+            .font(.caption)
+
             Text(
                 "Costs are estimates from your own per-model prices (USD per 1M tokens). Unpriced models are excluded."
             )
+            .font(.caption2)
+            .foregroundStyle(.secondary)
         }
     }
 
@@ -133,6 +186,8 @@ struct UsageView: View {
         newInputPrice = ""
         newOutputPrice = ""
     }
+
+    // MARK: - Persistence
 
     private func loadPrices() {
         guard
