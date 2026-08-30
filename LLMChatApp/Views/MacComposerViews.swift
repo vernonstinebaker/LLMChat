@@ -64,8 +64,8 @@ import SwiftUI
 
         var body: some View {
             HStack(spacing: 12) {
-                Menu {
-                    if !appState.configuredMCPServers.isEmpty {
+                if !appState.configuredMCPServers.isEmpty {
+                    Menu {
                         ForEach(appState.configuredMCPServers) { server in
                             Button {
                                 toggleMCPServer(server)
@@ -77,16 +77,26 @@ import SwiftUI
                                 }
                             }
                         }
+                    } label: {
+                        Label("Tools", systemImage: "wrench.and.screwdriver")
+                            .font(.caption.weight(.medium))
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .background(
+                                appState.currentConversationMCPServerIDs.isEmpty
+                                    ? Color.secondary.opacity(0.08)
+                                    : Color.accentColor.opacity(0.16),
+                                in: Capsule()
+                            )
+                            .foregroundStyle(
+                                appState.currentConversationMCPServerIDs.isEmpty ? Color.secondary : Color.accentColor
+                            )
                     }
-                } label: {
-                    Image(systemName: "plus")
-                        .font(.body.weight(.medium))
-                        .foregroundStyle(.secondary)
+                    .menuStyle(.borderlessButton)
+                    .fixedSize()
+                    .help("Activate MCP tools for this conversation")
+                    .accessibilityIdentifier("chat.toolsMenu")
                 }
-                .menuStyle(.borderlessButton)
-                .fixedSize()
-                .help("Tools")
-                .disabled(appState.configuredMCPServers.isEmpty)
 
                 Button {
                     viewModel.includeReasoning.toggle()

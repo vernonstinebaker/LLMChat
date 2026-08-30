@@ -190,6 +190,7 @@ struct FinalMessageBubble: View {
                             CodeBlockView(content: display.response)
                                 .font(.subheadline)
                             CopyButton(text: display.response)
+                                .offset(y: -8)
                         }
                         .padding(.horizontal, 14)
                         .padding(.vertical, 10)
@@ -207,6 +208,7 @@ struct FinalMessageBubble: View {
                             .font(.subheadline)
                             .textSelection(.enabled)
                         CopyButton(text: message.content, tint: .white.opacity(0.7))
+                            .offset(y: -8)
                     }
                     .padding(.horizontal, 14)
                     .padding(.vertical, 10)

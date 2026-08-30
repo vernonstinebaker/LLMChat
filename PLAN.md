@@ -60,6 +60,7 @@ Liquid Glass design system).
 | 33 | Models drill-down as navigation push (Done + Escape) | done | 2e31282 |
 | 34 | MCP servers panel in providers style | done | 6e62e7f |
 | 32 | LLMServerPlus-faithful settings details, models fetch fix, clickable dashboard | done | 1d71e7d |
+| 35 | UI feedback fixes: copy superscript, Tools capsule, providers push + swipe, form restyle | done | 196d97e |
 
 ## Global execution rules
 
@@ -823,6 +824,27 @@ Codex (`~/.codex/skills/`); OpenCode already discovers them via `~/.agents/skill
   shared edit sheet. No more stray navigation title / Done / floating + on macOS.
 
 **Commit:** `phase 34: MCP servers panel in providers style`
+
+
+## Phase 35: UI Feedback Fixes (copy superscript, Tools capsule, providers push + swipe, centered empties, form restyle)
+
+- Copy icons on chat bubbles raised superscript-style above the first text baseline
+  (`.offset(y: -8)` on top-aligned rows), assistant and user bubbles.
+- The greyed "+" in the composer footer was the MCP activation menu (disabled with no servers
+  configured). Replaced with a labeled **Tools** capsule in the Think/Workspace pill style,
+  shown only when MCP servers are configured.
+- Providers → Models: pushed navigation page redesigned to LLMServerPlus Models-tab conventions —
+  collapsible provider group header with count capsule, cube-icon rows, short name + monospaced
+  full id, `.toolbar` search, Done + Escape, centered error/empty states.
+- Provider cards: right-side navigation chevron; pencil/trash icons removed in favor of **swipe
+  actions** (Edit/Delete) using the SDK 27 container-wide swipe API
+  (`swipeActionsContainer()` + row `swipeActions`) — deployment target is macOS 27 so no gating.
+- Providers and MCP empty states centered horizontally + vertically.
+- Provider add/edit form restyled to LLMServerPlus `ProviderFormSheet` conventions: full-width
+  labeled fields on input surfaces, Provider/Authentication sections, prominent Save, Cancel/Save
+  bottom bar, Base URL field retained.
+
+**Commit:** `phase 35: UI feedback fixes — copy superscript, tools capsule, providers push and swipe, form restyle`
 
 
 ## Backlog (not phased — promote when justified)

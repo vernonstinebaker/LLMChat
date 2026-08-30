@@ -12,9 +12,7 @@ struct ProvidersSettingsView: View {
     @State private var isNewProfile = false
 
     var body: some View {
-        NavigationStack {
-            providersContent
-        }
+        providersContent
     }
 
     private var providersContent: some View {
@@ -37,19 +35,42 @@ struct ProvidersSettingsView: View {
                     systemImage: "cloud",
                     description: Text("Add a provider to start chatting.")
                 )
+                .frame(maxWidth: .infinity, minHeight: 320)
             } else {
-                ForEach(appState.providerProfiles) { profile in
-                    NavigationLink {
-                        ProviderModelsView(profile: profile)
-                    } label: {
-                        ProviderProfileCard(
-                            profile: profile,
-                            isActive: profile.id == appState.activeProviderProfileID,
-                            health: appState.modelCatalogState.health[profile.id]
-                        )
+                ScrollView {
+                    VStack(spacing: 12) {
+                        ForEach(appState.providerProfiles) { profile in
+                            NavigationLink {
+                                ProviderModelsView(profile: profile)
+                            } label: {
+                                ProviderProfileCard(
+                                    profile: profile,
+                                    isActive: profile.id == appState.activeProviderProfileID,
+                                    health: appState.modelCatalogState.health[profile.id]
+                                )
+                            }
+                            .buttonStyle(.plain)
+                            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                                Button {
+                                    editingProfile = profile
+                                    isNewProfile = false
+                                } label: {
+                                    Label("Edit", systemImage: "pencil")
+                                }
+                                .tint(.blue)
+
+                                Button(role: .destructive) {
+                                    appState.providerProfiles.removeAll { $0.id == profile.id }
+                                    Task { await appState.refreshCloudModelCatalogsAndAutoCorrect() }
+                                } label: {
+                                    Label("Delete", systemImage: "trash")
+                                }
+                            }
+                        }
                     }
-                    .buttonStyle(.plain)
                 }
+                .swipeActionsContainer()
+                .scrollContentBackground(.hidden)
             }
         }
         .sheet(item: $editingProfile) { profile in
@@ -90,9 +111,6 @@ private struct ProviderProfileCard: View {
     let profile: ProviderProfile
     let isActive: Bool
     let health: Bool?
-
-    @State private var editing = false
-    @State private var confirmDelete = false
 
     var body: some View {
         HStack(spacing: 12) {
@@ -147,53 +165,13 @@ private struct ProviderProfileCard: View {
                 .accessibilityIdentifier("providers.use.\(profile.name)")
             }
 
-            Button {
-                editing = true
-            } label: {
-                Image(systemName: "pencil.circle.fill")
-                    .foregroundStyle(.tint)
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("providers.edit.\(profile.name)")
-
-            Button(role: .destructive) {
-                confirmDelete = true
-            } label: {
-                Image(systemName: "minus.circle.fill")
-                    .foregroundStyle(.secondary)
-            }
-            .buttonStyle(.plain)
-            .disabled(isActive)
-            .accessibilityIdentifier("providers.delete.\(profile.name)")
+            Image(systemName: "chevron.right")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.tertiary)
         }
         .padding(12)
         .opacity(profile.isEnabled ? 1 : 0.6)
         .glassSurface()
-        .confirmationDialog(
-            "Delete \(profile.name)?",
-            isPresented: $confirmDelete,
-            titleVisibility: .visible
-        ) {
-            Button("Delete", role: .destructive) {
-                appState.providerProfiles.removeAll { $0.id == profile.id }
-            }
-        }
-        .sheet(isPresented: $editing) {
-            ProviderProfileFormSheet(initial: profile, isNew: false) { result in
-                if
-                    let index = appState.providerProfiles.firstIndex(where: { $0.id == profile.id })
-                {
-                    var updated = profile
-                    updated.name = result.name
-                    updated.type = result.type
-                    updated.baseURL = result.baseURL
-                    updated.apiKey = result.apiKey
-                    updated.isEnabled = result.isEnabled
-                    appState.providerProfiles[index] = updated
-                }
-                Task { await appState.refreshCloudModelCatalogsAndAutoCorrect() }
-            }
-        }
     }
 }
 
@@ -227,73 +205,44 @@ struct ProviderProfileFormSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section("Provider") {
-                    TextField("Name", text: $name)
-                        .accessibilityIdentifier("provider.form.name")
-                    Picker("Type", selection: $type) {
-                        ForEach(ProviderProfile.ProviderProfileType.allCases) { candidate in
-                            Text(candidate.displayName).tag(candidate)
-                        }
+            VStack(spacing: 0) {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 18) {
+                        providerSection
+                        authSection
                     }
-                    Toggle("Enabled", isOn: $isEnabled)
+                    .padding(20)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
 
-                Section {
-                    TextField(
-                        type == .openAICompatible ? "http://127.0.0.1:5801/v1" : type.defaultBaseURL,
-                        text: $baseURL
-                    )
-                    .autocorrectionDisabled()
-                    .accessibilityIdentifier("provider.form.baseURL")
-                } header: {
-                    Text("Base URL")
-                } footer: {
-                    Text("Leave empty to use \(type.defaultBaseURL).")
-                }
-
-                Section("Authentication") {
-                    Group {
-                        if revealKey {
-                            TextField("API key", text: $apiKey)
-                        } else {
-                            SecureField("API key", text: $apiKey)
-                        }
+                Divider()
+                HStack {
+                    Spacer()
+                    Button("Cancel") { dismiss() }
+                        .keyboardShortcut(.cancelAction)
+                    Button("Save") {
+                        dismiss()
+                        onSave(Result(
+                            name: name.trimmingCharacters(in: .whitespaces),
+                            type: type,
+                            baseURL: baseURL.trimmingCharacters(in: .whitespaces),
+                            apiKey: apiKey,
+                            isEnabled: isEnabled
+                        ))
                     }
-                    .autocorrectionDisabled()
-                    .accessibilityIdentifier("provider.form.apiKey")
-
-                    Button {
-                        revealKey.toggle()
-                    } label: {
-                        Label(revealKey ? "Hide" : "Reveal", systemImage: revealKey ? "eye.slash" : "eye")
-                    }
-                    .buttonStyle(.plain)
+                    .keyboardShortcut(.defaultAction)
+                    .buttonStyle(.borderedProminent)
+                    .disabled(!isValid)
+                    .accessibilityIdentifier("provider.form.save")
                 }
+                .padding(.horizontal, 20)
+                .padding(.vertical, 14)
             }
             .navigationTitle(isNew ? "Add Provider" : "Edit Provider")
             #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)
             #endif
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Cancel") { dismiss() }
-                    }
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Save") {
-                            dismiss()
-                            onSave(Result(
-                                name: name.trimmingCharacters(in: .whitespaces),
-                                type: type,
-                                baseURL: baseURL.trimmingCharacters(in: .whitespaces),
-                                apiKey: apiKey,
-                                isEnabled: isEnabled
-                            ))
-                        }
-                        .disabled(!isValid)
-                        .accessibilityIdentifier("provider.form.save")
-                    }
-                }
+                .frame(minWidth: 480, minHeight: 420)
                 .onAppear {
                     guard !loaded else { return }
                     loaded = true
@@ -304,6 +253,73 @@ struct ProviderProfileFormSheet: View {
                     isEnabled = initial.isEnabled
                 }
         }
-        .frame(minWidth: 420, minHeight: 320)
+    }
+
+    // MARK: - Sections
+
+    private var providerSection: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            SettingsSectionLabel(title: "Provider")
+
+            field("Name") {
+                TextField("My Provider", text: $name)
+                    .textFieldStyle(.plain)
+                    .accessibilityIdentifier("provider.form.name")
+            }
+
+            field("Type") {
+                Picker("", selection: $type) {
+                    ForEach(ProviderProfile.ProviderProfileType.allCases) { candidate in
+                        Text(candidate.displayName).tag(candidate)
+                    }
+                }
+                .labelsHidden()
+                .pickerStyle(.menu)
+            }
+
+            field("Base URL") {
+                TextField(
+                    type == .openAICompatible ? "http://127.0.0.1:5801/v1" : type.defaultBaseURL,
+                    text: $baseURL
+                )
+                .textFieldStyle(.plain)
+                .autocorrectionDisabled()
+                .accessibilityIdentifier("provider.form.baseURL")
+            }
+
+            Toggle("Enabled", isOn: $isEnabled)
+                .font(.subheadline)
+        }
+    }
+
+    private var authSection: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            SettingsSectionLabel(title: "Authentication")
+
+            field("API key") {
+                Group {
+                    if revealKey {
+                        TextField("API key", text: $apiKey)
+                    } else {
+                        SecureField("API key", text: $apiKey)
+                    }
+                }
+                .textFieldStyle(.plain)
+                .autocorrectionDisabled()
+                .accessibilityIdentifier("provider.form.apiKey")
+            }
+        }
+    }
+
+    private func field(_ label: String, @ViewBuilder content: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(label)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            content()
+                .padding(.horizontal, 10)
+                .padding(.vertical, 8)
+                .background(Color.secondary.opacity(0.08), in: .rect(cornerRadius: DesignTokens.CornerRadius.button))
+        }
     }
 }

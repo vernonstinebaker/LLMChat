@@ -32,13 +32,18 @@ struct MCPServersSettingsView: View {
                     systemImage: "wrench.and.screwdriver",
                     description: Text("Add an MCP server to extend the assistant with tools.")
                 )
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                ForEach(appState.configuredMCPServers) { server in
-                    MCPServerSettingsCard(
-                        server: server,
-                        onEdit: { editingServer = server },
-                        onDelete: { confirmDeleteID = server.id }
-                    )
+                ScrollView {
+                    VStack(spacing: 12) {
+                        ForEach(appState.configuredMCPServers) { server in
+                            MCPServerSettingsCard(
+                                server: server,
+                                onEdit: { editingServer = server },
+                                onDelete: { confirmDeleteID = server.id }
+                            )
+                        }
+                    }
                 }
             }
         }

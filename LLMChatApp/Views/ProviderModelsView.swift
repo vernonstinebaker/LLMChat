@@ -40,8 +40,10 @@ struct ProviderModelsView: View {
                     .buttonStyle(.borderedProminent)
                     .accessibilityIdentifier("providerModels.retry")
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if filtered.isEmpty {
                 ContentUnavailableView.search(text: searchText)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 modelList
             }
@@ -58,48 +60,85 @@ struct ProviderModelsView: View {
         #if os(macOS)
             .onExitCommand { dismiss() }
         #endif
-            .searchable(text: $searchText, prompt: "Search models…")
+            .searchable(
+                text: $searchText,
+                placement: .toolbar,
+                prompt: "Search models..."
+            )
             .task { await load() }
             .refreshable { await load() }
     }
 
+    @State private var groupExpanded = true
+
+    /// LLMServerPlus Models-tab conventions: collapsible provider group with
+    /// count, cube-icon rows, short name + monospaced id.
     private var modelList: some View {
-        List {
-            Section("\(filtered.count) model\(filtered.count == 1 ? "" : "s")") {
-                ForEach(filtered) { model in
-                    HStack(spacing: 12) {
-                        Image(systemName: "cpu")
-                            .font(.caption)
-                            .foregroundStyle(.tint)
-                            .frame(width: 28, height: 28)
-                            .background(Color.accentColor.opacity(0.1), in: .circle)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 10) {
+                SettingsSectionLabel(title: "Models (\(filtered.count))")
 
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(model.displayName)
-                                .font(.subheadline)
-                            Text(model.id)
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
-                        }
-
+                Button {
+                    withAnimation(.spring(duration: 0.3)) {
+                        groupExpanded.toggle()
+                    }
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "chevron.right")
+                            .font(.caption2.weight(.semibold))
+                            .rotationEffect(.degrees(groupExpanded ? 90 : 0))
+                        Text(profile.name.isEmpty ? "Models" : profile.name)
+                            .font(.subheadline.weight(.semibold))
+                        Text("\(filtered.count)")
+                            .font(.caption2)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(.thinMaterial, in: Capsule())
                         Spacer()
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("providerModels.groupHeader")
 
-                        if appState.modelPreferences.isFavorite(model.id) {
-                            Image(systemName: "star.fill")
-                                .font(.caption)
-                                .foregroundStyle(.yellow)
+                if groupExpanded {
+                    VStack(spacing: 0) {
+                        ForEach(filtered) { model in
+                            modelRow(model)
+                            Divider()
+                                .padding(.leading, 40)
                         }
                     }
-                    .padding(.vertical, 2)
+                    .glassSurface()
                 }
             }
+            .padding(18)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        #if os(macOS)
-        .listStyle(.inset)
-        #else
-        .listStyle(.insetGrouped)
-        #endif
+    }
+
+    private func modelRow(_ model: ModelInfo) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: "cube")
+                .font(.caption)
+                .foregroundStyle(.tint)
+                .frame(width: 28, height: 28)
+                .background(Color.accentColor.opacity(0.1), in: .circle)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(ModelPickerAggregator.shortName(model.id))
+                    .font(.subheadline)
+                Text(model.id)
+                    .font(.system(.caption2, design: .monospaced))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .contentShape(Rectangle())
     }
 
     private func load() async {

@@ -62,24 +62,26 @@
         }
 
         private var content: some View {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    SettingsDetailHeader(title: selection.title, subtitle: selection.subtitle)
-                    switch selection {
-                    case .dashboard:
-                        DashboardSettingsView { selection = $0 }
-                    case .providers:
-                        ProvidersSettingsView()
-                    case .mcp:
-                        MCPServersSettingsView()
-                    case .insights:
-                        UsageView()
-                    case .prompts:
-                        PromptLibraryView()
+            NavigationStack {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 16) {
+                        SettingsDetailHeader(title: selection.title, subtitle: selection.subtitle)
+                        switch selection {
+                        case .dashboard:
+                            DashboardSettingsView { selection = $0 }
+                        case .providers:
+                            ProvidersSettingsView()
+                        case .mcp:
+                            MCPServersSettingsView()
+                        case .insights:
+                            UsageView()
+                        case .prompts:
+                            PromptLibraryView()
+                        }
                     }
+                    .padding(18)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .padding(18)
-                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
     }
