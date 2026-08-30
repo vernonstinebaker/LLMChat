@@ -65,7 +65,7 @@ Liquid Glass design system).
 | 40 | Prompt Library flow aligned with Providers/MCP | done | 333e1ca |
 | 41 | MCP tool discovery + disclosure in settings | done | a291f8a |
 | 43 | Remove redundant Done button from Models page | done | 532db1f |
-| 45 | Sidebar selection correctness, edge-to-edge highlight | done | caeff67 |
+| 45 | Sidebar selection correctness, edge-to-edge highlight | done | 8acd27d |
 | 42b | Grouped, scrollable MCP tool disclosure | done | 6b6ece5 |
 | 44 | Sidebar active row cleanup: full-cell shade, no dot | done | b8b9035 |
 | 34 | MCP servers panel in providers style | done | 6e62e7f |
