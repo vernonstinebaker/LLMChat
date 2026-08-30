@@ -1,10 +1,10 @@
 import LLMChatKit
 import SwiftUI
 
-// MARK: - MCP Servers Settings
+// MARK: - MCP Servers Settings (LLMServerPlus mcpContent conventions)
 
-/// Settings-window MCP management in the Providers style: glass cards,
-/// Configured subsection label, and add/edit/delete.
+/// Settings-window MCP management: glass-card server rows, Configured
+/// subsection, add/edit/delete. Per-conversation activation lives in the chat.
 struct MCPServersSettingsView: View {
     @Environment(AppState.self) private var appState
 
@@ -13,29 +13,16 @@ struct MCPServersSettingsView: View {
     @State private var confirmDeleteID: UUID?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack {
-                SettingsSectionLabel(title: "Configured")
-                Spacer()
-                Button {
-                    isNewServer = true
-                    editingServer = MCPServerConfig()
-                } label: {
-                    Label("Add MCP Server", systemImage: "plus")
-                }
-                .accessibilityIdentifier("mcp.addServer")
-            }
-
-            if appState.configuredMCPServers.isEmpty {
-                ContentUnavailableView(
-                    "No MCP Servers",
-                    systemImage: "wrench.and.screwdriver",
-                    description: Text("Add an MCP server to extend the assistant with tools.")
-                )
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
-                ScrollView {
-                    VStack(spacing: 12) {
+        VStack(alignment: .leading, spacing: 20) {
+            SettingsSubsection(label: "Configured") {
+                VStack(alignment: .leading, spacing: 0) {
+                    if appState.configuredMCPServers.isEmpty {
+                        SettingsEmptyState(
+                            title: "No MCP servers configured",
+                            subtitle: "Add stdio or HTTP MCP servers to expose more tools.",
+                            systemImage: "wrench.and.screwdriver"
+                        )
+                    } else {
                         ForEach(appState.configuredMCPServers) { server in
                             MCPServerSettingsCard(
                                 server: server,
@@ -44,6 +31,18 @@ struct MCPServersSettingsView: View {
                             )
                         }
                     }
+                    HStack {
+                        Button {
+                            isNewServer = true
+                            editingServer = MCPServerConfig()
+                        } label: {
+                            Label("Add MCP Server", systemImage: "plus")
+                        }
+                        .buttonStyle(SettingsButtonStyle(isPrimary: true))
+                        .accessibilityIdentifier("mcp.addServer")
+                        Spacer()
+                    }
+                    .padding(.top, 10)
                 }
             }
         }
@@ -59,14 +58,10 @@ struct MCPServersSettingsView: View {
             }
         }
         .confirmationDialog(
-            "Delete \(editingServer?.label ?? confirmDeleteLabel ?? "server")?",
+            "Delete server?",
             isPresented: Binding(
                 get: { confirmDeleteID != nil },
-                set: {
-                    if !$0 {
-                        confirmDeleteID = nil
-                    }
-                }
+                set: { if !$0 { confirmDeleteID = nil } }
             ),
             titleVisibility: .visible
         ) {
@@ -81,67 +76,75 @@ struct MCPServersSettingsView: View {
             Button("Cancel", role: .cancel) { confirmDeleteID = nil }
         }
     }
-
-    private var confirmDeleteLabel: String? {
-        appState.configuredMCPServers.first { $0.id == confirmDeleteID }?.label
-    }
 }
 
-// MARK: - Server Card
+// MARK: - Server Card (LLMServerPlus MCPServerCard conventions)
 
 private struct MCPServerSettingsCard: View {
+    @Environment(AppState.self) private var appState
     let server: MCPServerConfig
     let onEdit: () -> Void
     let onDelete: () -> Void
 
-    var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: server.transportType == .http ? "network" : "terminal")
-                .font(.title3)
-                .foregroundStyle(.tint)
-                .frame(width: 36, height: 36)
-                .background(Color.purple.opacity(0.12), in: .rect(cornerRadius: DesignTokens.CornerRadius.button))
+    private var detailText: String {
+        server.transportType == .http ? server.url : server.command
+    }
 
-            VStack(alignment: .leading, spacing: 3) {
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: server.transportType == .http ? "network" : "terminal.fill")
+                .font(.system(size: 13))
+                .foregroundStyle(Color.accentColor)
+                .frame(width: 20, alignment: .center)
+            VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(server.label.isEmpty ? "Untitled" : server.label)
-                        .font(.subheadline.weight(.semibold))
-
-                    Text(server.transportType.displayName)
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(.quaternary, in: Capsule())
+                        .font(.system(size: 13, weight: .semibold, design: .rounded))
+                    TagBadge(text: server.transportType == .http ? "http" : "stdio")
                 }
-
-                Text(server.transportType == .http ? server.url : server.command)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                if !detailText.isEmpty {
+                    Text(detailText)
+                        .font(.system(size: 11, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                        .textSelection(.enabled)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
+                if appState.currentConversationMCPServerIDs.contains(server.id) {
+                    Text("Enabled in this chat")
+                        .font(.system(size: 10, weight: .medium, design: .rounded))
+                        .foregroundStyle(.tertiary)
+                        .lineLimit(1)
+                }
             }
-
+            .frame(maxWidth: .infinity, alignment: .leading)
             Spacer(minLength: 8)
 
             Button {
                 onEdit()
             } label: {
-                Image(systemName: "pencil.circle.fill")
-                    .foregroundStyle(.tint)
+                Image(systemName: "pencil")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 28, height: 28)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityIdentifier("mcp.edit.\(server.label)")
+            .help("Edit")
 
-            Button(role: .destructive) {
+            Button {
                 onDelete()
             } label: {
-                Image(systemName: "minus.circle.fill")
+                Image(systemName: "trash")
+                    .font(.system(size: 12))
                     .foregroundStyle(.secondary)
+                    .frame(width: 28, height: 28)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityIdentifier("mcp.delete.\(server.label)")
+            .help("Remove")
         }
-        .padding(12)
-        .glassSurface()
+        .padding(.vertical, 9)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

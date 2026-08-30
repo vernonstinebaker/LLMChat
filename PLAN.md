@@ -59,6 +59,7 @@ Liquid Glass design system).
 | 31 | Composer polish: PiChat send button + icon centering | done | 75012f1 |
 | 33 | Models drill-down as navigation push (Done + Escape) | done | 2e31282 |
 | 36 | Settings style parity with LLMServerPlus — reorder, swipe, insights, forms | done | 33fd5d8 |
+| 37 | Settings screens rebuilt on ported LLMServerPlus components | done | aeb9920 |
 | 34 | MCP servers panel in providers style | done | 6e62e7f |
 | 32 | LLMServerPlus-faithful settings details, models fetch fix, clickable dashboard | done | 1d71e7d |
 | 35 | UI feedback fixes: copy superscript, Tools capsule, providers push + swipe, form restyle | done | 3d8d350 |
@@ -868,6 +869,32 @@ Codex (`~/.codex/skills/`); OpenCode already discovers them via `~/.agents/skill
 - MCP + Providers empty states centered in the detail area.
 
 **Commit:** `phase 36: settings style parity with LLMServerPlus — reorder, swipe, insights, forms`
+
+
+## Phase 37: Settings Screens Rebuilt on Ported LLMServerPlus Components
+
+- Ported the LLMServerPlus style system verbatim into `SettingsUIComponents.swift`:
+  `SettingsHeader`, `SettingsSectionCard`, `SettingsField`, `SettingsSubsection`, `SettingsDivider`,
+  `SettingsEmptyState`, `TagBadge`, `GlassSurface`, `InputSurface`, `SettingsButtonStyle`,
+  `StyledSettingsTextField`, `StyledSecureSettingsTextField`, `CircularIconButton`,
+  `ServiceDot`, `ServiceHealthPill`, `ServiceIndicatorState`, `InsightStatCard`, plus LLMChat's
+  `SettingsSectionLabel` and `.glassSurface()` helpers (ungated for iOS).
+- Settings window shell now matches: sidebar (SidebarItemView style with hover states,
+  matchedGeometryEffect selection), 1pt divider, full-bleed `SettingsHeader` per section with
+  bottom hairline, and page wrappers with LLMServerPlus page insets (24/20/24).
+- Providers rebuilt on LLMServerPlus `providersContent` conventions: `SettingsSubsection("Configured")`,
+  `List(.plain)` rows using `ProviderCard` layout (drag handle, cloud icon, rounded semibold name,
+  type/disabled `TagBadge`s, `ServiceDot`, monospaced URL with middle truncation), trailing chevron,
+  `onMove` drag reorder, swipe Edit/Delete (replacing the pencil/trash icons per request), and
+  primary-styled "Add Provider" button.
+- MCP Servers rebuilt on LLMServerPlus `mcpContent` conventions: `SettingsSubsection("Configured")`,
+  `MCPServerCard`-style rows (transport icon, rounded name, stdio/http TagBadge, monospaced
+  command-or-URL, "Enabled in this chat" line, pencil/trash buttons), primary "Add MCP Server"
+  button, and `SettingsEmptyState` for the empty state.
+- Insights uses `InsightStatCard` + sectioned glass lists; Provider form uses `SettingsField`,
+  `StyledSettingsTextField`, and `StyledSecureSettingsTextField`.
+
+**Commit:** `phase 37: rebuild settings screens on ported LLMServerPlus components`
 
 
 ## Backlog (not phased — promote when justified)

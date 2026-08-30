@@ -1,10 +1,10 @@
 import LLMChatKit
 import SwiftUI
 
-// MARK: - Providers Settings
+// MARK: - Providers Settings (LLMServerPlus providersContent conventions)
 
-/// Manage unlimited named provider profiles: add, edit, delete, enable, and
-/// choose which one is active for new conversations.
+/// Manage unlimited named provider profiles: add, edit, delete, enable,
+/// drag-to-reorder, and drill into each provider's models.
 struct ProvidersSettingsView: View {
     @Environment(AppState.self) private var appState
 
@@ -12,97 +12,76 @@ struct ProvidersSettingsView: View {
     @State private var isNewProfile = false
 
     var body: some View {
-        providersContent
-    }
+        NavigationStack {
+            VStack(alignment: .leading, spacing: 20) {
+                SettingsSubsection(label: "Configured") {
+                    VStack(alignment: .leading, spacing: 0) {
+                        if appState.providerProfiles.isEmpty {
+                            SettingsEmptyState(
+                                title: "No providers configured",
+                                subtitle: "Add an OpenAI-compatible, Anthropic, or Gemini provider.",
+                                systemImage: "cloud.slash"
+                            )
+                        } else {
+                            List {
+                                ForEach(appState.providerProfiles) { profile in
+                                    NavigationLink {
+                                        ProviderModelsView(profile: profile)
+                                    } label: {
+                                        ProviderProfileCard(
+                                            profile: profile,
+                                            health: appState.modelCatalogState.health[profile.id]
+                                        )
+                                    }
+                                    .buttonStyle(.plain)
+                                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                                        Button {
+                                            editingProfile = profile
+                                            isNewProfile = false
+                                        } label: {
+                                            Label("Edit", systemImage: "pencil")
+                                        }
+                                        .tint(.blue)
 
-    private var providersContent: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack {
-                SettingsSectionLabel(title: "Configured")
-                Spacer()
-                Button {
-                    isNewProfile = true
-                    editingProfile = ProviderProfile(name: "", type: .openAICompatible)
-                } label: {
-                    Label("Add Provider", systemImage: "plus")
-                }
-                .accessibilityIdentifier("providers.add")
-            }
-
-            if appState.providerProfiles.isEmpty {
-                ContentUnavailableView(
-                    "No Providers",
-                    systemImage: "cloud",
-                    description: Text("Add a provider to start chatting.")
-                )
-                .frame(maxWidth: .infinity, minHeight: 320)
-            } else {
-                ScrollView {
-                    VStack(spacing: 12) {
-                        ForEach(appState.providerProfiles) { profile in
-                            NavigationLink {
-                                ProviderModelsView(profile: profile)
-                            } label: {
-                                ProviderProfileCard(
-                                    profile: profile,
-                                    health: appState.modelCatalogState.health[profile.id]
-                                )
-                            }
-                            .buttonStyle(.plain)
-                            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                                Button {
-                                    editingProfile = profile
-                                    isNewProfile = false
-                                } label: {
-                                    Label("Edit", systemImage: "pencil")
+                                        Button(role: .destructive) {
+                                            appState.providerProfiles.removeAll { $0.id == profile.id }
+                                            Task { await appState.refreshCloudModelCatalogsAndAutoCorrect() }
+                                        } label: {
+                                            Label("Delete", systemImage: "trash")
+                                        }
+                                    }
                                 }
-                                .tint(.blue)
-
-                                Button(role: .destructive) {
-                                    appState.providerProfiles.removeAll { $0.id == profile.id }
-                                    Task { await appState.refreshCloudModelCatalogsAndAutoCorrect() }
-                                } label: {
-                                    Label("Delete", systemImage: "trash")
+                                .onMove { fromOffsets, toOffset in
+                                    appState.providerProfiles.move(fromOffsets: fromOffsets, toOffset: toOffset)
                                 }
                             }
+                            .listStyle(.plain)
+                            .scrollContentBackground(.hidden)
                         }
-                        .reorderable()
-                    }
-                    .reorderContainer(for: ProviderProfile.self) { difference in
-                        applyReorder(difference)
+                        HStack {
+                            Button {
+                                isNewProfile = true
+                                editingProfile = ProviderProfile(name: "", type: .openAICompatible)
+                            } label: {
+                                Label("Add Provider", systemImage: "plus")
+                            }
+                            .buttonStyle(SettingsButtonStyle(isPrimary: true))
+                            .accessibilityIdentifier("providers.add")
+                            Spacer()
+                        }
+                        .padding(.top, 10)
                     }
                 }
-                .swipeActionsContainer()
-                .scrollContentBackground(.hidden)
+            }
+            .sheet(item: $editingProfile) { profile in
+                ProviderProfileFormSheet(
+                    initial: profile,
+                    isNew: isNewProfile
+                ) { result in
+                    apply(profile: profile, result: result)
+                }
             }
         }
-        .sheet(item: $editingProfile) { profile in
-            ProviderProfileFormSheet(
-                initial: profile,
-                isNew: isNewProfile
-            ) { result in
-                apply(profile: profile, result: result)
-            }
-        }
-    }
-
-    private func applyReorder(_ difference: ReorderDifference<UUID, ReorderableSingleCollectionIdentifier>) {
-        var reordered = appState.providerProfiles
-        let moving = Set(difference.sources)
-        var dragged: [ProviderProfile] = []
-        reordered.removeAll { profile in
-            guard moving.contains(profile.id) else { return false }
-            dragged.append(profile)
-            return true
-        }
-        switch difference.destination.position {
-        case let .before(id):
-            let index = reordered.firstIndex { $0.id == id } ?? reordered.endIndex
-            reordered.insert(contentsOf: dragged, at: index)
-        case .end:
-            reordered.append(contentsOf: dragged)
-        }
-        appState.providerProfiles = reordered
     }
 
     private func apply(profile: ProviderProfile, result: ProviderProfileFormSheet.Result) {
@@ -126,70 +105,55 @@ struct ProvidersSettingsView: View {
     }
 }
 
-// MARK: - Profile Card
+// MARK: - Profile Card (LLMServerPlus ProviderCard conventions)
 
 private struct ProviderProfileCard: View {
+    @Environment(AppState.self) private var appState
     let profile: ProviderProfile
     let health: Bool?
 
     var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: "line.3.horizontal")
-                .font(.caption)
+        HStack(spacing: 10) {
+            Image(systemName: "line.horizontal.3")
+                .font(.system(size: 12))
                 .foregroundStyle(.tertiary)
-
-            Image(systemName: "cloud")
-                .font(.title3)
-                .foregroundStyle(.tint)
-                .frame(width: 36, height: 36)
-                .background(Color.accentColor.opacity(0.12), in: .rect(cornerRadius: DesignTokens.CornerRadius.button))
-
-            VStack(alignment: .leading, spacing: 3) {
+                .frame(width: 20, alignment: .center)
+            Image(systemName: "cloud.fill")
+                .font(.system(size: 13))
+                .foregroundStyle(Color.accentColor)
+                .frame(width: 20, alignment: .center)
+            VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(profile.name)
-                        .font(.subheadline.weight(.semibold))
-                    Text(profile.type.displayName)
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(.quaternary, in: Capsule())
+                        .font(.system(size: 13, weight: .semibold, design: .rounded))
+                    TagBadge(text: profile.type.displayName)
                     if !profile.isEnabled {
-                        Text("Disabled")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(.quaternary, in: Capsule())
+                        TagBadge(text: "disabled")
+                    }
+                    if let health {
+                        ServiceDot(state: health ? .healthy : .unhealthy)
                     }
                 }
-
-                Text(profile.resolvedBaseURL)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                if !profile.resolvedBaseURL.isEmpty {
+                    Text(profile.resolvedBaseURL)
+                        .font(.system(size: 11, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                        .textSelection(.enabled)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
             }
-
             Spacer(minLength: 8)
-
-            if let health {
-                Circle()
-                    .fill(health ? Color.green : Color.red)
-                    .frame(width: 7, height: 7)
-                    .help(health ? "Reachable" : "Unreachable")
-            }
-
             Image(systemName: "chevron.right")
-                .font(.caption.weight(.semibold))
+                .font(.system(size: 9, weight: .semibold))
                 .foregroundStyle(.tertiary)
         }
-        .padding(12)
-        .opacity(profile.isEnabled ? 1 : 0.6)
-        .glassSurface()
+        .padding(.vertical, 9)
+        .opacity(profile.isEnabled ? 1.0 : 0.65)
     }
 }
 
-// MARK: - Profile Form
+// MARK: - Provider Form (LLMServerPlus ProviderFormSheet conventions)
 
 struct ProviderProfileFormSheet: View {
     struct Result {
@@ -210,7 +174,6 @@ struct ProviderProfileFormSheet: View {
     @State private var baseURL = ""
     @State private var apiKey = ""
     @State private var isEnabled = true
-    @State private var revealKey = false
     @State private var loaded = false
 
     private var isValid: Bool {
@@ -219,11 +182,44 @@ struct ProviderProfileFormSheet: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 0) {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 18) {
-                        providerSection
-                        authSection
+                        SettingsField(label: "Name") {
+                            StyledSettingsTextField(text: $name, placeholder: "My Provider")
+                                .accessibilityIdentifier("provider.form.name")
+                        }
+
+                        SettingsField(label: "Type") {
+                            Picker("", selection: $type) {
+                                ForEach(ProviderProfile.ProviderProfileType.allCases) { candidate in
+                                    Text(candidate.displayName).tag(candidate)
+                                }
+                            }
+                            .labelsHidden()
+                            .pickerStyle(.menu)
+                        }
+
+                        Toggle("Enabled", isOn: $isEnabled)
+                            .font(.system(size: 13))
+
+                        SettingsField(
+                            label: "Base URL",
+                            hint: "Leave empty to use \(type.defaultBaseURL)."
+                        ) {
+                            StyledSettingsTextField(
+                                text: $baseURL,
+                                placeholder: type == .openAICompatible
+                                    ? "http://127.0.0.1:5801/v1"
+                                    : type.defaultBaseURL
+                            )
+                            .accessibilityIdentifier("provider.form.baseURL")
+                        }
+
+                        SettingsField(label: "Authentication") {
+                            StyledSecureSettingsTextField(text: $apiKey, placeholder: "API key")
+                                .accessibilityIdentifier("provider.form.apiKey")
+                        }
                     }
                     .padding(20)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -245,7 +241,7 @@ struct ProviderProfileFormSheet: View {
                         ))
                     }
                     .keyboardShortcut(.defaultAction)
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(SettingsButtonStyle(isPrimary: true))
                     .disabled(!isValid)
                     .accessibilityIdentifier("provider.form.save")
                 }
@@ -266,74 +262,6 @@ struct ProviderProfileFormSheet: View {
                     apiKey = initial.apiKey
                     isEnabled = initial.isEnabled
                 }
-        }
-    }
-
-    // MARK: - Sections
-
-    private var providerSection: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            SettingsSectionLabel(title: "Provider")
-
-            field("Name") {
-                TextField("My Provider", text: $name)
-                    .textFieldStyle(.plain)
-                    .accessibilityIdentifier("provider.form.name")
-            }
-
-            field("Type") {
-                Picker("", selection: $type) {
-                    ForEach(ProviderProfile.ProviderProfileType.allCases) { candidate in
-                        Text(candidate.displayName).tag(candidate)
-                    }
-                }
-                .labelsHidden()
-                .pickerStyle(.menu)
-            }
-
-            field("Base URL") {
-                TextField(
-                    type == .openAICompatible ? "http://127.0.0.1:5801/v1" : type.defaultBaseURL,
-                    text: $baseURL
-                )
-                .textFieldStyle(.plain)
-                .autocorrectionDisabled()
-                .accessibilityIdentifier("provider.form.baseURL")
-            }
-
-            Toggle("Enabled", isOn: $isEnabled)
-                .font(.subheadline)
-        }
-    }
-
-    private var authSection: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            SettingsSectionLabel(title: "Authentication")
-
-            field("API key") {
-                Group {
-                    if revealKey {
-                        TextField("API key", text: $apiKey)
-                    } else {
-                        SecureField("API key", text: $apiKey)
-                    }
-                }
-                .textFieldStyle(.plain)
-                .autocorrectionDisabled()
-                .accessibilityIdentifier("provider.form.apiKey")
-            }
-        }
-    }
-
-    private func field(_ label: String, @ViewBuilder content: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(label)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            content()
-                .padding(.horizontal, 10)
-                .padding(.vertical, 8)
-                .background(Color.secondary.opacity(0.08), in: .rect(cornerRadius: DesignTokens.CornerRadius.button))
         }
     }
 }
