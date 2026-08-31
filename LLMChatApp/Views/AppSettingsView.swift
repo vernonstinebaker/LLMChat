@@ -9,7 +9,6 @@
     /// Providers, MCP, Insights, and Prompt Library. Chat-scoped configuration
     /// lives in the main window's inspector instead.
     struct AppSettingsView: View {
-        @Environment(AppState.self) private var appState
         var onClose: () -> Void
 
         @State private var selection: SettingsSection = .dashboard

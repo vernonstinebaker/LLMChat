@@ -116,7 +116,7 @@ struct ModelSelectorSheet: View {
                 ForEach(filteredGroups) { group in
                     Section(group.profileName) {
                         ForEach(group.models) { model in
-                            modelRow(modelID: model.id, profileID: group.profileID, profileName: group.profileName)
+                            modelRow(modelID: model.id, profileID: group.profileID)
                         }
                     }
                 }
@@ -151,16 +151,14 @@ struct ModelSelectorSheet: View {
         }
         .frame(width: 340, height: 440)
         .onAppear {
-            if appState.availableModels.isEmpty {
-                Task { await appState.loadModels() }
-            }
+            Task { await appState.loadModels() }
         }
     }
 
     private var favoritesSection: some View {
         Section {
             ForEach(favoriteModels, id: \.modelID) { entry in
-                modelRow(modelID: entry.modelID, profileID: entry.profileID, profileName: entry.profileName)
+                modelRow(modelID: entry.modelID, profileID: entry.profileID)
             }
         } header: {
             Label("Favorites", systemImage: "star.fill")
@@ -169,14 +167,11 @@ struct ModelSelectorSheet: View {
     }
 
     private var favoriteModels: [ModelPickerAggregator.Entry] {
-        appState.modelPreferences.favoriteModelIDs.sorted().compactMap { id in
-            ModelPickerAggregator.entry(
-                for: id,
-                profiles: appState.providerProfiles,
-                catalogs: appState.modelCatalogState.catalogs,
-                activeProfileID: appState.activeProviderProfileID
-            )
-        }
+        ModelPickerAggregator.favoriteEntries(
+            favoriteModelIDs: appState.modelPreferences.favoriteModelIDs,
+            profiles: appState.providerProfiles,
+            catalogs: appState.modelCatalogState.catalogs
+        )
     }
 
     @State private var customModelID = ""
@@ -193,7 +188,7 @@ struct ModelSelectorSheet: View {
         }
     }
 
-    private func modelRow(modelID: String, profileID: UUID, profileName: String) -> some View {
+    private func modelRow(modelID: String, profileID: UUID) -> some View {
         Button {
             select(modelID, profileID: profileID)
         } label: {

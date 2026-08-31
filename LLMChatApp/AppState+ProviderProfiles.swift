@@ -96,27 +96,6 @@ extension AppState {
         }
         return providerProfiles.first(where: \.isEnabled) ?? providerProfiles.first
     }
-
-    func loadModelsFromServer() async {
-        guard let baseURL = config.baseURL else {
-            modelsError = "Invalid server URL"
-            return
-        }
-
-        var request = URLRequest(url: baseURL.appendingPathComponent("models"))
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
-        if let token = config.authToken, !token.isEmpty {
-            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        }
-
-        do {
-            let (data, _) = try await URLSession.shared.data(for: request)
-            let response = try JSONDecoder().decode(ModelListResponse.self, from: data)
-            availableModels = response.data
-        } catch {
-            modelsError = error.localizedDescription
-        }
-    }
 }
 
 extension AppState {
@@ -229,11 +208,7 @@ extension AppState {
         modelsError = nil
         defer { isLoadingModels = false }
 
-        if config.providerType == .openAICompatible {
-            await loadModelsFromServer()
-        } else {
-            await refreshCloudModelCatalogsAndAutoCorrect()
-        }
+        await refreshCloudModelCatalogsAndAutoCorrect()
         chatViewModel.loadModels(from: availableModels)
     }
 
@@ -321,12 +296,6 @@ extension AppState {
         }
         return servers
     }
-}
-
-// MARK: - Model List Response (local decode type)
-
-private struct ModelListResponse: Decodable {
-    let data: [ModelInfo]
 }
 
 // MARK: - Conversation Helpers

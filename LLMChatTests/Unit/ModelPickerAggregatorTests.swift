@@ -59,6 +59,17 @@ final class ModelPickerAggregatorTests: XCTestCase {
         XCTAssertEqual(entry?.profileName, "Relay")
     }
 
+    func testFavoriteEntriesExcludeModelsNoLongerAdvertisedByAProfile() {
+        let entries = ModelPickerAggregator.favoriteEntries(
+            favoriteModelIDs: ["llama-3", "retired-model"],
+            profiles: profiles,
+            catalogs: catalogs
+        )
+
+        XCTAssertEqual(entries.map(\.modelID), ["llama-3"])
+        XCTAssertEqual(entries.first?.profileID, profiles[0].id)
+    }
+
     func testShortNameStripsNamespace() {
         XCTAssertEqual(ModelPickerAggregator.shortName("mlx-community/Qwen3-8B-4bit"), "Qwen3-8B-4bit")
         XCTAssertEqual(ModelPickerAggregator.shortName("gpt-4o"), "gpt-4o")

@@ -541,6 +541,50 @@ final class AppStateTests: XCTestCase {
         XCTAssertEqual(resolved?.id, second.id)
     }
 
+    func testAutoCorrectRepairsStaleModelForOpenAICompatibleProfile() throws {
+        let appState = AppState()
+        let profile = ProviderProfile(
+            name: "Local",
+            type: .openAICompatible,
+            baseURL: "http://127.0.0.1:5801"
+        )
+        appState.providerProfiles = [profile]
+        appState.activeProviderProfileID = profile.id
+        appState.modelCatalogState.catalogs[profile.id] = [ModelInfo(id: "available-model")]
+        appState.availableModels = [ModelInfo(id: "available-model")]
+        appState.chatViewModel.selectedModel = "retired-model"
+        let conversation = try requireCurrentConversation(in: appState)
+        conversation.selectedModel = "retired-model"
+        conversation.providerProfileID = profile.id
+
+        appState.autoCorrectSelectedModel()
+
+        XCTAssertEqual(appState.chatViewModel.selectedModel, "available-model")
+        XCTAssertEqual(conversation.selectedModel, "available-model")
+        XCTAssertEqual(conversation.providerProfileID, profile.id)
+    }
+
+    func testAutoCorrectKeepsReplacementWithinConversationProfileCatalog() throws {
+        let appState = AppState()
+        let first = ProviderProfile(name: "First", type: .openAICompatible, baseURL: "http://first")
+        let second = ProviderProfile(name: "Second", type: .openAICompatible, baseURL: "http://second")
+        appState.providerProfiles = [first, second]
+        appState.activeProviderProfileID = first.id
+        appState.modelCatalogState.catalogs[first.id] = [ModelInfo(id: "first-model")]
+        appState.modelCatalogState.catalogs[second.id] = [ModelInfo(id: "second-model")]
+        appState.availableModels = [ModelInfo(id: "first-model"), ModelInfo(id: "second-model")]
+        appState.chatViewModel.selectedModel = "retired-model"
+        let conversation = try requireCurrentConversation(in: appState)
+        conversation.selectedModel = "retired-model"
+        conversation.providerProfileID = second.id
+
+        appState.autoCorrectSelectedModel()
+
+        XCTAssertEqual(appState.chatViewModel.selectedModel, "second-model")
+        XCTAssertEqual(conversation.selectedModel, "second-model")
+        XCTAssertEqual(conversation.providerProfileID, second.id)
+    }
+
     func testNewConversationUsesDefaultChatParameters() {
         let appState = AppState()
         let vm = appState.chatViewModel

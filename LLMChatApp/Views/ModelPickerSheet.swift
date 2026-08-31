@@ -213,15 +213,15 @@ private struct ModelPickerRow: View {
             }
         #else
             .contextMenu {
-                    Button {
-                        onToggleFavorite()
-                    } label: {
-                        Label(
-                            isFavorite ? "Remove Favorite" : "Add Favorite",
-                            systemImage: isFavorite ? "star.slash" : "star"
-                        )
-                    }
+                Button {
+                    onToggleFavorite()
+                } label: {
+                    Label(
+                        isFavorite ? "Remove Favorite" : "Add Favorite",
+                        systemImage: isFavorite ? "star.slash" : "star"
+                    )
                 }
+            }
         #endif
     }
 }

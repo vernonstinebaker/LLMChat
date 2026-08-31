@@ -67,6 +67,29 @@ enum ModelPickerAggregator {
         )
     }
 
+    /// Returns only favorites that are still advertised by an enabled
+    /// provider profile. Persisted favorites are retained for providers that
+    /// are temporarily unavailable, but are never presented as live models.
+    static func favoriteEntries(
+        favoriteModelIDs: Set<String>,
+        profiles: [ProviderProfile],
+        catalogs: [UUID: [ModelInfo]]
+    ) -> [Entry] {
+        profiles
+            .filter(\.isEnabled)
+            .flatMap { profile in
+                (catalogs[profile.id] ?? []).compactMap { model in
+                    guard favoriteModelIDs.contains(model.id) else { return nil }
+                    return Entry(
+                        modelID: model.id,
+                        profileID: profile.id,
+                        profileName: profile.name,
+                        shortName: shortName(model.id)
+                    )
+                }
+            }
+    }
+
     static func shortName(_ modelID: String) -> String {
         modelID.components(separatedBy: "/").last ?? modelID
     }

@@ -149,8 +149,9 @@ extension AppState {
     /// If the current conversation's model is no longer available, silently
     /// repair it to a favorite or the first available model.
     func autoCorrectSelectedModel() {
-        guard config.providerType != .openAICompatible else { return }
-        let available = availableModels.map(\.id)
+        let profile = providerProfileForCurrentModel()
+        let profileModels = profile.flatMap { modelCatalogState.catalogs[$0.id] }
+        let available = (profileModels ?? availableModels).map(\.id)
         guard !available.isEmpty else { return }
         let favorites = modelPreferences.favoriteModelIDs.sorted()
         guard
@@ -161,5 +162,8 @@ extension AppState {
             ) else { return }
         chatViewModel.selectedModel = replacement
         currentConversation?.selectedModel = replacement
+        if let profile {
+            currentConversation?.providerProfileID = profile.id
+        }
     }
 }

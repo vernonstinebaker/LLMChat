@@ -60,9 +60,6 @@ targets:
     platform: iOS
     deploymentTarget: "27.0"
     sources:
-      - path: LLMChatApp
-        excludes:
-          - "LLMChatApp.swift"
       - path: LLMChatTests/Helpers
       - path: LLMChatTests/UI
     dependencies:

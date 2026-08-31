@@ -409,17 +409,17 @@ private struct EditUserMessageSheet: View {
                 }
             #else
                 .toolbar {
-                        ToolbarItem(placement: .cancellationAction) {
-                            Button("Cancel") { dismiss() }
-                                .keyboardShortcut(.cancelAction)
-                        }
-                        ToolbarItem(placement: .confirmationAction) {
-                            Button("Save") { save() }
-                                .disabled(trimmedText.isEmpty)
-                                .keyboardShortcut(.defaultAction)
-                                .accessibilityIdentifier("chat.editMessageSave")
-                        }
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cancel") { dismiss() }
+                            .keyboardShortcut(.cancelAction)
                     }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Save") { save() }
+                            .disabled(trimmedText.isEmpty)
+                            .keyboardShortcut(.defaultAction)
+                            .accessibilityIdentifier("chat.editMessageSave")
+                    }
+                }
             #endif
         }
         .onAppear {

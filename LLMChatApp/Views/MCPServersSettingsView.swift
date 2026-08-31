@@ -211,37 +211,76 @@ private struct MCPServerSettingsCard: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
                     ForEach(MCPToolGrouper.group(tools)) { group in
-                        VStack(alignment: .leading, spacing: 0) {
-                            SettingsSectionLabel(title: group.prefix)
-                                .padding(.horizontal, 10)
-                                .padding(.top, 6)
-                            ForEach(group.tools) { tool in
-                                HStack(spacing: 8) {
-                                    Image(systemName: "wrench")
-                                        .font(.system(size: 10))
-                                        .foregroundStyle(.secondary)
-                                        .frame(width: 16)
-                                    VStack(alignment: .leading, spacing: 1) {
-                                        Text(tool.name)
-                                            .font(.system(size: 11, weight: .medium, design: .monospaced))
-                                        if !tool.description.isEmpty {
-                                            Text(tool.description)
-                                                .font(.system(size: 10))
-                                                .foregroundStyle(.secondary)
-                                                .lineLimit(1)
-                                        }
-                                    }
-                                    Spacer(minLength: 0)
-                                }
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 5)
-                            }
-                        }
+                        MCPToolGroupDisclosure(group: group)
                     }
                 }
                 .padding(.bottom, 8)
             }
             .frame(maxHeight: 280)
+        }
+    }
+}
+
+// MARK: - Tool Group Disclosure
+
+private struct MCPToolGroupDisclosure: View {
+    let group: MCPToolGrouper.Group
+
+    @State private var expanded = true
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Button {
+                withAnimation(.easeInOut(duration: 0.18)) {
+                    expanded.toggle()
+                }
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundStyle(.secondary)
+                        .rotationEffect(.degrees(expanded ? 90 : 0))
+                        .frame(width: 12)
+                    SettingsSectionLabel(title: group.prefix)
+                    Spacer(minLength: 8)
+                    Text("\(group.tools.count)")
+                        .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 3)
+                        .background(Capsule().fill(Color.primary.opacity(0.06)))
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 7)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("mcp.toolGroup.\(group.id)")
+            .accessibilityValue(expanded ? "Expanded" : "Collapsed")
+
+            if expanded {
+                ForEach(group.tools) { tool in
+                    HStack(spacing: 8) {
+                        Image(systemName: "wrench")
+                            .font(.system(size: 10))
+                            .foregroundStyle(.secondary)
+                            .frame(width: 16)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(tool.name)
+                                .font(.system(size: 11, weight: .medium, design: .monospaced))
+                            if !tool.description.isEmpty {
+                                Text(tool.description)
+                                    .font(.system(size: 10))
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                            }
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                }
+            }
         }
     }
 }

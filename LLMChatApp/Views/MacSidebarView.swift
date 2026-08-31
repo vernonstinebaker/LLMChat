@@ -349,8 +349,6 @@
         @Binding var exportTarget: ConversationRecord?
         @Binding var exportKind: ConversationTransferKind
 
-        @State private var confirmDelete = false
-
         var body: some View {
             ConversationSidebarRow(
                 conversation: conversation,
@@ -383,13 +381,6 @@
                 } label: {
                     Label("Delete", systemImage: "trash")
                 }
-            }
-            .confirmationDialog(
-                "Delete \(conversation.title)?",
-                isPresented: $confirmDelete,
-                titleVisibility: .visible
-            ) {
-                Button("Delete", role: .destructive) { onDelete() }
             }
         }
     }

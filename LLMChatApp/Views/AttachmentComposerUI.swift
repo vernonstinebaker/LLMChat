@@ -1,6 +1,5 @@
 import LLMChatKit
 import SwiftUI
-import UniformTypeIdentifiers
 
 // MARK: - Attachment Composer UI
 
@@ -83,26 +82,5 @@ private struct PendingAttachmentChip: View {
             .offset(x: 4, y: -4)
             .accessibilityIdentifier("chat.removeAttachment")
         }
-    }
-}
-
-/// Loads image data from a file URL, mapping the extension to a media type.
-enum AttachmentLoader {
-    static func load(from url: URL) -> MessageAttachment? {
-        let supported: [UTType] = [.jpeg, .png, .gif, UTType("public.webp")].compactMap(\.self)
-        guard let type = UTType(filenameExtension: url.pathExtension), supported.contains(type) else {
-            return nil
-        }
-        guard let data = try? Data(contentsOf: url), !data.isEmpty else { return nil }
-        let mediaType: MessageAttachment.MediaType = if type == .png {
-            .png
-        } else if type == .gif {
-            .gif
-        } else if type.identifier == "public.webp" {
-            .webp
-        } else {
-            .jpeg
-        }
-        return MessageAttachment(data: data, mediaType: mediaType)
     }
 }

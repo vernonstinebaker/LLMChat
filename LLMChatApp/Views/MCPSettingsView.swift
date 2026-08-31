@@ -22,35 +22,6 @@ private struct MCPEnvironmentVariableDraft: Identifiable, Equatable {
     }
 }
 
-private struct MCPEnvironmentVariableRow: View {
-    @Binding var variable: MCPEnvironmentVariableDraft
-
-    var body: some View {
-        HStack(spacing: 8) {
-            TextField("Key", text: $variable.key)
-                .autocorrectionDisabled()
-            #if os(iOS)
-                .textInputAutocapitalization(.never)
-            #endif
-            TextField("Value", text: $variable.value)
-                .autocorrectionDisabled()
-        }
-    }
-}
-
-private struct MCPArgumentRow: View {
-    @Binding var argument: MCPArgumentDraft
-
-    var body: some View {
-        TextField("Argument", text: $argument.value)
-            .autocorrectionDisabled()
-            .font(.system(.caption, design: .monospaced))
-        #if os(iOS)
-            .textInputAutocapitalization(.never)
-        #endif
-    }
-}
-
 // MARK: - MCP Settings View
 
 /// Sheet for managing globally configured MCP servers or per-conversation activation.

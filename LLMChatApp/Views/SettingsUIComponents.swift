@@ -1,4 +1,3 @@
-import LLMChatKit
 import SwiftUI
 
 // MARK: - LLMServerPlus Settings Style System (ported) + LLMChat helpers
@@ -55,53 +54,6 @@ struct SettingsHeader<Trailing: View>: View {
         #else
             Color(uiColor: .systemBackground)
         #endif
-    }
-}
-
-// MARK: SettingsSectionCard
-
-struct SettingsSectionCard<Content: View>: View {
-    let title: String
-    let icon: String
-    let description: String?
-    @ViewBuilder let content: () -> Content
-
-    init(
-        title: String,
-        icon: String,
-        description: String? = nil,
-        @ViewBuilder content: @escaping () -> Content
-    ) {
-        self.title = title
-        self.icon = icon
-        self.description = description
-        self.content = content
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 8) {
-                Image(systemName: icon)
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(Color.accentColor)
-                Text(title.uppercased())
-                    .font(.system(size: 11, weight: .bold))
-                    .foregroundStyle(.secondary)
-                    .tracking(0.5)
-            }
-
-            if let description {
-                Text(description)
-                    .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
-            }
-
-            content()
-        }
-        .padding(18)
-        .background {
-            GlassSurface(cornerRadius: 16)
-        }
     }
 }
 
@@ -201,26 +153,7 @@ struct TagBadge: View {
     }
 }
 
-// MARK: GlassSurface / InputSurface
-
-struct GlassSurface: View {
-    let cornerRadius: CGFloat
-    var emphasis = false
-
-    var body: some View {
-        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-            .fill(emphasis ? AnyShapeStyle(.regularMaterial) : AnyShapeStyle(.thinMaterial))
-            .overlay(
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .stroke(Color.white.opacity(emphasis ? 0.16 : 0.1), lineWidth: 1)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .stroke(Color.primary.opacity(0.06), lineWidth: 1)
-            )
-            .shadow(color: Color.black.opacity(0.08), radius: emphasis ? 16 : 10, x: 0, y: emphasis ? 8 : 4)
-    }
-}
+// MARK: InputSurface
 
 struct InputSurface: View {
     let cornerRadius: CGFloat
@@ -320,73 +253,7 @@ struct StyledSecureSettingsTextField: View {
     }
 }
 
-// MARK: CircularIconButton
-
-struct CircularIconButton: View {
-    let systemName: String
-    let help: String?
-    let action: () -> Void
-
-    @State private var isHovered = false
-
-    init(systemName: String, help: String? = nil, action: @escaping () -> Void) {
-        self.systemName = systemName
-        self.help = help
-        self.action = action
-    }
-
-    var body: some View {
-        Button(action: action) {
-            ZStack {
-                Circle()
-                    .fill(.ultraThinMaterial.opacity(isHovered ? 0.95 : 0.8))
-
-                if isHovered {
-                    Circle()
-                        .fill(
-                            LinearGradient(
-                                colors: [Color.accentColor.opacity(0.1), Color.clear],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
-                }
-
-                Image(systemName: systemName)
-                    .font(.system(size: 14))
-                    .foregroundStyle(isHovered ? Color.accentColor : .primary)
-            }
-            .frame(width: 28, height: 28)
-            .overlay(
-                Circle()
-                    .strokeBorder(
-                        LinearGradient(
-                            colors: [
-                                Color.white.opacity(isHovered ? 0.2 : 0.12),
-                                Color.primary.opacity(isHovered ? 0.15 : 0.1)
-                            ],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        ),
-                        lineWidth: 1
-                    )
-            )
-            .shadow(
-                color: isHovered ? Color.accentColor.opacity(0.15) : .clear,
-                radius: 4, x: 0, y: 1
-            )
-        }
-        .buttonStyle(.plain)
-        .onHover { hovering in
-            withAnimation(.easeOut(duration: 0.15)) {
-                isHovered = hovering
-            }
-        }
-        .help(help ?? "")
-    }
-}
-
-// MARK: ServiceIndicatorState + dots/pills
+// MARK: ServiceIndicatorState + dots
 
 enum ServiceIndicatorState {
     case healthy
@@ -394,16 +261,6 @@ enum ServiceIndicatorState {
     case unhealthy
     case unknown
     case unavailable
-
-    var label: String {
-        switch self {
-        case .healthy: "Healthy"
-        case .degraded: "Degraded"
-        case .unhealthy: "Unreachable"
-        case .unknown: "Unknown"
-        case .unavailable: "Unavailable"
-        }
-    }
 }
 
 struct ServiceDot: View {
@@ -427,65 +284,6 @@ struct ServiceDot: View {
                 color: state == .healthy ? .green.opacity(0.5) : state == .degraded ? .yellow.opacity(0.5) : .clear,
                 radius: 3
             )
-    }
-}
-
-struct ServiceHealthPill: View {
-    let label: String
-    let state: ServiceIndicatorState
-
-    private var color: Color {
-        switch state {
-        case .healthy: .green
-        case .degraded: .yellow
-        case .unhealthy: .red
-        case .unknown: .orange
-        case .unavailable: .secondary
-        }
-    }
-
-    var body: some View {
-        HStack(spacing: 5) {
-            ServiceDot(state: state)
-            Text(label)
-                .font(.system(size: 11, weight: .medium))
-            Text(state.label)
-                .font(.system(size: 11))
-                .foregroundStyle(.secondary)
-        }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 6)
-        .background {
-            Capsule()
-                .fill(color.opacity(0.08))
-                .overlay(Capsule().stroke(color.opacity(0.18), lineWidth: 1))
-        }
-    }
-}
-
-// MARK: InsightStatCard
-
-struct InsightStatCard: View {
-    let label: String
-    let value: String
-    let secondary: String
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(value)
-                .font(.system(size: 20, weight: .bold, design: .rounded))
-                .lineLimit(1)
-            Text(label)
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(.secondary)
-            Text(secondary)
-                .font(.system(size: 11))
-                .foregroundStyle(.tertiary)
-                .lineLimit(1)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(12)
-        .background { InputSurface(cornerRadius: 12) }
     }
 }
 

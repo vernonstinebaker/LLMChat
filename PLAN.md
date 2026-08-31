@@ -77,6 +77,7 @@ Liquid Glass design system).
 | 35 | UI feedback fixes: copy superscript, Tools capsule, providers push + swipe, form restyle | done | 3d8d350 |
 | 49 | Per-conversation view models for background turns | done | 9dde05e |
 | 50 | Initial audit remediation: credentials, runtime correctness, MCP catalog and editor refresh | done | HEAD (phase 50) |
+| 51 | Post-audit cleanup, authoritative model catalogs, and MCP group disclosure | done | `HEAD` (phase 51) |
 
 ## Global execution rules
 
@@ -1127,6 +1128,22 @@ Codex (`~/.codex/skills/`); OpenCode already discovers them via `~/.agents/skill
 
 **Commit:** `phase 49: per-conversation view models for background turns`
 
+
+## Phase 51: Post-Audit Cleanup, Authoritative Model Catalogs, and MCP Group Disclosure
+
+**Status: done.** Validated with strict lint and formatting, 324 macOS unit + 17 macOS
+integration tests, the full iOS unit/integration/UI scheme (including 28 UI tests), and a
+two-platform Periphery scan with no unused code detected.
+
+- Remove the unused UI components and stale settings-window path identified by the audit while
+  preserving the app's current settings navigation.
+- Model selection now uses the live per-profile catalog end-to-end. A picker refresh goes through
+  the profile registry, favorites render only when that exact ID is advertised, and an unavailable
+  conversation model is replaced only with a model from that conversation's provider profile.
+- MCP tool details retain server-level expansion and add independent prefix-group disclosures.
+  Each group begins expanded, can collapse to one row, and shows its tool count in the row.
+- Tests added first: stale OpenAI-compatible selection repair, profile-scoped replacement, and
+  stale-favorite exclusion. Existing MCP grouping tests cover stable prefix counts and ordering.
 
 ## Backlog (not phased — promote when justified)
 

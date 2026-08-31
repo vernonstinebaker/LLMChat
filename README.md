@@ -37,6 +37,10 @@ compose through these). See `AGENTS.md` for the full architecture rules.
   workspace tools (`read_file`, `list_files`, `search_files`, `write_file`, `edit_file`)
 - SwiftData conversation history with per-conversation model, MCP activation, project context,
   and tool toggles; API keys in a single keychain vault item (one unlock per launch)
+- Live, per-provider model catalogs: the picker refreshes before selection, hides stale favorites,
+  and repairs an unavailable conversation model within that conversation's provider profile
+- MCP settings discover tools by server, group proxied tool names by prefix, and let each group
+  collapse to a count-bearing row
 - macOS NavigationSplitView shell with inspector panes (Integrations / Parameters / Agent Trace),
   code-aware rendering, collapsible thinking bubbles, live tool activity UI
 

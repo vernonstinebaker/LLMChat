@@ -1,4 +1,3 @@
-import LLMChatKit
 import SwiftUI
 
 // MARK: - Providers Settings (LLMServerPlus providersContent conventions)
@@ -101,7 +100,6 @@ struct ProvidersSettingsView: View {
 // MARK: - Profile Card (LLMServerPlus ProviderCard conventions)
 
 private struct ProviderProfileCard: View {
-    @Environment(AppState.self) private var appState
     let profile: ProviderProfile
     let health: Bool?
 

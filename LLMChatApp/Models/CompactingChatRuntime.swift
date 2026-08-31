@@ -8,20 +8,6 @@ struct CompactionSettings: Sendable, Equatable {
     var enabled: Bool
     var threshold: Double
     var tokenBudget: Int
-
-    static func load(defaults: UserDefaults = .standard) -> CompactionSettings {
-        let enabled = defaults.bool(forKey: "llmchat_compaction_enabled")
-        var threshold = defaults.double(forKey: "llmchat_compaction_threshold")
-        if threshold == 0 {
-            threshold = 0.8
-        }
-        let budget = defaults.integer(forKey: "llmchat_compaction_budget")
-        return CompactionSettings(
-            enabled: enabled,
-            threshold: threshold,
-            tokenBudget: budget > 0 ? budget : 128_000
-        )
-    }
 }
 
 // MARK: - Compacting Chat Runtime

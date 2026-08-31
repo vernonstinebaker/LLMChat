@@ -281,11 +281,3 @@ struct PromptTemplateFormSheet: View {
         }
     }
 }
-
-// MARK: - Safe Subscript
-
-extension Array {
-    subscript(safe index: Int) -> Element? {
-        indices.contains(index) ? self[index] : nil
-    }
-}

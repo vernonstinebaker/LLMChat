@@ -63,7 +63,6 @@ struct ContentView: View {
     private struct MacContentView: View {
         @Environment(AppState.self) private var appState
 
-        @State private var showModelPicker = false
         @State private var showInspector = false
         @State private var showSettings = false
 
