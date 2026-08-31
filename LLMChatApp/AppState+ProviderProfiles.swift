@@ -151,8 +151,27 @@ extension AppState {
 extension AppState {
     // MARK: - Model Container Factory
 
+    /// The store lives in an app-specific file. SwiftData's DEFAULT
+    /// configuration points at ~/Library/Application Support/default.store —
+    /// a path shared by every SwiftData app on this machine; llmserverplus's
+    /// schema save dropped this app's tables there once already (2026-08-31).
+    static let storeURL: URL = {
+        let appDir = URL.applicationSupportDirectory
+            .appending(path: "LLMChat", directoryHint: .isDirectory)
+        try? FileManager.default.createDirectory(at: appDir, withIntermediateDirectories: true)
+        return appDir.appending(path: "LLMChat.store")
+    }()
+
     static func makeModelContainer(inMemory: Bool) -> ModelContainer {
-        let configuration = ModelConfiguration(isStoredInMemoryOnly: inMemory)
+        // App-specific store file: SwiftData's DEFAULT configuration points at
+        // ~/Library/Application Support/default.store, a path SHARED by every
+        // SwiftData app on the machine — llmserverplus's schema save dropped
+        // this app's tables once already (2026-08-31). Never use the default.
+        let configuration = if inMemory {
+            ModelConfiguration(isStoredInMemoryOnly: true)
+        } else {
+            ModelConfiguration(schema: nil, url: storeURL)
+        }
         do {
             return try ModelContainer(
                 for: ConversationRecord.self, MessageRecord.self, PromptTemplateRecord.self,
@@ -284,23 +303,12 @@ extension AppState {
     }
 
     func newConversation() {
-        if let reusable = draftConversation() {
-            currentConversationID = reusable.id
-            chatViewModel.clearConversation()
-            applyPersistedChatParameters(from: reusable)
-            return
-        }
-
+        // Every press creates a fresh conversation. Previously an existing
+        // empty draft was reused, which made repeated presses appear dead.
         chatViewModel.clearConversation()
         let conv = conversationStore.createConversation(selectedModel: chatViewModel.selectedModel)
         currentConversationID = conv.id
         applyPersistedChatParameters(from: conv)
-    }
-
-    private func draftConversation() -> ConversationRecord? {
-        conversationStore.conversations.first {
-            $0.title == "New Conversation" && $0.messages.isEmpty
-        }
     }
 
     var currentConversation: ConversationRecord? {

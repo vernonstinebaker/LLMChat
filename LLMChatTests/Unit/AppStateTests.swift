@@ -46,16 +46,19 @@ final class AppStateTests: XCTestCase {
         XCTAssertEqual(savedConversation.selectedModel, "model-before-save")
     }
 
-    func testNewConversationReusesExistingEmptyDraft() throws {
+    func testNewConversationAlwaysCreatesAdditionalConversation() throws {
         let appState = AppState()
         let originalConversation = try requireCurrentConversation(in: appState)
 
         appState.newConversation()
 
-        XCTAssertEqual(appState.conversationStore.conversations.count, 1)
-        XCTAssertEqual(appState.currentConversationID, originalConversation.id)
-        XCTAssertTrue(originalConversation.messages.isEmpty)
-        XCTAssertEqual(originalConversation.title, "New Conversation")
+        XCTAssertEqual(appState.conversationStore.conversations.count, 2)
+        XCTAssertNotEqual(appState.currentConversationID, originalConversation.id)
+        XCTAssertTrue(appState.currentConversation?.messages.isEmpty ?? false)
+
+        appState.newConversation()
+
+        XCTAssertEqual(appState.conversationStore.conversations.count, 3)
     }
 
     func testDeleteCurrentDraftLoadsExistingConversationWithoutCreatingDuplicateDraft() throws {

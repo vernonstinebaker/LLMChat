@@ -255,6 +255,23 @@ final class AppState {
         } else {
             let conv = store.createConversation(selectedModel: "")
             currentConversationID = conv.id
+
+            // UI-test seeding: three deterministically-titled conversations so
+            // sidebar row selection can be asserted end-to-end.
+            if CommandLine.arguments.contains("--seed-sidebar-demo") {
+                store.delete(conv)
+                let alpha = store.createConversation(selectedModel: "")
+                store.setTitle("Alpha Conversation", for: alpha)
+                alpha.updatedAt = Date().addingTimeInterval(-3 * 3600)
+                let beta = store.createConversation(selectedModel: "")
+                store.setTitle("Beta Conversation", for: beta)
+                beta.updatedAt = Date().addingTimeInterval(-2 * 3600)
+                let gamma = store.createConversation(selectedModel: "")
+                store.setTitle("Gamma Conversation", for: gamma)
+                gamma.updatedAt = Date().addingTimeInterval(-1 * 3600)
+                store.resort(store.sortOrder)
+                currentConversationID = gamma.id
+            }
         }
 
         if let uiTestSelectedModel = Self.loadUITestSelectedModel() {
@@ -336,9 +353,10 @@ final class AppState {
     // MARK: - Conversation Management
 
     func loadConversation(_ conversation: ConversationRecord) {
+        let previousID = currentConversationID
         AppState.appLogger
             .debug(
-                "LOAD conv id=\(conversation.id.uuidString.prefix(6), privacy: .public) title[\(conversation.title, privacy: .public)] (prev \(self.currentConversationID?.uuidString.prefix(6) ?? "nil", privacy: .public))"
+                "LOAD conv id=\(conversation.id.uuidString.prefix(6), privacy: .public) title[\(conversation.title, privacy: .public)] (prev \(previousID?.uuidString.prefix(6) ?? "nil", privacy: .public))"
             )
         currentConversationID = conversation.id
         let msgs = conversation.messages

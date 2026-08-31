@@ -28,7 +28,17 @@
             VStack(spacing: 0) {
                 sidebarHeader
 
-                List {
+                List(selection: Binding(
+                    get: { appState.currentConversationID },
+                    set: { newID in
+                        guard
+                            let newID,
+                            newID != appState.currentConversationID,
+                            let conv = appState.conversationStore.conversations
+                                .first(where: { $0.id == newID }) else { return }
+                        appState.loadConversation(conv)
+                    }
+                )) {
                     if filteredConversations.isEmpty {
                         ContentUnavailableView(
                             appState.conversationStore.conversations.isEmpty
@@ -48,13 +58,15 @@
                             SidebarConversationItem(
                                 conversation: conv,
                                 isSelected: appState.currentConversationID == conv.id,
-                                onTap: { appState.loadConversation(conv) },
                                 onRename: { beginRename(conv) },
                                 onTogglePin: { appState.togglePinned(for: conv) },
                                 onDelete: { appState.deleteConversation(conv) },
                                 exportTarget: $exportTarget,
                                 exportKind: $exportKind
                             )
+                            .tag(conv.id)
+                            .listRowInsets(EdgeInsets())
+                            .listRowSeparator(.hidden)
                         }
                     }
                 }
@@ -71,13 +83,6 @@
                 placement: .sidebar,
                 prompt: "Search conversations…"
             )
-            .onChange(of: appState.currentConversationID) { _, newID in
-                guard
-                    let newID,
-                    newID != appState.currentConversationID,
-                    let conv = appState.conversationStore.conversations.first(where: { $0.id == newID }) else { return }
-                appState.loadConversation(conv)
-            }
             .sheet(item: $renamingConversation) { conv in
                 RenameSheet(
                     title: conv.title,
@@ -185,6 +190,7 @@
                         Text(currentConversation?.title ?? "Unnamed Chat")
                             .font(.headline)
                             .lineLimit(1)
+                            .accessibilityIdentifier("sidebar.currentTitle")
 
                         if let currentConversation {
                             HStack(spacing: 6) {
@@ -274,6 +280,9 @@
                         .font(.subheadline)
                         .fontWeight(isSelected ? .semibold : .regular)
                         .lineLimit(1)
+                        .accessibilityIdentifier("sidebar.conversation.row")
+                        .accessibilityLabel(conversation.title)
+                        .accessibilityValue(isSelected ? "selected" : "deselected")
 
                     if conversation.title == "New Conversation" {
                         Text("Draft")
@@ -317,12 +326,12 @@
 
     // MARK: - Sidebar Item
 
-    /// One conversation row in the sidebar: card styling, tap-to-load,
-    /// context menu (rename / pin / transfer / delete).
+    /// One conversation row in the sidebar. Selection is owned by the
+    /// enclosing `List` (`.tag` + `List(selection:)`) so the row never
+    /// competes with the list's native click handling.
     private struct SidebarConversationItem: View {
         let conversation: ConversationRecord
         let isSelected: Bool
-        let onTap: () -> Void
         let onRename: () -> Void
         let onTogglePin: () -> Void
         let onDelete: () -> Void
@@ -336,8 +345,7 @@
                 conversation: conversation,
                 isSelected: isSelected
             )
-            .contentShape(Rectangle())
-            .onTapGesture(perform: onTap)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .contextMenu {
                 Button {
                     onRename()

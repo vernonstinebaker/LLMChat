@@ -1056,6 +1056,27 @@ Codex (`~/.codex/skills/`); OpenCode already discovers them via `~/.agents/skill
 **Commit:** `phase 45: sidebar selection correctness and edge-to-edge highlight`
 
 
+## Phase 47: Sidebar Selection via Native List Selection + New-Conversation Fix
+
+- Sidebar rows returned to `List(selection:)` + `.tag` — phase 45's explicit tap targets never
+  fired reliably (a synthetic-click test harness proved clicks on row content did not reach the
+  gesture), and the List's internal click highlighting fought the custom gesture, producing the
+  click-third/highlight-second mis-targets. One selection mechanism now: the List owns clicks and
+  paints the native edge-to-edge selection; the custom row shade is gone.
+- Rows expose accessibility metadata (`accessibilityLabel` = title, `accessibilityValue` =
+  selected/deselected) for VoiceOver and test observability.
+- New Conversation: every press creates a fresh conversation. The empty-draft reuse made repeated
+  presses appear dead; drafts carry the "Draft" badge for cleanup.
+- Conversation recovery: the pre-store-swap database (Desktop `default.store`, Aug 30) restored
+  into the app-specific `~/Library/Application Support/LLMChat/LLMChat.store` (3 conversations,
+  8 messages verified via sqlite).
+- `LLMChatMacUITests` target added (opt-in only — NOT in the `LLMChat-Mac` test scheme; the runner
+  takes over the machine). Run explicitly with `-only-testing:LLMChatMacUITests`. Includes a
+  `--seed-sidebar-demo` launch-arg seed hook.
+
+**Commit:** `phase 47: native list selection + new conversation fix`
+
+
 ## Backlog (not phased — promote when justified)
 
 - Voice input (Speech framework) and TTS playback
