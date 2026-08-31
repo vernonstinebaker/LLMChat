@@ -1099,6 +1099,33 @@ Codex (`~/.codex/skills/`); OpenCode already discovers them via `~/.agents/skill
 **Commit:** `phase 48: persist outgoing conversation on switch`
 
 
+## Phase 49: Per-Conversation View Models — Background Turns (PiChat Pattern)
+
+- Adopted PiChat's `SessionService` model: AppState now keeps a
+  `chatViewModelCache: [UUID: ChatViewModel]` — one cached view model per conversation.
+  `chatViewModel` is a computed property resolving the current conversation's cached VM, so all
+  existing view bindings (`ChatView`, inspector, selector bar, parameter persistence) keep
+  working unchanged while each conversation owns its own transcript and stream.
+- Switching conversations only repoints `currentConversationID` — nothing is stopped, saved, or
+  cleared. An in-flight turn keeps streaming in the background; multiple conversations can
+  generate simultaneously (each VM owns its streaming Task on the MainActor).
+- `ChatViewModel.onTurnEnd` (Kit, UI-free): fires exactly once when a turn completes, errors, or
+  is stopped. AppState's `handleTurnEnd(for:)` persists that conversation's transcript
+  (messages, usage, model, auto-title) and evicts the VM from the cache when it is not the
+  selected one. Deleting a conversation stops and evicts its VM first so a background turn can
+  never write into a deleted record.
+- Removed the phase-46b suppression-deadline machinery (`chatParameterPersistenceSuppressedUntil`,
+  `applyPersistedChatParameters`) — with per-conversation VMs, switching no longer resets VM
+  state, so there is nothing to suppress. `persistChatParameters` now skips identical parameters
+  (absorbs the spurious `onChange` fires when the VM instance changes on switch).
+- Sidebar rows show a "Generating…" spinner for conversations with an active background turn.
+- Tests: Kit `onTurnEnd` (complete/stop/error, exactly-once); AppState switching preserves the
+  same VM instance + messages, background turns survive switches, parallel turns across three
+  conversations, turn-end persistence + background eviction, delete stops background turn.
+
+**Commit:** `phase 49: per-conversation view models for background turns`
+
+
 ## Backlog (not phased — promote when justified)
 
 - Voice input (Speech framework) and TTS playback

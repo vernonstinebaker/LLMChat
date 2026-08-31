@@ -303,18 +303,11 @@ extension AppState {
     }
 
     func newConversation() {
-        // Every press creates a fresh conversation. Previously an existing
-        // empty draft was reused, which made repeated presses appear dead.
-        // Persist the outgoing exchange first — the view model is shared and
-        // is about to be cleared.
-        if chatViewModel.isStreaming {
-            chatViewModel.stop()
-        }
-        saveCurrentConversation()
-        chatViewModel.clearConversation()
+        // Every press creates a fresh conversation. The previous conversation's
+        // cached view model keeps its state — an in-flight turn keeps
+        // streaming in the background.
         let conv = conversationStore.createConversation(selectedModel: chatViewModel.selectedModel)
         currentConversationID = conv.id
-        applyPersistedChatParameters(from: conv)
     }
 
     var currentConversation: ConversationRecord? {

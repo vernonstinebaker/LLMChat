@@ -197,6 +197,50 @@ final class ChatViewModelUnitTests: XCTestCase {
         XCTAssertFalse(vm.isStreaming)
     }
 
+    // MARK: - Turn End Callback
+
+    func testOnTurnEndFiresWhenStreamCompletes() async throws {
+        let vm = makeVM()
+        vm.inputText = "Hello"
+        let provider = MockProvider(events: [ChatStreamChunk(deltaContent: "Hi there!")])
+        var fireCount = 0
+        vm.onTurnEnd = { fireCount += 1 }
+
+        vm.send(provider: provider)
+        try await waitForNotStreaming(vm)
+
+        XCTAssertEqual(fireCount, 1)
+    }
+
+    func testOnTurnEndFiresOnceOnStop() async throws {
+        let vm = makeVM()
+        vm.inputText = "Hello"
+        let runtime = BlockingMockRuntime(events: [.contentDelta("partial")], holdAfterEventCount: 1)
+        var fireCount = 0
+        vm.onTurnEnd = { fireCount += 1 }
+
+        vm.send(runtime: runtime)
+        try await waitForCondition { vm.isStreaming }
+
+        vm.stop()
+
+        XCTAssertEqual(fireCount, 1, "stop() must fire the turn-end callback exactly once")
+        XCTAssertFalse(vm.isStreaming)
+    }
+
+    func testOnTurnEndFiresWhenStreamErrors() async throws {
+        let vm = makeVM()
+        vm.inputText = "Hello"
+        let provider = MockProvider(events: [ChatStreamChunk(errorMessage: "Rate limit exceeded")])
+        var fireCount = 0
+        vm.onTurnEnd = { fireCount += 1 }
+
+        vm.send(provider: provider)
+        try await waitForNotStreaming(vm)
+
+        XCTAssertEqual(fireCount, 1)
+    }
+
     // MARK: - Error Chunk
 
     func testServerErrorChunkAppendsWarning() async throws {

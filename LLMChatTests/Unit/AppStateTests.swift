@@ -61,66 +61,143 @@ final class AppStateTests: XCTestCase {
         XCTAssertEqual(appState.conversationStore.conversations.count, 3)
     }
 
-    func testNewConversationPersistsOutgoingMessages() throws {
+    func testSwitchingAwayAndBackPreservesMessages() throws {
         let appState = AppState()
         let originalConversation = try requireCurrentConversation(in: appState)
+        let originalViewModel = appState.chatViewModel
 
-        appState.chatViewModel.messages = [
+        originalViewModel.messages = [
             ChatMessage(role: "user", content: "Hello"),
             ChatMessage(role: "assistant", content: "Hi there")
         ]
 
         appState.newConversation()
-
-        XCTAssertEqual(
-            originalConversation.messages.sorted { $0.order < $1.order }.map(\.content),
-            ["Hello", "Hi there"],
-            "navigating away must persist the outgoing conversation's messages"
-        )
-
         appState.loadConversation(originalConversation)
 
+        XCTAssertTrue(
+            appState.chatViewModel === originalViewModel,
+            "switching back must restore the same cached view model"
+        )
         XCTAssertEqual(
             appState.chatViewModel.messages.map(\.content),
             ["Hello", "Hi there"],
-            "switching back must restore the conversation's messages"
+            "switching away and back must preserve the conversation's messages"
         )
     }
 
-    func testLoadConversationPersistsOutgoingMessages() throws {
+    func testSwitchingAwayKeepsTurnRunning() throws {
         let appState = AppState()
         let originalConversation = try requireCurrentConversation(in: appState)
+        let originalViewModel = appState.chatViewModel
 
-        appState.chatViewModel.messages = [ChatMessage(role: "user", content: "Hello")]
-        appState.saveCurrentConversation()
-
-        appState.chatViewModel.messages = [ChatMessage(role: "user", content: "Second prompt")]
+        originalViewModel.isStreaming = true
+        originalViewModel.messages = [ChatMessage(role: "user", content: "Hello")]
 
         let otherConversation = appState.conversationStore.createConversation(selectedModel: "")
         appState.loadConversation(otherConversation)
 
+        XCTAssertTrue(appState.chatViewModel !== originalViewModel)
+        XCTAssertTrue(
+            appState.chatViewModel(for: originalConversation.id).isStreaming,
+            "switching away must not cancel the in-flight turn"
+        )
         XCTAssertEqual(
-            originalConversation.messages.sorted { $0.order < $1.order }.map(\.content),
-            ["Second prompt"],
-            "clicking another conversation must persist the outgoing conversation's unsent messages"
+            appState.chatViewModel(for: originalConversation.id).messages.map(\.content),
+            ["Hello"]
         )
     }
 
-    func testLoadConversationWhileStreamingStopsAndSavesOutgoingMessages() throws {
+    func testParallelTurnsKeepStreamingAcrossSwitches() throws {
+        let appState = AppState()
+        let firstConversation = try requireCurrentConversation(in: appState)
+        let firstViewModel = appState.chatViewModel
+        firstViewModel.isStreaming = true
+
+        let secondConversation = appState.conversationStore.createConversation(selectedModel: "")
+        appState.loadConversation(secondConversation)
+        appState.chatViewModel.isStreaming = true
+
+        let thirdConversation = appState.conversationStore.createConversation(selectedModel: "")
+        appState.loadConversation(thirdConversation)
+
+        XCTAssertTrue(appState.chatViewModel(for: firstConversation.id).isStreaming)
+        XCTAssertTrue(appState.chatViewModel(for: secondConversation.id).isStreaming)
+    }
+
+    func testTurnEndPersistsTranscriptAndEvictsBackgroundViewModel() throws {
         let appState = AppState()
         let originalConversation = try requireCurrentConversation(in: appState)
+        let otherConversation = appState.conversationStore.createConversation(selectedModel: "")
+        appState.loadConversation(otherConversation)
 
-        appState.chatViewModel.isStreaming = true
-        appState.chatViewModel.messages = [ChatMessage(role: "user", content: "Hello")]
+        let backgroundViewModel = appState.chatViewModel(for: originalConversation.id)
+        backgroundViewModel.messages = [
+            ChatMessage(role: "user", content: "Hello"),
+            ChatMessage(role: "assistant", content: "Hi there")
+        ]
+
+        backgroundViewModel.onTurnEnd?()
+
+        XCTAssertEqual(
+            originalConversation.messages.sorted { $0.order < $1.order }.map(\.content),
+            ["Hello", "Hi there"],
+            "a background turn's transcript must persist when the turn ends"
+        )
+        XCTAssertTrue(
+            appState.chatViewModel(for: originalConversation.id) !== backgroundViewModel,
+            "finished background view models must be evicted from the cache"
+        )
+        XCTAssertEqual(
+            appState.chatViewModel(for: originalConversation.id).messages.map(\.content),
+            ["Hello", "Hi there"],
+            "an evicted conversation restores its messages from the record"
+        )
+    }
+
+    func testTurnEndKeepsSelectedViewModelCached() throws {
+        let appState = AppState()
+        let current = try requireCurrentConversation(in: appState)
+        let viewModel = appState.chatViewModel
+        viewModel.messages = [ChatMessage(role: "user", content: "Hello")]
+
+        viewModel.onTurnEnd?()
+
+        XCTAssertTrue(
+            appState.chatViewModel === viewModel,
+            "the selected conversation's view model must survive turn end"
+        )
+        XCTAssertEqual(
+            current.messages.sorted { $0.order < $1.order }.map(\.content),
+            ["Hello"]
+        )
+    }
+
+    func testNewConversationKeepsOutgoingTurnStreaming() {
+        let appState = AppState()
+        let originalViewModel = appState.chatViewModel
+        originalViewModel.isStreaming = true
 
         appState.newConversation()
 
-        XCTAssertFalse(appState.chatViewModel.isStreaming, "switching away must stop an active stream")
-        XCTAssertEqual(
-            originalConversation.messages.sorted { $0.order < $1.order }.map(\.content),
-            ["Hello"],
-            "switching away must persist the outgoing conversation's messages"
+        XCTAssertTrue(
+            originalViewModel.isStreaming,
+            "creating a new conversation must not cancel the in-flight turn"
         )
+        XCTAssertTrue(appState.chatViewModel !== originalViewModel)
+    }
+
+    func testDeleteConversationStopsBackgroundTurn() throws {
+        let appState = AppState()
+        let originalConversation = try requireCurrentConversation(in: appState)
+        let otherConversation = appState.conversationStore.createConversation(selectedModel: "")
+        appState.loadConversation(otherConversation)
+
+        let backgroundViewModel = appState.chatViewModel(for: originalConversation.id)
+        backgroundViewModel.isStreaming = true
+
+        appState.deleteConversation(originalConversation)
+
+        XCTAssertFalse(backgroundViewModel.isStreaming, "deleting a conversation stops its background turn")
     }
 
     func testSwitchingBetweenEmptyDraftsDoesNotBumpUpdatedAt() throws {

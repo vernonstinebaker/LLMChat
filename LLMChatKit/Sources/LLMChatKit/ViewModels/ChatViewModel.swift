@@ -41,6 +41,10 @@ public final class ChatViewModel {
     /// attached to the outgoing user message.
     public var pendingAttachments: [MessageAttachment] = []
     public var isStreaming: Bool = false
+    /// Invoked on the MainActor when a turn finishes — completed, errored, or
+    /// stopped — so the owner can persist the transcript. Fires at most once
+    /// per turn.
+    public var onTurnEnd: (() -> Void)?
     /// The text currently being streamed in the live bubble.
     public var streamingContent: String = ""
     public var streamingToolCalls: [ToolCall] = []
@@ -101,6 +105,7 @@ public final class ChatViewModel {
     // MARK: - Stop
 
     public func stop() {
+        let wasStreaming = isStreaming
         invalidateActiveStream()
         streamingTask?.cancel()
         streamingTask = nil
@@ -118,6 +123,9 @@ public final class ChatViewModel {
         streamingContent = ""
         streamingToolCalls = []
         streamState.reset()
+        if wasStreaming {
+            onTurnEnd?()
+        }
     }
 
     // MARK: - Send
@@ -344,6 +352,7 @@ public final class ChatViewModel {
             isStreaming = false
             streamingTask = nil
             streamState.reset()
+            onTurnEnd?()
         }
     }
 

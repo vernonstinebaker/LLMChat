@@ -17,11 +17,6 @@ struct ContentView: View {
                 await appState.loadModels()
                 appState.chatViewModel.loadModels(from: appState.availableModels)
             }
-            .onChange(of: appState.chatViewModel.isStreaming) { old, new in
-                if old, !new {
-                    appState.saveCurrentConversation()
-                }
-            }
             .onChange(of: appState.chatViewModel.selectedModel) { _, _ in
                 appState.saveCurrentConversation()
             }

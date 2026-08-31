@@ -58,6 +58,7 @@
                             SidebarConversationItem(
                                 conversation: conv,
                                 isSelected: appState.currentConversationID == conv.id,
+                                isStreaming: appState.chatViewModelCache[conv.id]?.isStreaming ?? false,
                                 onRename: { beginRename(conv) },
                                 onTogglePin: { appState.togglePinned(for: conv) },
                                 onDelete: { appState.deleteConversation(conv) },
@@ -272,6 +273,7 @@
     private struct ConversationSidebarRow: View {
         let conversation: ConversationRecord
         let isSelected: Bool
+        let isStreaming: Bool
 
         var body: some View {
             VStack(alignment: .leading, spacing: 6) {
@@ -297,22 +299,30 @@
                 }
 
                 HStack(spacing: 6) {
-                    if !conversation.selectedModel.isEmpty {
-                        Text(shortModelName(conversation.selectedModel))
+                    if isStreaming {
+                        ProgressView()
+                            .controlSize(.mini)
+                        Text("Generating…")
                             .font(.caption2)
                             .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                    }
+                    } else {
+                        if !conversation.selectedModel.isEmpty {
+                            Text(shortModelName(conversation.selectedModel))
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
 
-                    if !conversation.selectedModel.isEmpty {
-                        Circle()
-                            .fill(.tertiary)
-                            .frame(width: 3, height: 3)
-                    }
+                        if !conversation.selectedModel.isEmpty {
+                            Circle()
+                                .fill(.tertiary)
+                                .frame(width: 3, height: 3)
+                        }
 
-                    Text(conversation.updatedAt, style: .relative)
-                        .font(.caption2)
-                        .foregroundStyle(.tertiary)
+                        Text(conversation.updatedAt, style: .relative)
+                            .font(.caption2)
+                            .foregroundStyle(.tertiary)
+                    }
                 }
             }
             .padding(.horizontal, 10)
@@ -332,6 +342,7 @@
     private struct SidebarConversationItem: View {
         let conversation: ConversationRecord
         let isSelected: Bool
+        let isStreaming: Bool
         let onRename: () -> Void
         let onTogglePin: () -> Void
         let onDelete: () -> Void
@@ -343,7 +354,8 @@
         var body: some View {
             ConversationSidebarRow(
                 conversation: conversation,
-                isSelected: isSelected
+                isSelected: isSelected,
+                isStreaming: isStreaming
             )
             .frame(maxWidth: .infinity, alignment: .leading)
             .contextMenu {

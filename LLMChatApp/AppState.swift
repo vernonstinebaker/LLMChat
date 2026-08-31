@@ -199,9 +199,55 @@ final class AppState {
     private var modelContainer: ModelContainer
     let conversationStore: ConversationStore
     let promptTemplateStore: PromptTemplateStore
-    let chatViewModel: ChatViewModel
+
+    /// Per-conversation view models (PiChat pattern): each conversation owns a
+    /// cached `ChatViewModel`, so an in-flight turn keeps streaming in the
+    /// background while another conversation is on screen.
+    private(set) var chatViewModelCache: [UUID: ChatViewModel] = [:]
 
     var currentConversationID: UUID?
+
+    /// The visible conversation's view model. Resolving through the cache is
+    /// observable: switching conversations re-renders everything bound here.
+    var chatViewModel: ChatViewModel {
+        guard let id = currentConversationID else { return ChatViewModel() }
+        return chatViewModel(for: id)
+    }
+
+    func chatViewModel(for conversationID: UUID) -> ChatViewModel {
+        if let cached = chatViewModelCache[conversationID] {
+            return cached
+        }
+        return restoreViewModel(for: conversationID)
+    }
+
+    private func restoreViewModel(for conversationID: UUID) -> ChatViewModel {
+        let vm = ChatViewModel()
+        if let conv = conversationStore.conversations.first(where: { $0.id == conversationID }) {
+            let msgs = conv.messages
+                .sorted { $0.order < $1.order }
+                .map(\.asChatMessage)
+            vm.loadMessages(
+                msgs,
+                selectedModel: conv.selectedModel.isEmpty ? nil : conv.selectedModel
+            )
+            if let systemPrompt = conv.systemPrompt {
+                vm.systemPrompt = systemPrompt
+            }
+            if let temperature = conv.temperature {
+                vm.temperature = temperature
+            }
+            if let maxTokens = conv.maxTokens {
+                vm.maxTokens = maxTokens
+            }
+            if let includeReasoning = conv.includeReasoning {
+                vm.includeReasoning = includeReasoning
+            }
+        }
+        vm.onTurnEnd = { [weak self] in self?.handleTurnEnd(for: conversationID) }
+        chatViewModelCache[conversationID] = vm
+        return vm
+    }
 
     // MARK: - Private
 
@@ -228,30 +274,8 @@ final class AppState {
         conversationStore = store
         promptTemplateStore = PromptTemplateStore(modelContext: container.mainContext)
 
-        let vm = ChatViewModel()
-        chatViewModel = vm
-
         if let first = store.conversations.first {
             currentConversationID = first.id
-            let msgs = first.messages
-                .sorted { $0.order < $1.order }
-                .map(\.asChatMessage)
-            vm.loadMessages(
-                msgs,
-                selectedModel: first.selectedModel.isEmpty ? nil : first.selectedModel
-            )
-            if let systemPrompt = first.systemPrompt {
-                vm.systemPrompt = systemPrompt
-            }
-            if let temperature = first.temperature {
-                vm.temperature = temperature
-            }
-            if let maxTokens = first.maxTokens {
-                vm.maxTokens = maxTokens
-            }
-            if let includeReasoning = first.includeReasoning {
-                vm.includeReasoning = includeReasoning
-            }
         } else {
             let conv = store.createConversation(selectedModel: "")
             currentConversationID = conv.id
@@ -324,15 +348,6 @@ final class AppState {
     /// Mutating tool call awaiting user approval, if any.
     var pendingToolApproval: PendingToolApproval?
 
-    /// True while conversation state is being loaded/switched programmatically —
-    /// parameter persistence is suppressed so loading never bumps `updatedAt`
-    /// (which would visibly re-sort the sidebar).
-    /// Parameter persistence is suppressed until this instant — covers the
-    /// async `onChange` handlers that fire while a conversation is being
-    /// loaded/switched, so programmatic state changes never bump `updatedAt`
-    /// (which would visibly re-sort the sidebar).
-    var chatParameterPersistenceSuppressedUntil = Date.distantPast
-
     var contextWindowResolver: ContextWindowResolver = .init() {
         didSet {
             guard contextWindowResolver != oldValue else { return }
@@ -359,22 +374,10 @@ final class AppState {
             .debug(
                 "LOAD conv id=\(conversation.id.uuidString.prefix(6), privacy: .public) title[\(conversation.title, privacy: .public)] (prev \(previousID?.uuidString.prefix(6) ?? "nil", privacy: .public))"
             )
-        // The view model is shared across conversations: persist the outgoing
-        // exchange (and stop any active stream) before repointing it, or the
-        // exchange is lost when the caller switches back.
-        if chatViewModel.isStreaming {
-            chatViewModel.stop()
-        }
-        saveCurrentConversation()
+        // Switching only repoints `currentConversationID`: each conversation's
+        // cached view model keeps its own transcript, so an in-flight turn
+        // keeps streaming in the background.
         currentConversationID = conversation.id
-        let msgs = conversation.messages
-            .sorted { $0.order < $1.order }
-            .map(\.asChatMessage)
-        chatViewModel.loadMessages(
-            msgs,
-            selectedModel: conversation.selectedModel.isEmpty ? nil : conversation.selectedModel
-        )
-        applyPersistedChatParameters(from: conversation)
     }
 
     func updateChatParameters(
@@ -391,34 +394,53 @@ final class AppState {
     }
 
     /// Persists the current chat parameters onto the current conversation.
+    /// Saving bumps `updatedAt` (which re-sorts the sidebar), so identical
+    /// parameters are skipped — this also absorbs the spurious `onChange`
+    /// fires when the view model instance changes during a conversation
+    /// switch.
     func persistChatParameters() {
-        guard Date() >= chatParameterPersistenceSuppressedUntil else { return }
         guard let conv = currentConversation else { return }
-        conversationStore.setChatParameters(
-            ChatParameters(
-                systemPrompt: chatViewModel.systemPrompt,
-                temperature: chatViewModel.temperature,
-                maxTokens: chatViewModel.maxTokens,
-                includeReasoning: chatViewModel.includeReasoning
-            ),
-            for: conv
+        let parameters = ChatParameters(
+            systemPrompt: chatViewModel.systemPrompt,
+            temperature: chatViewModel.temperature,
+            maxTokens: chatViewModel.maxTokens,
+            includeReasoning: chatViewModel.includeReasoning
         )
+        if
+            conv.systemPrompt == parameters.systemPrompt,
+            conv.temperature == parameters.temperature,
+            conv.maxTokens == parameters.maxTokens,
+            conv.includeReasoning == parameters.includeReasoning
+        {
+            return
+        }
+        conversationStore.setChatParameters(parameters, for: conv)
     }
 
-    func applyPersistedChatParameters(from conversation: ConversationRecord) {
-        chatParameterPersistenceSuppressedUntil = Date().addingTimeInterval(0.75)
-        chatViewModel.resetChatParameters()
-        if let systemPrompt = conversation.systemPrompt {
-            chatViewModel.systemPrompt = systemPrompt
+    /// Called when any conversation's turn finishes (completed, errored, or
+    /// stopped): persists that conversation's transcript and, for background
+    /// conversations, evicts the now-finished view model from the cache.
+    func handleTurnEnd(for conversationID: UUID) {
+        guard
+            let vm = chatViewModelCache[conversationID],
+            let conv = conversationStore.conversations.first(where: { $0.id == conversationID }) else { return }
+
+        saveTranscript(from: vm, to: conv)
+        if conversationID != currentConversationID {
+            chatViewModelCache[conversationID] = nil
         }
-        if let temperature = conversation.temperature {
-            chatViewModel.temperature = temperature
-        }
-        if let maxTokens = conversation.maxTokens {
-            chatViewModel.maxTokens = maxTokens
-        }
-        if let includeReasoning = conversation.includeReasoning {
-            chatViewModel.includeReasoning = includeReasoning
+    }
+
+    private func saveTranscript(from vm: ChatViewModel, to conv: ConversationRecord) {
+        conv.selectedModel = vm.selectedModel
+        conversationStore.syncMessages(
+            vm.messages,
+            tokenCount: vm.tokenCount,
+            to: conv,
+            usageByMessageID: vm.usageByMessageID
+        )
+        if conv.title == "New Conversation" {
+            conversationStore.autoTitle(for: conv, from: vm.messages)
         }
     }
 
@@ -429,32 +451,32 @@ final class AppState {
 
         // Saving bumps `updatedAt` (which re-sorts the sidebar), so skip
         // no-op saves of empty conversations that carry nothing new.
-        let hasContent = !chatViewModel.messages.isEmpty || !conv.messages.isEmpty
-        guard hasContent || conv.selectedModel != chatViewModel.selectedModel else { return }
+        let vm = chatViewModel
+        let hasContent = !vm.messages.isEmpty || !conv.messages.isEmpty
+        guard hasContent || conv.selectedModel != vm.selectedModel else { return }
 
-        conv.selectedModel = chatViewModel.selectedModel
-        conversationStore.syncMessages(
-            chatViewModel.messages,
-            tokenCount: chatViewModel.tokenCount,
-            to: conv,
-            usageByMessageID: chatViewModel.usageByMessageID
-        )
-        if conv.title == "New Conversation" {
-            conversationStore.autoTitle(for: conv, from: chatViewModel.messages)
-        }
+        saveTranscript(from: vm, to: conv)
     }
 
     func deleteConversation(_ conversation: ConversationRecord) {
+        // Evict the conversation's view model first so a background turn is
+        // stopped and can never write into a deleted record.
+        let replacementModel = chatViewModelCache[conversation.id]?.selectedModel ?? ""
+        if let vm = chatViewModelCache.removeValue(forKey: conversation.id) {
+            vm.onTurnEnd = nil
+            if vm.isStreaming {
+                vm.stop()
+            }
+        }
+
         conversationStore.delete(conversation)
 
         if conversation.id == currentConversationID {
             if let replacement = conversationStore.conversations.first {
                 loadConversation(replacement)
             } else {
-                let conv = conversationStore.createConversation(selectedModel: chatViewModel.selectedModel)
+                let conv = conversationStore.createConversation(selectedModel: replacementModel)
                 currentConversationID = conv.id
-                chatViewModel.clearConversation()
-                applyPersistedChatParameters(from: conv)
             }
         }
     }
