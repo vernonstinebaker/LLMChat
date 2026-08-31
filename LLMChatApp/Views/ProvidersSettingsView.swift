@@ -9,6 +9,7 @@ struct ProvidersSettingsView: View {
 
     @State private var editingProfile: ProviderProfile?
     @State private var isNewProfile = false
+    @State private var confirmDeleteID: UUID?
 
     var body: some View {
         NavigationStack {
@@ -24,31 +25,15 @@ struct ProvidersSettingsView: View {
                         } else {
                             List {
                                 ForEach(appState.providerProfiles) { profile in
-                                    NavigationLink {
-                                        ProviderModelsView(profile: profile)
-                                    } label: {
-                                        ProviderProfileCard(
-                                            profile: profile,
-                                            health: appState.modelCatalogState.health[profile.id]
-                                        )
-                                    }
-                                    .buttonStyle(.plain)
-                                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                                        Button {
+                                    ProviderProfileSettingsRow(
+                                        profile: profile,
+                                        health: appState.modelCatalogState.health[profile.id],
+                                        onEdit: {
                                             editingProfile = profile
                                             isNewProfile = false
-                                        } label: {
-                                            Label("Edit", systemImage: "pencil")
-                                        }
-                                        .tint(.blue)
-
-                                        Button(role: .destructive) {
-                                            appState.providerProfiles.removeAll { $0.id == profile.id }
-                                            Task { await appState.refreshCloudModelCatalogsAndAutoCorrect() }
-                                        } label: {
-                                            Label("Delete", systemImage: "trash")
-                                        }
-                                    }
+                                        },
+                                        onDelete: { confirmDeleteID = profile.id }
+                                    )
                                 }
                                 .onMove { fromOffsets, toOffset in
                                     appState.providerProfiles.move(fromOffsets: fromOffsets, toOffset: toOffset)
@@ -80,6 +65,30 @@ struct ProvidersSettingsView: View {
                     apply(profile: profile, result: result)
                 }
             }
+            .confirmationDialog(
+                "Delete provider?",
+                isPresented: Binding(
+                    get: { confirmDeleteID != nil },
+                    set: {
+                        if !$0 {
+                            confirmDeleteID = nil
+                        }
+                    }
+                ),
+                titleVisibility: .visible
+            ) {
+                Button("Delete", role: .destructive) {
+                    if
+                        let id = confirmDeleteID,
+                        let profile = appState.providerProfiles.first(where: { $0.id == id })
+                    {
+                        appState.deleteProviderProfile(profile)
+                        Task { await appState.refreshCloudModelCatalogsAndAutoCorrect() }
+                    }
+                    confirmDeleteID = nil
+                }
+                Button("Cancel", role: .cancel) { confirmDeleteID = nil }
+            }
         }
     }
 
@@ -94,6 +103,48 @@ struct ProvidersSettingsView: View {
             appState.activeProviderProfileID = updated.id
         }
         Task { await appState.refreshCloudModelCatalogsAndAutoCorrect() }
+    }
+}
+
+// MARK: - Provider Settings Row
+
+private struct ProviderProfileSettingsRow: View {
+    let profile: ProviderProfile
+    let health: Bool?
+    let onEdit: () -> Void
+    let onDelete: () -> Void
+
+    var body: some View {
+        HStack(spacing: 8) {
+            NavigationLink {
+                ProviderModelsView(profile: profile)
+            } label: {
+                ProviderProfileCard(profile: profile, health: health)
+            }
+            .buttonStyle(.plain)
+
+            Button(action: onEdit) {
+                Image(systemName: "pencil")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 28, height: 28)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("Edit")
+            .accessibilityIdentifier("provider.edit.\(profile.id.uuidString)")
+
+            Button(action: onDelete) {
+                Image(systemName: "trash")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 28, height: 28)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("Remove")
+            .accessibilityIdentifier("provider.delete.\(profile.id.uuidString)")
+        }
     }
 }
 

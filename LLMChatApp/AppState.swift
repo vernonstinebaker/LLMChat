@@ -350,6 +350,8 @@ final class AppState {
             guard activeProviderProfileID != oldValue else { return }
             if let activeProviderProfileID {
                 ProviderProfileStore.saveActiveID(activeProviderProfileID)
+            } else {
+                ProviderProfileStore.clearActiveID()
             }
         }
     }

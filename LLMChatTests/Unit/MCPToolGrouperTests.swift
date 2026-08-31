@@ -44,4 +44,27 @@ final class MCPToolGrouperTests: XCTestCase {
         ])
         XCTAssertEqual(groups[0].tools.map(\.name), ["mempalace_a", "mempalace_z"])
     }
+
+    func testFilteringMatchesToolNamesAndDescriptionsIgnoringCase() {
+        let tools = [
+            ToolDefinition(name: "lightpanda_click", description: "Click an interactive element"),
+            ToolDefinition(name: "lightpanda_goto", description: "Navigate to a URL"),
+            ToolDefinition(name: "web_search", description: "Search the web")
+        ]
+
+        XCTAssertEqual(
+            MCPToolGrouper.filter(tools, matching: "INTERACTIVE").map(\.name),
+            ["lightpanda_click"]
+        )
+        XCTAssertEqual(
+            MCPToolGrouper.filter(tools, matching: "goto").map(\.name),
+            ["lightpanda_goto"]
+        )
+    }
+
+    func testFilteringWithAnEmptyQueryKeepsAllTools() {
+        let tools = [tool("mempalace_backup"), tool("webdav_copy")]
+
+        XCTAssertEqual(MCPToolGrouper.filter(tools, matching: "   "), tools)
+    }
 }

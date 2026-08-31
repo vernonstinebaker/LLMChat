@@ -541,6 +541,29 @@ final class AppStateTests: XCTestCase {
         XCTAssertEqual(resolved?.id, second.id)
     }
 
+    func testDeletingActiveProviderChoosesTheNextEnabledProfile() {
+        let appState = AppState()
+        let active = ProviderProfile(name: "Active", type: .openAICompatible, baseURL: "http://active")
+        let disabled = ProviderProfile(
+            name: "Disabled",
+            type: .openAICompatible,
+            baseURL: "http://disabled",
+            isEnabled: false
+        )
+        let replacement = ProviderProfile(name: "Replacement", type: .openAICompatible, baseURL: "http://next")
+        appState.providerProfiles = [active, disabled, replacement]
+        appState.activeProviderProfileID = active.id
+        appState.modelCatalogState.catalogs[active.id] = [ModelInfo(id: "active-model")]
+        appState.modelCatalogState.health[active.id] = true
+
+        appState.deleteProviderProfile(active)
+
+        XCTAssertEqual(appState.providerProfiles.map(\.id), [disabled.id, replacement.id])
+        XCTAssertEqual(appState.activeProviderProfileID, replacement.id)
+        XCTAssertNil(appState.modelCatalogState.catalogs[active.id])
+        XCTAssertNil(appState.modelCatalogState.health[active.id])
+    }
+
     func testAutoCorrectRepairsStaleModelForOpenAICompatibleProfile() throws {
         let appState = AppState()
         let profile = ProviderProfile(

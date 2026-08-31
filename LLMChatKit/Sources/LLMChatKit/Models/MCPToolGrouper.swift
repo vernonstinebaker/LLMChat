@@ -32,6 +32,17 @@ public enum MCPToolGrouper {
             .sorted { $0.prefix < $1.prefix }
     }
 
+    /// Filters tools by their user-visible name or description. An empty
+    /// query intentionally preserves the original order for stable displays.
+    public static func filter(_ tools: [ToolDefinition], matching query: String) -> [ToolDefinition] {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return tools }
+        return tools.filter { tool in
+            tool.name.localizedCaseInsensitiveContains(trimmed)
+                || tool.description.localizedCaseInsensitiveContains(trimmed)
+        }
+    }
+
     static func prefix(of name: String) -> String {
         guard let underscore = name.firstIndex(of: "_") else {
             return name

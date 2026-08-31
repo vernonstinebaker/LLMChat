@@ -39,8 +39,10 @@ compose through these). See `AGENTS.md` for the full architecture rules.
   and tool toggles; API keys in a single keychain vault item (one unlock per launch)
 - Live, per-provider model catalogs: the picker refreshes before selection, hides stale favorites,
   and repairs an unavailable conversation model within that conversation's provider profile
-- MCP settings discover tools by server, group proxied tool names by prefix, and let each group
-  collapse to a count-bearing row
+- Provider settings expose visible edit and delete controls, while preserving a valid active
+  provider when one is removed
+- MCP settings discover tools by server, group proxied tool names by prefix, let each group
+  collapse to a count-bearing row, and search tool names and descriptions across groups
 - macOS NavigationSplitView shell with inspector panes (Integrations / Parameters / Agent Trace),
   code-aware rendering, collapsible thinking bubbles, live tool activity UI
 

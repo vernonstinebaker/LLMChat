@@ -111,6 +111,10 @@ enum ProviderProfileStore {
         defaults.set(id.uuidString, forKey: activeProfileKey)
     }
 
+    static func clearActiveID(defaults: UserDefaults = .standard) {
+        defaults.removeObject(forKey: activeProfileKey)
+    }
+
     /// Seed initial profiles from the pre-registry single-connection config and
     /// keychain-backed cloud keys. Cloud profiles are only seeded when a key
     /// exists (an unusable keyless profile has no value).

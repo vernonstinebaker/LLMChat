@@ -78,6 +78,7 @@ Liquid Glass design system).
 | 49 | Per-conversation view models for background turns | done | 9dde05e |
 | 50 | Initial audit remediation: credentials, runtime correctness, MCP catalog and editor refresh | done | HEAD (phase 50) |
 | 51 | Post-audit cleanup, authoritative model catalogs, and MCP group disclosure | done | `HEAD` (phase 51) |
+| 52 | Visible provider management controls and MCP tool search | done | `HEAD` (phase 52) |
 
 ## Global execution rules
 
@@ -1144,6 +1145,21 @@ two-platform Periphery scan with no unused code detected.
   Each group begins expanded, can collapse to one row, and shows its tool count in the row.
 - Tests added first: stale OpenAI-compatible selection repair, profile-scoped replacement, and
   stale-favorite exclusion. Existing MCP grouping tests cover stable prefix counts and ordering.
+
+## Phase 52: Visible Provider Management Controls and MCP Tool Search
+
+**Status: done.** Validated with strict lint and formatting, focused macOS unit tests, the full
+macOS unit/integration scheme, the full iOS unit/integration/UI scheme (including 28 UI tests),
+and the dual-platform Periphery scan.
+
+- Provider settings now show visible pencil and trash controls, matching the MCP server rows.
+  Deleting a profile confirms the action, removes its catalog and health state, and switches away
+  from a deleted active profile before clearing its credential.
+- MCP settings now provide a toolbar search field that matches tool names and descriptions
+  case-insensitively. Search preserves prefix groups, automatically reveals matching details, and
+  displays matching/total counts for each server.
+- Tests were added first for active-provider deletion and empty, name, and description MCP search
+  behavior.
 
 ## Backlog (not phased — promote when justified)
 

@@ -83,6 +83,22 @@ extension AppState {
         keychain.store(apiKey, for: profileCredentialKey(profile))
     }
 
+    func deleteProviderProfile(_ profile: ProviderProfile) {
+        guard providerProfiles.contains(where: { $0.id == profile.id }) else { return }
+
+        providerProfiles.removeAll { $0.id == profile.id }
+        modelCatalogState.catalogs[profile.id] = nil
+        modelCatalogState.health[profile.id] = nil
+
+        if activeProviderProfileID == profile.id {
+            activeProviderProfileID = providerProfiles.first(where: \.isEnabled)?.id
+                ?? providerProfiles.first?.id
+        }
+
+        guard !Self.isTestEnvironment else { return }
+        keychain.delete(for: profileCredentialKey(profile))
+    }
+
     func profileCredentialKey(_ profile: ProviderProfile) -> String {
         "provider-profile-api-key-\(profile.id.uuidString)"
     }

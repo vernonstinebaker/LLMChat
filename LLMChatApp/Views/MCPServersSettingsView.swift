@@ -12,6 +12,7 @@ struct MCPServersSettingsView: View {
     @State private var isNewServer = false
     @State private var confirmDeleteID: UUID?
     @State private var serverTools: [UUID: [ToolDefinition]] = [:]
+    @State private var toolSearchText = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
@@ -28,6 +29,7 @@ struct MCPServersSettingsView: View {
                             MCPServerSettingsCard(
                                 server: server,
                                 tools: serverTools[server.id],
+                                toolSearchText: toolSearchText,
                                 onEdit: { editingServer = server },
                                 onDelete: { confirmDeleteID = server.id }
                             )
@@ -87,6 +89,11 @@ struct MCPServersSettingsView: View {
             }
             Button("Cancel", role: .cancel) { confirmDeleteID = nil }
         }
+        .searchable(
+            text: $toolSearchText,
+            placement: .toolbar,
+            prompt: "Search MCP tools..."
+        )
     }
 }
 
@@ -114,6 +121,7 @@ private struct MCPServerSettingsCard: View {
     @Environment(AppState.self) private var appState
     let server: MCPServerConfig
     let tools: [ToolDefinition]?
+    let toolSearchText: String
     let onEdit: () -> Void
     let onDelete: () -> Void
 
@@ -121,6 +129,20 @@ private struct MCPServerSettingsCard: View {
 
     private var detailText: String {
         server.transportType == .http ? server.url : server.command
+    }
+
+    private var matchingTools: [ToolDefinition] {
+        MCPToolGrouper.filter(tools ?? [], matching: toolSearchText)
+    }
+
+    private var isSearchingTools: Bool {
+        !toolSearchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    private var toolCountLabel: String {
+        guard let tools else { return "" }
+        guard isSearchingTools else { return "\(tools.count)" }
+        return "\(matchingTools.count)/\(tools.count)"
     }
 
     var body: some View {
@@ -160,7 +182,7 @@ private struct MCPServerSettingsCard: View {
                     }
                 } label: {
                     HStack(spacing: 3) {
-                        Text("\(tools.count)")
+                        Text(toolCountLabel)
                             .font(.system(size: 10, weight: .semibold, design: .monospaced))
                             .foregroundStyle(.secondary)
                         Image(systemName: "chevron.right")
@@ -175,7 +197,7 @@ private struct MCPServerSettingsCard: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .help("\(tools.count) tools")
+                .help(isSearchingTools ? "\(matchingTools.count) matching tools" : "\(tools.count) tools")
                 .accessibilityIdentifier("mcp.server.tools.\(server.label)")
             }
 
@@ -206,11 +228,11 @@ private struct MCPServerSettingsCard: View {
         .padding(.vertical, 9)
         .frame(maxWidth: .infinity, alignment: .leading)
 
-        if expanded, let tools, !tools.isEmpty {
+        if expanded || isSearchingTools, !matchingTools.isEmpty {
             Divider().opacity(0.4).padding(.leading, 30)
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
-                    ForEach(MCPToolGrouper.group(tools)) { group in
+                    ForEach(MCPToolGrouper.group(matchingTools)) { group in
                         MCPToolGroupDisclosure(group: group)
                     }
                 }
