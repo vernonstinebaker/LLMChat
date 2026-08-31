@@ -582,6 +582,26 @@ final class AppStateTests: XCTestCase {
         XCTAssertTrue(state.isExpanded(groupID: "server-b/webdav"))
     }
 
+    func testMCPServerExpansionStateAppliesGlobalAndPerServerChoices() {
+        var state = MCPServerExpansionState()
+        let firstServer = UUID()
+        let secondServer = UUID()
+
+        XCTAssertFalse(state.isExpanded(serverID: firstServer))
+
+        state.setAllExpanded(true)
+        XCTAssertTrue(state.isExpanded(serverID: firstServer))
+        XCTAssertTrue(state.isExpanded(serverID: secondServer))
+
+        state.setExpanded(false, for: firstServer)
+        XCTAssertFalse(state.isExpanded(serverID: firstServer))
+        XCTAssertTrue(state.isExpanded(serverID: secondServer))
+
+        state.setAllExpanded(false)
+        XCTAssertFalse(state.isExpanded(serverID: firstServer))
+        XCTAssertFalse(state.isExpanded(serverID: secondServer))
+    }
+
     func testAutoCorrectRepairsStaleModelForOpenAICompatibleProfile() throws {
         let appState = AppState()
         let profile = ProviderProfile(

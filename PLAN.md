@@ -81,6 +81,7 @@ Liquid Glass design system).
 | 52 | Visible provider management controls and MCP tool search | done | `HEAD` (phase 52) |
 | 53 | Global MCP tool group expansion controls | done | `HEAD` (phase 53) |
 | 54 | Remove Insights and defer a useful Usage & Cost replacement | done | `HEAD` (phase 54) |
+| 55 | Refine MCP tool hierarchy and global disclosure controls | done | `HEAD` (phase 55) |
 
 ## Global execution rules
 
@@ -1185,6 +1186,20 @@ tests), and the dual-platform Periphery scan with no unused code detected.
 - Kept per-turn token persistence intact for the future feature, rather than presenting a screen
   whose data cannot yet support useful decisions.
 - Test added first: settings no longer exposes the Usage destination.
+
+## Phase 55: Refine MCP Tool Hierarchy and Global Disclosure Controls
+
+**Status: done.** Validated with strict lint and formatting, a focused macOS unit test, the full
+macOS unit/integration scheme, the full iOS unit/integration/UI scheme (including 29 UI tests),
+and the dual-platform Periphery scan.
+
+- Moved **Expand All** and **Collapse All** from the window toolbar into one compact segmented
+  control aligned with the `CONFIGURED (n)` list header.
+- Standardized every server row around a leading disclosure chevron, service icon, name/protocol,
+  fixed trailing tool-count/edit/delete actions, and a subtle tree rail for expanded tools.
+- Global expansion now opens and closes both server rows and their nested prefix groups; individual
+  server and group choices still work independently afterward.
+- Test added first: server-level global and per-server expansion state.
 
 ## Backlog (not phased — promote when justified)
 

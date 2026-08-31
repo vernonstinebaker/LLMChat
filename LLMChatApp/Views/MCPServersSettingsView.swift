@@ -9,48 +9,29 @@ struct MCPServersSettingsView: View {
     @Environment(AppState.self) private var appState
 
     @State private var editingServer: MCPServerConfig?
-    @State private var isNewServer = false
     @State private var confirmDeleteID: UUID?
     @State private var serverTools: [UUID: [ToolDefinition]] = [:]
     @State private var toolSearchText = ""
+    @State private var serverExpansion = MCPServerExpansionState()
     @State private var toolGroupExpansion = MCPToolGroupExpansionState()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
-            SettingsSubsection(label: "Configured") {
-                VStack(alignment: .leading, spacing: 0) {
-                    if appState.configuredMCPServers.isEmpty {
-                        SettingsEmptyState(
-                            title: "No MCP servers configured",
-                            subtitle: "Add stdio or HTTP MCP servers to expose more tools.",
-                            systemImage: "wrench.and.screwdriver"
-                        )
-                    } else {
-                        ForEach(appState.configuredMCPServers) { server in
-                            MCPServerSettingsCard(
-                                server: server,
-                                tools: serverTools[server.id],
-                                toolSearchText: toolSearchText,
-                                toolGroupExpansion: $toolGroupExpansion,
-                                onEdit: { editingServer = server },
-                                onDelete: { confirmDeleteID = server.id }
-                            )
-                        }
-                    }
-                    HStack {
-                        Button {
-                            isNewServer = true
-                            editingServer = MCPServerConfig()
-                        } label: {
-                            Label("Add MCP Server", systemImage: "plus")
-                        }
-                        .buttonStyle(SettingsButtonStyle(isPrimary: true))
-                        .accessibilityIdentifier("mcp.addServer")
-                        Spacer()
-                    }
-                    .padding(.top, 10)
-                }
-            }
+            MCPConfiguredServersSection(
+                servers: appState.configuredMCPServers,
+                serverTools: serverTools,
+                toolSearchText: toolSearchText,
+                serverExpansion: $serverExpansion,
+                toolGroupExpansion: $toolGroupExpansion,
+                onExpandAll: expandAllTools,
+                onCollapseAll: collapseAllTools,
+                canChangeExpansion: hasDiscoveredTools,
+                onAdd: {
+                    editingServer = MCPServerConfig()
+                },
+                onEdit: { editingServer = $0 },
+                onDelete: { confirmDeleteID = $0 }
+            )
         }
         .sheet(item: $editingServer) { server in
             MCPServerEditView(server: server) { saved in
@@ -96,29 +77,24 @@ struct MCPServersSettingsView: View {
             placement: .toolbar,
             prompt: "Search MCP tools..."
         )
-        .toolbar {
-            ToolbarItemGroup(placement: .primaryAction) {
-                Button("Expand All") {
-                    withAnimation(.easeInOut(duration: 0.18)) {
-                        toolGroupExpansion.setAllExpanded(true)
-                    }
-                }
-                .disabled(!hasDiscoveredTools)
-                .accessibilityIdentifier("mcp.expandAllTools")
-
-                Button("Collapse All") {
-                    withAnimation(.easeInOut(duration: 0.18)) {
-                        toolGroupExpansion.setAllExpanded(false)
-                    }
-                }
-                .disabled(!hasDiscoveredTools)
-                .accessibilityIdentifier("mcp.collapseAllTools")
-            }
-        }
     }
 
     private var hasDiscoveredTools: Bool {
         serverTools.values.contains { !$0.isEmpty }
+    }
+
+    private func expandAllTools() {
+        withAnimation(.easeInOut(duration: 0.18)) {
+            serverExpansion.setAllExpanded(true)
+            toolGroupExpansion.setAllExpanded(true)
+        }
+    }
+
+    private func collapseAllTools() {
+        withAnimation(.easeInOut(duration: 0.18)) {
+            serverExpansion.setAllExpanded(false)
+            toolGroupExpansion.setAllExpanded(false)
+        }
     }
 }
 
@@ -142,16 +118,138 @@ extension MCPServersSettingsView {
 
 // MARK: - Server Card (LLMServerPlus MCPServerCard conventions)
 
+private struct MCPConfiguredServersSection: View {
+    let servers: [MCPServerConfig]
+    let serverTools: [UUID: [ToolDefinition]]
+    let toolSearchText: String
+    @Binding var serverExpansion: MCPServerExpansionState
+    @Binding var toolGroupExpansion: MCPToolGroupExpansionState
+    let onExpandAll: () -> Void
+    let onCollapseAll: () -> Void
+    let canChangeExpansion: Bool
+    let onAdd: () -> Void
+    let onEdit: (MCPServerConfig) -> Void
+    let onDelete: (UUID) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            MCPConfiguredServersHeader(
+                serverCount: servers.count,
+                canChangeExpansion: canChangeExpansion,
+                onExpandAll: onExpandAll,
+                onCollapseAll: onCollapseAll
+            )
+
+            if servers.isEmpty {
+                SettingsEmptyState(
+                    title: "No MCP servers configured",
+                    subtitle: "Add stdio or HTTP MCP servers to expose more tools.",
+                    systemImage: "wrench.and.screwdriver"
+                )
+            } else {
+                VStack(spacing: 0) {
+                    ForEach(servers) { server in
+                        MCPServerSettingsCard(
+                            server: server,
+                            tools: serverTools[server.id],
+                            toolSearchText: toolSearchText,
+                            isExpanded: Binding(
+                                get: { serverExpansion.isExpanded(serverID: server.id) },
+                                set: { serverExpansion.setExpanded($0, for: server.id) }
+                            ),
+                            toolGroupExpansion: $toolGroupExpansion,
+                            onEdit: { onEdit(server) },
+                            onDelete: { onDelete(server.id) }
+                        )
+
+                        if server.id != servers.last?.id {
+                            SettingsDivider()
+                        }
+                    }
+                }
+                .background {
+                    InputSurface(cornerRadius: 14)
+                }
+            }
+
+            HStack {
+                Button(action: onAdd) {
+                    Label("Add MCP Server", systemImage: "plus")
+                }
+                .buttonStyle(SettingsButtonStyle(isPrimary: true))
+                .accessibilityIdentifier("mcp.addServer")
+                Spacer()
+            }
+        }
+    }
+}
+
+private struct MCPConfiguredServersHeader: View {
+    let serverCount: Int
+    let canChangeExpansion: Bool
+    let onExpandAll: () -> Void
+    let onCollapseAll: () -> Void
+
+    var body: some View {
+        HStack(spacing: 7) {
+            Capsule()
+                .fill(Color.accentColor)
+                .frame(width: 4, height: 14)
+            Text("CONFIGURED (\(serverCount))")
+                .font(.system(size: 10, weight: .bold))
+                .foregroundStyle(.tertiary)
+                .tracking(0.55)
+
+            Spacer(minLength: 12)
+
+            MCPGlobalExpansionControl(
+                isEnabled: canChangeExpansion,
+                onExpandAll: onExpandAll,
+                onCollapseAll: onCollapseAll
+            )
+        }
+    }
+}
+
+private struct MCPGlobalExpansionControl: View {
+    let isEnabled: Bool
+    let onExpandAll: () -> Void
+    let onCollapseAll: () -> Void
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Button("Expand All", action: onExpandAll)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 5)
+                .accessibilityIdentifier("mcp.expandAllTools")
+
+            Divider()
+                .frame(height: 16)
+
+            Button("Collapse All", action: onCollapseAll)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 5)
+                .accessibilityIdentifier("mcp.collapseAllTools")
+        }
+        .font(.system(size: 11, weight: .medium))
+        .buttonStyle(.plain)
+        .disabled(!isEnabled)
+        .padding(3)
+        .background {
+            InputSurface(cornerRadius: 9)
+        }
+    }
+}
+
 private struct MCPServerSettingsCard: View {
     @Environment(AppState.self) private var appState
     let server: MCPServerConfig
     let tools: [ToolDefinition]?
     let toolSearchText: String
+    @Binding var isExpanded: Bool
     @Binding var toolGroupExpansion: MCPToolGroupExpansionState
     let onEdit: () -> Void
     let onDelete: () -> Void
-
-    @State private var expanded = false
 
     private var detailText: String {
         server.transportType == .http ? server.url : server.command
@@ -166,120 +264,147 @@ private struct MCPServerSettingsCard: View {
     }
 
     private var toolCountLabel: String {
-        guard let tools else { return "" }
-        guard isSearchingTools else { return "\(tools.count)" }
-        return "\(matchingTools.count)/\(tools.count)"
+        guard let tools else { return "Loading" }
+        guard isSearchingTools else { return "\(tools.count) tools" }
+        return "\(matchingTools.count)/\(tools.count) tools"
+    }
+
+    private var canExpand: Bool {
+        !(tools ?? []).isEmpty
+    }
+
+    private var showsToolTree: Bool {
+        (isExpanded || isSearchingTools) && !matchingTools.isEmpty
     }
 
     var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: server.transportType == .http ? "network" : "terminal.fill")
-                .font(.system(size: 13))
-                .foregroundStyle(Color.accentColor)
-                .frame(width: 20, alignment: .center)
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 6) {
-                    Text(server.label.isEmpty ? "Untitled" : server.label)
-                        .font(.system(size: 13, weight: .semibold, design: .rounded))
-                    TagBadge(text: server.transportType == .http ? "http" : "stdio")
-                }
-                if !detailText.isEmpty {
-                    Text(detailText)
-                        .font(.system(size: 11, design: .monospaced))
-                        .foregroundStyle(.secondary)
-                        .textSelection(.enabled)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                }
-                if appState.currentConversationMCPServerIDs.contains(server.id) {
-                    Text("Enabled in this chat")
-                        .font(.system(size: 10, weight: .medium, design: .rounded))
-                        .foregroundStyle(.tertiary)
-                        .lineLimit(1)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            Spacer(minLength: 8)
-
-            if let tools {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 10) {
                 Button {
                     withAnimation(.easeInOut(duration: 0.18)) {
-                        expanded.toggle()
+                        isExpanded.toggle()
                     }
                 } label: {
-                    HStack(spacing: 3) {
-                        Text(toolCountLabel)
-                            .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                            .foregroundStyle(.secondary)
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 9, weight: .bold))
-                            .foregroundStyle(.secondary)
-                            .rotationEffect(.degrees(expanded ? 90 : 0))
-                    }
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 3)
-                    .background(Capsule().fill(Color.primary.opacity(0.06)))
-                    .frame(minWidth: 38, minHeight: 28)
-                    .contentShape(Rectangle())
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundStyle(canExpand ? .secondary : .tertiary)
+                        .rotationEffect(.degrees(isExpanded ? 90 : 0))
+                        .frame(width: 12, height: 28)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .help(isSearchingTools ? "\(matchingTools.count) matching tools" : "\(tools.count) tools")
-                .accessibilityIdentifier("mcp.server.tools.\(server.label)")
-            }
+                .disabled(!canExpand)
+                .help(isSearchingTools ? "\(matchingTools.count) matching tools" : toolCountLabel)
+                .accessibilityIdentifier("mcp.server.disclosure.\(server.label)")
+                .accessibilityValue(isExpanded ? "Expanded" : "Collapsed")
 
-            Button {
-                onEdit()
-            } label: {
-                Image(systemName: "pencil")
-                    .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 28, height: 28)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .help("Edit")
+                Image(systemName: server.transportType == .http ? "network" : "terminal.fill")
+                    .font(.system(size: 13))
+                    .foregroundStyle(Color.accentColor)
+                    .frame(width: 20, alignment: .center)
 
-            Button {
-                onDelete()
-            } label: {
-                Image(systemName: "trash")
-                    .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 28, height: 28)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .help("Remove")
-        }
-        .padding(.vertical, 9)
-        .frame(maxWidth: .infinity, alignment: .leading)
-
-        if expanded || isSearchingTools, !matchingTools.isEmpty {
-            Divider().opacity(0.4).padding(.leading, 30)
-            ScrollView {
-                VStack(alignment: .leading, spacing: 10) {
-                    ForEach(MCPToolGrouper.group(matchingTools)) { group in
-                        MCPToolGroupDisclosure(
-                            group: group,
-                            isExpanded: Binding(
-                                get: {
-                                    toolGroupExpansion.isExpanded(groupID: toolGroupID(for: group))
-                                },
-                                set: { expanded in
-                                    toolGroupExpansion.setExpanded(expanded, for: toolGroupID(for: group))
-                                }
-                            )
-                        )
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 6) {
+                        Text(server.label.isEmpty ? "Untitled" : server.label)
+                            .font(.system(size: 13, weight: .semibold, design: .rounded))
+                        TagBadge(text: server.transportType == .http ? "http" : "stdio")
+                    }
+                    if !detailText.isEmpty {
+                        Text(detailText)
+                            .font(.system(size: 11, design: .monospaced))
+                            .foregroundStyle(.secondary)
+                            .textSelection(.enabled)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                    }
+                    if appState.currentConversationMCPServerIDs.contains(server.id) {
+                        Text("Enabled in this chat")
+                            .font(.system(size: 10, weight: .medium, design: .rounded))
+                            .foregroundStyle(.tertiary)
+                            .lineLimit(1)
                     }
                 }
-                .padding(.bottom, 8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                HStack(spacing: 4) {
+                    Text(toolCountLabel)
+                        .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 4)
+                        .background(Capsule().fill(Color.primary.opacity(0.06)))
+
+                    Button(action: onEdit) {
+                        Image(systemName: "pencil")
+                            .font(.system(size: 12))
+                            .foregroundStyle(.secondary)
+                            .frame(width: 28, height: 28)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help("Edit")
+
+                    Button(action: onDelete) {
+                        Image(systemName: "trash")
+                            .font(.system(size: 12))
+                            .foregroundStyle(.secondary)
+                            .frame(width: 28, height: 28)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help("Remove")
+                }
             }
-            .frame(maxHeight: 280)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 9)
+
+            if showsToolTree {
+                MCPServerToolTree(
+                    groups: MCPToolGrouper.group(matchingTools),
+                    serverID: server.id,
+                    toolGroupExpansion: $toolGroupExpansion
+                )
+            }
+        }
+    }
+}
+
+// MARK: - Tool Tree
+
+private struct MCPServerToolTree: View {
+    let groups: [MCPToolGrouper.Group]
+    let serverID: UUID
+    @Binding var toolGroupExpansion: MCPToolGroupExpansionState
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(groups) { group in
+                MCPToolGroupDisclosure(
+                    group: group,
+                    isExpanded: Binding(
+                        get: {
+                            toolGroupExpansion.isExpanded(groupID: toolGroupID(for: group))
+                        },
+                        set: { expanded in
+                            toolGroupExpansion.setExpanded(expanded, for: toolGroupID(for: group))
+                        }
+                    )
+                )
+            }
+        }
+        .padding(.leading, 20)
+        .padding(.trailing, 10)
+        .padding(.bottom, 8)
+        .background(alignment: .leading) {
+            Rectangle()
+                .fill(Color.primary.opacity(0.12))
+                .frame(width: 1.5)
+                .padding(.leading, 5.25)
         }
     }
 
     private func toolGroupID(for group: MCPToolGrouper.Group) -> String {
-        "\(server.id.uuidString)/\(group.id)"
+        "\(serverID.uuidString)/\(group.id)"
     }
 }
 

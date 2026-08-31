@@ -41,9 +41,9 @@ compose through these). See `AGENTS.md` for the full architecture rules.
   and repairs an unavailable conversation model within that conversation's provider profile
 - Provider settings expose visible edit and delete controls, while preserving a valid active
   provider when one is removed
-- MCP settings discover tools by server, group proxied tool names by prefix, let each group
-  collapse to a count-bearing row, expand or collapse every group at once, and search tool names
-  and descriptions across groups
+- MCP settings discover tools by server, group proxied tool names by prefix, use a consistent
+  server/tree hierarchy with tool counts and management actions, expand or collapse every server
+  and group at once, and search tool names and descriptions across groups
 - macOS NavigationSplitView shell with inspector panes (Integrations / Parameters / Agent Trace),
   code-aware rendering, collapsible thinking bubbles, live tool activity UI
 
