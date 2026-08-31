@@ -82,6 +82,7 @@ Liquid Glass design system).
 | 53 | Global MCP tool group expansion controls | done | `HEAD` (phase 53) |
 | 54 | Remove Insights and defer a useful Usage & Cost replacement | done | `HEAD` (phase 54) |
 | 55 | Refine MCP tool hierarchy and global disclosure controls | done | `HEAD` (phase 55) |
+| 56 | Restore bounded scrolling for expanded MCP tools | done | `HEAD` (phase 56) |
 
 ## Global execution rules
 
@@ -1200,6 +1201,20 @@ and the dual-platform Periphery scan.
 - Global expansion now opens and closes both server rows and their nested prefix groups; individual
   server and group choices still work independently afterward.
 - Test added first: server-level global and per-server expansion state.
+
+## Phase 56: Restore Bounded MCP Tool Scrolling
+
+**Status: done.** Validated with strict lint and formatting, focused macOS unit tests, the full
+macOS unit/integration scheme, the full iOS unit/integration/UI scheme (including 29 UI tests),
+dual-platform build-for-testing indexes, and a dual-platform Periphery scan with no unused code
+detected.
+
+- Restored a 280pt-bounded vertical scroller around each expanded server's tool tree, so a
+  large server cannot extend the settings page past the window and its definitions remain
+  scrollable.
+- Tests added first: the shared maximum-height contract and a hosted macOS SwiftUI/AppKit
+  regression test that verifies the actual `NSScrollView` is capped, has overflowing content,
+  and changes scroll position.
 
 ## Backlog (not phased — promote when justified)
 

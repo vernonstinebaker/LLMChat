@@ -359,13 +359,27 @@ private struct MCPServerSettingsCard: View {
             .padding(.vertical, 9)
 
             if showsToolTree {
-                MCPServerToolTree(
-                    groups: MCPToolGrouper.group(matchingTools),
-                    serverID: server.id,
-                    toolGroupExpansion: $toolGroupExpansion
-                )
+                MCPToolScrollContainer {
+                    MCPServerToolTree(
+                        groups: MCPToolGrouper.group(matchingTools),
+                        serverID: server.id,
+                        toolGroupExpansion: $toolGroupExpansion
+                    )
+                }
+                .accessibilityIdentifier("mcp.server.toolList.\(server.label)")
             }
         }
+    }
+}
+
+struct MCPToolScrollContainer<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        ScrollView(.vertical) {
+            content
+        }
+        .frame(maxHeight: MCPToolListLayout.maximumHeight)
     }
 }
 

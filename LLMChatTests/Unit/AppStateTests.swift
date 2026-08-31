@@ -2,6 +2,11 @@
 import LLMChatKit
 import XCTest
 
+#if os(macOS)
+    import AppKit
+    import SwiftUI
+#endif
+
 @MainActor
 final class AppStateTests: XCTestCase {
     private let configKey = "llmchat_connection_config"
@@ -601,6 +606,53 @@ final class AppStateTests: XCTestCase {
         XCTAssertFalse(state.isExpanded(serverID: firstServer))
         XCTAssertFalse(state.isExpanded(serverID: secondServer))
     }
+
+    func testMCPToolListLayoutBoundsExpandedToolContent() {
+        XCTAssertEqual(MCPToolListLayout.maximumHeight, 280)
+        XCTAssertGreaterThan(MCPToolListLayout.maximumHeight, 0)
+    }
+
+    #if os(macOS)
+        func testMCPToolScrollContainerBoundsAndScrollsLongContent() {
+            let host = NSHostingView(
+                rootView: MCPToolScrollContainer {
+                    VStack(alignment: .leading) {
+                        ForEach(0 ..< 64, id: \.self) { index in
+                            Text("scroll demo tool \(index)")
+                        }
+                    }
+                }
+            )
+            let window = NSWindow(
+                contentRect: NSRect(x: 0, y: 0, width: 400, height: 1000),
+                styleMask: .borderless,
+                backing: .buffered,
+                defer: false
+            )
+            window.contentView = host
+            host.frame = window.contentView?.bounds ?? .zero
+            window.layoutIfNeeded()
+            host.layoutSubtreeIfNeeded()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+
+            let scrollView = firstScrollView(in: host)
+            XCTAssertNotNil(scrollView)
+            guard let scrollView, let documentView = scrollView.documentView else { return }
+
+            XCTAssertLessThanOrEqual(scrollView.frame.height, MCPToolListLayout.maximumHeight)
+            XCTAssertGreaterThan(documentView.frame.height, scrollView.contentView.bounds.height)
+
+            scrollView.contentView.scroll(to: NSPoint(x: 0, y: documentView.frame.height))
+            XCTAssertGreaterThan(scrollView.contentView.bounds.origin.y, 0)
+        }
+
+        private func firstScrollView(in view: NSView) -> NSScrollView? {
+            if let scrollView = view as? NSScrollView {
+                return scrollView
+            }
+            return view.subviews.lazy.compactMap(firstScrollView).first
+        }
+    #endif
 
     func testAutoCorrectRepairsStaleModelForOpenAICompatibleProfile() throws {
         let appState = AppState()
