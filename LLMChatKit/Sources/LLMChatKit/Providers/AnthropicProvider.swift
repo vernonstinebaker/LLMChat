@@ -16,7 +16,10 @@ public final class AnthropicProvider: ChatProvider, @unchecked Sendable {
 
     /// Live model catalog from `GET /v1/models`.
     public func fetchModels() async throws -> [ModelInfo] {
-        let (data, response) = try await session.data(for: URLRequest(url: baseURL.appendingPathComponent("models")))
+        var request = URLRequest(url: baseURL.appendingPathComponent("models"))
+        request.setValue(apiKey, forHTTPHeaderField: "x-api-key")
+        request.setValue(Self.anthropicVersion, forHTTPHeaderField: "anthropic-version")
+        let (data, response) = try await session.data(for: request)
         guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
             throw ProviderError.httpError(
                 statusCode: (response as? HTTPURLResponse)?.statusCode ?? -1,

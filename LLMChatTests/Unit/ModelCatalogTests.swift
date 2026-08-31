@@ -5,7 +5,9 @@ import XCTest
 
 final class ModelCatalogFetcherTests: XCTestCase {
     func testAnthropicFetchModelsParsesList() async throws {
-        MockURLProtocol.requestHandler = { _ in
+        MockURLProtocol.requestHandler = { request in
+            XCTAssertEqual(request.value(forHTTPHeaderField: "x-api-key"), "test-key")
+            XCTAssertEqual(request.value(forHTTPHeaderField: "anthropic-version"), AnthropicProvider.anthropicVersion)
             let response = MockURLProtocol.makeResponse(
                 urlString: "https://api.anthropic.com/v1/models",
                 status: 200

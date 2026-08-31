@@ -54,6 +54,21 @@ final class WorkspaceToolTests: XCTestCase {
         XCTAssertEqual(result, #"{"error":"Path is outside the attached project"}"#)
     }
 
+    func testReadFileRejectsFilesAboveTheResponseLimit() async throws {
+        let rootURL = try makeWorkspace()
+        defer { try? FileManager.default.removeItem(at: rootURL) }
+
+        let oversized = String(repeating: "x", count: WorkspaceToolExecutor.maximumReadableFileBytes + 1)
+        try oversized.write(to: rootURL.appendingPathComponent("large.txt"), atomically: true, encoding: .utf8)
+
+        let executor = WorkspaceToolExecutor(projectRootPath: rootURL.path)
+        let result = try await executor.executeToolCall(
+            ToolCall(id: "call_1", name: "read_file", argumentsJSON: #"{"filePath":"large.txt"}"#)
+        )
+
+        XCTAssertEqual(result, #"{"error":"File exceeds the 1 MB workspace read limit"}"#)
+    }
+
     func testListFilesReturnsRelativeWorkspaceEntries() async throws {
         let rootURL = try makeWorkspace()
         defer { try? FileManager.default.removeItem(at: rootURL) }

@@ -91,7 +91,15 @@ enum ProviderProfileStore {
     }
 
     static func save(_ profiles: [ProviderProfile], defaults: UserDefaults = .standard) {
-        if let data = try? JSONEncoder().encode(profiles) {
+        // API keys belong in the data-protected Keychain vault, never in
+        // UserDefaults. Keep the in-memory field only for one-time migration
+        // of configurations written by earlier versions.
+        let sanitized = profiles.map { profile -> ProviderProfile in
+            var copy = profile
+            copy.apiKey = ""
+            return copy
+        }
+        if let data = try? JSONEncoder().encode(sanitized) {
             defaults.set(data, forKey: profilesKey)
         }
     }

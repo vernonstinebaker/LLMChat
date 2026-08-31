@@ -89,15 +89,8 @@ struct ProvidersSettingsView: View {
         updated.name = result.name
         updated.type = result.type
         updated.baseURL = result.baseURL
-        updated.apiKey = result.apiKey
         updated.isEnabled = result.isEnabled
-        if isNewProfile {
-            appState.providerProfiles.append(updated)
-        } else if
-            let index = appState.providerProfiles.firstIndex(where: { $0.id == updated.id })
-        {
-            appState.providerProfiles[index] = updated
-        }
+        appState.updateProviderProfile(updated, apiKey: result.apiKey)
         if appState.activeProviderProfileID == nil {
             appState.activeProviderProfileID = updated.id
         }
@@ -156,6 +149,7 @@ private struct ProviderProfileCard: View {
 // MARK: - Provider Form (LLMServerPlus ProviderFormSheet conventions)
 
 struct ProviderProfileFormSheet: View {
+    @Environment(AppState.self) private var appState
     struct Result {
         let name: String
         let type: ProviderProfile.ProviderProfileType
@@ -259,7 +253,7 @@ struct ProviderProfileFormSheet: View {
                     name = initial.name
                     type = initial.type
                     baseURL = initial.baseURL ?? ""
-                    apiKey = initial.apiKey
+                    apiKey = appState.providerAPIKey(for: initial)
                     isEnabled = initial.isEnabled
                 }
         }

@@ -18,8 +18,20 @@ extension AppState {
                 geminiKey: legacyGeminiKey
             )
             UserDefaults.standard.set(true, forKey: ProviderProfileStore.migratedKey)
-            ProviderProfileStore.save(profiles)
         }
+        if !Self.isTestEnvironment {
+            for index in profiles.indices where !profiles[index].apiKey.isEmpty {
+                keychain.store(profiles[index].apiKey, for: profileCredentialKey(profiles[index]))
+                profiles[index].apiKey = ""
+            }
+            // The legacy single-provider config was the other plaintext API
+            // key location. Its endpoint is still useful for migration, but
+            // its token must not be retained after profiles take ownership.
+            if config.authToken != nil {
+                config.authToken = nil
+            }
+        }
+        ProviderProfileStore.save(profiles)
         providerProfiles = profiles
         activeProviderProfileID = ProviderProfileStore.loadActiveID()
             ?? providerProfiles.first(where: \.isEnabled)?.id
@@ -41,14 +53,38 @@ extension AppState {
         }
         let url = URL(string: profile.resolvedBaseURL) ??
             URL(string: "http://127.0.0.1:5801")! // swiftlint:disable:this force_unwrapping
+        let apiKey = providerAPIKey(for: profile)
         switch profile.type {
         case .openAICompatible:
-            return OpenAICompatibleProvider(baseURL: url, authToken: profile.apiKey.isEmpty ? nil : profile.apiKey)
+            return OpenAICompatibleProvider(baseURL: url, authToken: apiKey.isEmpty ? nil : apiKey)
         case .anthropic:
-            return AnthropicProvider(apiKey: profile.apiKey, baseURL: url)
+            return AnthropicProvider(apiKey: apiKey, baseURL: url)
         case .gemini:
-            return GeminiProvider(apiKey: profile.apiKey, baseURL: url)
+            return GeminiProvider(apiKey: apiKey, baseURL: url)
         }
+    }
+
+    func providerAPIKey(for profile: ProviderProfile) -> String {
+        if Self.isTestEnvironment {
+            return profile.apiKey
+        }
+        return keychain.retrieve(for: profileCredentialKey(profile)) ?? ""
+    }
+
+    func updateProviderProfile(_ profile: ProviderProfile, apiKey: String) {
+        var sanitized = profile
+        sanitized.apiKey = ""
+        if let index = providerProfiles.firstIndex(where: { $0.id == profile.id }) {
+            providerProfiles[index] = sanitized
+        } else {
+            providerProfiles.append(sanitized)
+        }
+        guard !Self.isTestEnvironment else { return }
+        keychain.store(apiKey, for: profileCredentialKey(profile))
+    }
+
+    func profileCredentialKey(_ profile: ProviderProfile) -> String {
+        "provider-profile-api-key-\(profile.id.uuidString)"
     }
 
     var activeProviderProfile: ProviderProfile? {

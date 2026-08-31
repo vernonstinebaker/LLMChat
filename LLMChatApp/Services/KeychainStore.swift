@@ -36,25 +36,37 @@ final class KeychainStore: @unchecked Sendable {
     // MARK: - Public API
 
     func store(_ value: String, for key: Key) {
+        store(value, for: key.rawValue)
+    }
+
+    func store(_ value: String, for key: String) {
         lock.lock()
         defer { lock.unlock() }
         var vault = loadVault()
-        vault.set(value, for: key.rawValue)
+        vault.set(value, for: key)
         saveVault(vault)
         cachedVault = vault
     }
 
     func retrieve(for key: Key) -> String? {
+        retrieve(for: key.rawValue)
+    }
+
+    func retrieve(for key: String) -> String? {
         lock.lock()
         defer { lock.unlock() }
-        return loadVault().token(for: key.rawValue)
+        return loadVault().token(for: key)
     }
 
     func delete(for key: Key) {
+        delete(for: key.rawValue)
+    }
+
+    func delete(for key: String) {
         lock.lock()
         defer { lock.unlock() }
         var vault = loadVault()
-        vault.set(nil, for: key.rawValue)
+        vault.set(nil, for: key)
         saveVault(vault)
         cachedVault = vault
     }

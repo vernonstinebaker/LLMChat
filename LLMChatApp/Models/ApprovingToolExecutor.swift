@@ -37,6 +37,7 @@ final class ApprovingToolExecutor: ToolExecutor, @unchecked Sendable {
 /// resumes the agent loop once the user answers.
 struct PendingToolApproval: Identifiable {
     let id = UUID()
+    let conversationID: UUID
     let toolCall: ToolCall
     let continuation: CheckedContinuation<Bool, Never>
 }
@@ -49,19 +50,27 @@ extension AppState {
     /// Present an approval prompt for `toolCall` and suspend until the user
     /// decides. Auto-approves in UI-test environments where no approval UI
     /// can be shown.
-    func requestToolApproval(_ toolCall: ToolCall) async -> Bool {
+    func requestToolApproval(_ toolCall: ToolCall, for conversationID: UUID) async -> Bool {
         guard !Self.isTestEnvironment else { return true }
         return await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
-            MainActor.assumeIsolated {
-                pendingToolApproval = PendingToolApproval(toolCall: toolCall, continuation: continuation)
-            }
+            let pending = PendingToolApproval(
+                conversationID: conversationID,
+                toolCall: toolCall,
+                continuation: continuation
+            )
+            pendingToolApprovals[conversationID, default: []].append(pending)
         }
     }
 
-    func resolveToolApproval(_ approved: Bool, alwaysAllow: Bool = false) {
-        guard let pending = pendingToolApproval else { return }
-        pendingToolApproval = nil
-        if alwaysAllow, let conversation = currentConversation {
+    func resolveToolApproval(_ pending: PendingToolApproval, approved: Bool, alwaysAllow: Bool = false) {
+        guard var queue = pendingToolApprovals[pending.conversationID] else { return }
+        guard let index = queue.firstIndex(where: { $0.id == pending.id }) else { return }
+        queue.remove(at: index)
+        pendingToolApprovals[pending.conversationID] = queue.isEmpty ? nil : queue
+        if
+            alwaysAllow,
+            let conversation = conversationStore.conversations.first(where: { $0.id == pending.conversationID })
+        {
             conversation.mutatingToolApprovalGranted = true
         }
         pending.continuation.resume(returning: approved || alwaysAllow)

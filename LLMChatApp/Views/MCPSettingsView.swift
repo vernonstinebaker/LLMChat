@@ -269,73 +269,123 @@ struct MCPServerEditView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section("Identity") {
-                    TextField("Label", text: $server.label)
-                        .autocorrectionDisabled()
-                        .accessibilityIdentifier("mcp.edit.label")
-                }
-
-                Section("Transport") {
-                    transportPicker
-                    transportFields
-                }
-
-                if server.transportType == .stdio {
-                    Section("Environment Variables") {
-                        ForEach($environmentVars) { $variable in
-                            MCPEnvironmentVariableRow(variable: $variable)
+            VStack(spacing: 0) {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 20) {
+                        serverSection
+                        SettingsDivider()
+                        transportSection
+                        if server.transportType == .stdio {
+                            SettingsDivider()
+                            environmentSection
                         }
-                        .onDelete { offsets in
-                            environmentVars.remove(atOffsets: offsets)
-                        }
-
-                        Button {
-                            environmentVars.append(MCPEnvironmentVariableDraft(key: "", value: ""))
-                        } label: {
-                            Label("Add Variable", systemImage: "plus.circle")
-                        }
+                        SettingsDivider()
+                        connectionSection
                     }
+                    .padding(20)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
 
-                Section("Connection Test") {
-                    Button {
-                        Task { await testConnection() }
-                    } label: {
-                        HStack {
-                            if isTestingConnection {
-                                ProgressView()
-                                    .controlSize(.small)
-                            }
-                            Text(isTestingConnection ? "Testing…" : "Test Connection")
-                        }
-                    }
-                    .disabled(isTestingConnection || !isValid)
-
-                    if let validationMessage {
-                        Text(validationMessage)
-                            .font(.caption)
-                            .foregroundStyle(testSucceeded ? .green : .secondary)
-                    }
+                Divider()
+                HStack {
+                    Spacer()
+                    Button("Cancel") { dismiss() }
+                        .keyboardShortcut(.cancelAction)
+                    Button("Save") { save() }
+                        .keyboardShortcut(.defaultAction)
+                        .buttonStyle(SettingsButtonStyle(isPrimary: true))
+                        .disabled(!isValid || !testSucceeded)
+                        .accessibilityIdentifier("mcp.edit.save")
                 }
+                .padding(.horizontal, 20)
+                .padding(.vertical, 14)
             }
-            .navigationTitle(server.label.isEmpty ? "New Server" : server.label)
+            .navigationTitle(server.label.isEmpty ? "Add MCP Server" : "Edit MCP Server")
             .onChange(of: server) { _, _ in resetValidationState() }
             .onChange(of: arguments) { _, _ in resetValidationState() }
             .onChange(of: environmentVars) { _, _ in resetValidationState() }
             #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)
             #endif
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Cancel") { dismiss() }
+                .frame(minWidth: 480, minHeight: 480)
+        }
+    }
+
+    private var serverSection: some View {
+        SettingsSubsection(label: "Server") {
+            VStack(alignment: .leading, spacing: 12) {
+                SettingsField(label: "Name") {
+                    StyledSettingsTextField(text: $server.label, placeholder: "server-name")
+                        .accessibilityIdentifier("mcp.edit.label")
+                }
+                SettingsField(label: "Transport") { transportPicker }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var transportSection: some View {
+        if server.transportType == .http {
+            SettingsSubsection(label: "HTTP") {
+                SettingsField(label: "MCP endpoint") {
+                    StyledSettingsTextField(text: $server.url, placeholder: "https://host.example/mcp")
+                        .accessibilityIdentifier("mcp.edit.url")
+                }
+            }
+        } else {
+            SettingsSubsection(label: "Stdio") {
+                VStack(alignment: .leading, spacing: 12) {
+                    SettingsField(label: "Command") {
+                        StyledSettingsTextField(text: $server.command, placeholder: "~/bin/server-name")
+                            .accessibilityIdentifier("mcp.edit.command")
                     }
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Save") { save() }
-                            .disabled(!isValid || !testSucceeded)
-                            .accessibilityIdentifier("mcp.edit.save")
+                    SettingsField(label: "Arguments") {
+                        VStack(spacing: 8) {
+                            ForEach($arguments) { $argument in argumentRow($argument) }
+                            addButton("Add Argument") { arguments.append(MCPArgumentDraft(value: "")) }
+                        }
                     }
                 }
+            }
+        }
+    }
+
+    private var environmentSection: some View {
+        SettingsSubsection(label: "Environment") {
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach($environmentVars) { $variable in environmentRow($variable) }
+                addButton("Add Environment Variable") {
+                    environmentVars.append(MCPEnvironmentVariableDraft(key: "", value: ""))
+                }
+                Text("Environment variables are supplied only to this MCP server process.")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private var connectionSection: some View {
+        SettingsSubsection(label: "Connection") {
+            VStack(alignment: .leading, spacing: 10) {
+                Button {
+                    Task { await testConnection() }
+                } label: {
+                    HStack(spacing: 8) {
+                        if isTestingConnection {
+                            ProgressView().controlSize(.small)
+                        }
+                        Text(isTestingConnection ? "Testing…" : "Test Connection")
+                    }
+                }
+                .buttonStyle(SettingsButtonStyle(isPrimary: false))
+                .disabled(isTestingConnection || !isValid)
+
+                if let validationMessage {
+                    Text(validationMessage)
+                        .font(.system(size: 12))
+                        .foregroundStyle(testSucceeded ? .green : .secondary)
+                }
+            }
         }
     }
 
@@ -355,38 +405,46 @@ struct MCPServerEditView: View {
         #endif
     }
 
-    @ViewBuilder
-    private var transportFields: some View {
-        if server.transportType == .http {
-            TextField("URL", text: $server.url)
-                .autocorrectionDisabled()
-                .accessibilityIdentifier("mcp.edit.url")
-            #if os(iOS)
-                .keyboardType(.URL)
-                .textInputAutocapitalization(.never)
-            #endif
-        } else {
-            TextField("Command path", text: $server.command)
-                .autocorrectionDisabled()
-                .accessibilityIdentifier("mcp.edit.command")
-            #if os(iOS)
-                .textInputAutocapitalization(.never)
-            #endif
-
-            ForEach($arguments) { $argument in
-                MCPArgumentRow(argument: $argument)
-                    .accessibilityIdentifier("mcp.edit.args.\(argument.id.uuidString)")
-            }
-            .onDelete { offsets in
-                arguments.remove(atOffsets: offsets)
-            }
-
-            Button {
-                arguments.append(MCPArgumentDraft(value: ""))
-            } label: {
-                Label("Add Argument", systemImage: "plus.circle")
-            }
+    private func argumentRow(_ argument: Binding<MCPArgumentDraft>) -> some View {
+        inputRow(text: argument.value, placeholder: "argument") {
+            arguments.removeAll { $0.id == argument.wrappedValue.id }
         }
+        .accessibilityIdentifier("mcp.edit.args.\(argument.wrappedValue.id.uuidString)")
+    }
+
+    private func environmentRow(_ variable: Binding<MCPEnvironmentVariableDraft>) -> some View {
+        HStack(spacing: 8) {
+            StyledSettingsTextField(text: variable.key, placeholder: "VARIABLE_NAME")
+            StyledSettingsTextField(text: variable.value, placeholder: "value")
+            removeButton { environmentVars.removeAll { $0.id == variable.wrappedValue.id } }
+        }
+    }
+
+    private func inputRow(
+        text: Binding<String>,
+        placeholder: String,
+        onRemove: @escaping () -> Void
+    ) -> some View {
+        HStack(spacing: 8) {
+            StyledSettingsTextField(text: text, placeholder: placeholder)
+            removeButton(action: onRemove)
+        }
+    }
+
+    private func addButton(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: "plus.circle")
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(Color.accentColor)
+    }
+
+    private func removeButton(action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: "minus.circle.fill")
+                .foregroundStyle(.red)
+        }
+        .buttonStyle(.plain)
     }
 
     private var isValid: Bool {

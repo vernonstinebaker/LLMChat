@@ -1,7 +1,32 @@
 # LLMChat Codebase Review
 
-Reviewed 2026-08-31. This is a read-only audit of the working tree, including the
-active uncommitted per-conversation view-model changes. No product code was changed.
+Initial audit completed 2026-08-31. The findings below were subsequently used as
+the remediation backlog for the current change set; their original severity is
+preserved so the assessment remains useful.
+
+## Remediation status (2026-08-31)
+
+Resolved in the current change set:
+
+- **R-01:** profile tokens are migrated into the user-presence Keychain vault and
+  stripped from the persisted profile JSON and legacy config.
+- **R-03/R-04:** every production chat runtime is compacted; it captures the
+  conversation-resolved provider and model instead of the active UI selection.
+- **R-06:** approvals are queued by owning conversation and “Always Allow” is
+  persisted against that owner, not the currently visible conversation.
+- **R-07:** Anthropic catalog requests now include their required API-key and
+  version headers.
+- **R-10/R-11 (partial):** workspace reads are capped at 1 MB and search skips
+  individual files above 500 KB. Broader scanner/time/result ceilings remain
+  worthwhile follow-up work.
+- **R-13 (tool discovery aspect):** MCP discovery now follows `nextCursor` until
+  exhausted and accepts tools whose optional descriptions are absent. This fixes
+  incomplete tool counts/listing; cross-server name collisions remain a distinct
+  follow-up item.
+
+The requested MCP editor now uses the same structured settings surfaces as the
+LLMServerPlus reference. Composer labels/tooltips now distinguish read-only
+workspace access from permissioned file mutation.
 
 ## Executive summary
 

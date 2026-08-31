@@ -319,7 +319,7 @@ final class AppStateTests: XCTestCase {
         let appState = AppState()
 
         let runtime = appState.makeChatRuntime()
-        let providerRuntime = runtime as? ProviderChatRuntime
+        let providerRuntime = unwrapToProviderRuntime(runtime)
 
         XCTAssertNotNil(providerRuntime)
         XCTAssertTrue(providerRuntime?.provider is OpenAICompatibleProvider)
@@ -340,7 +340,7 @@ final class AppStateTests: XCTestCase {
         appState.updateMCPServerSelection([server.id])
 
         let runtime = appState.makeChatRuntime()
-        let agentRuntime = runtime as? AgentRuntime
+        let agentRuntime = unwrapToAgentRuntime(runtime)
 
         XCTAssertNotNil(agentRuntime)
         XCTAssertTrue(agentRuntime?.base is OpenAICompatibleProvider)
@@ -393,13 +393,13 @@ final class AppStateTests: XCTestCase {
         XCTAssertFalse(appState.currentConversationWorkspaceMutatingToolsEnabled)
     }
 
-    func testMakeChatRuntimeReturnsProviderRuntimeWhenWorkspaceToolsNeedProjectAttachment() {
+    func testMakeChatRuntimeCompactsWithoutAProjectAttachment() {
         let appState = AppState()
         appState.updateWorkspaceToolsEnabled(true)
 
         let runtime = appState.makeChatRuntime()
 
-        XCTAssertTrue(runtime is ProviderChatRuntime)
+        XCTAssertTrue(runtime is CompactingChatRuntime)
     }
 
     func testMakeChatRuntimeReturnsAgentRuntimeWhenWorkspaceToolsEnabledWithAttachedProject() {
@@ -631,6 +631,23 @@ final class AppStateTests: XCTestCase {
         for _ in 0 ..< 4 {
             if let agent = current as? AgentRuntime {
                 return agent
+            }
+            if let compacting = current as? CompactingChatRuntime {
+                current = compacting.base
+            } else if let context = current as? ProjectContextChatRuntime {
+                current = context.base
+            } else {
+                return nil
+            }
+        }
+        return nil
+    }
+
+    private func unwrapToProviderRuntime(_ runtime: any ChatRuntime) -> ProviderChatRuntime? {
+        var current = runtime
+        for _ in 0 ..< 4 {
+            if let provider = current as? ProviderChatRuntime {
+                return provider
             }
             if let compacting = current as? CompactingChatRuntime {
                 current = compacting.base

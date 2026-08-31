@@ -78,23 +78,26 @@ extension AppState {
     }
 
     private func fetchModels(profile: ProviderProfile, baseURL: URL) async throws -> [ModelInfo] {
+        let apiKey = providerAPIKey(for: profile)
         switch profile.type {
         case .openAICompatible:
-            try await OpenAICompatibleProvider(
+            return try await OpenAICompatibleProvider(
                 baseURL: baseURL,
-                authToken: profile.apiKey.isEmpty ? nil : profile.apiKey
+                authToken: apiKey.isEmpty ? nil : apiKey
             ).fetchModels()
         case .anthropic:
-            try await AnthropicProvider(apiKey: profile.apiKey, baseURL: baseURL).fetchModels()
+            return try await AnthropicProvider(apiKey: apiKey, baseURL: baseURL).fetchModels()
         case .gemini:
-            try await GeminiProvider(apiKey: profile.apiKey, baseURL: baseURL).fetchModels()
+            return try await GeminiProvider(apiKey: apiKey, baseURL: baseURL).fetchModels()
         }
     }
 
     /// Wraps `base` so oversized requests fold old turns into an LLM summary.
-    func makeCompactingRuntime(base: any ChatRuntime) -> any ChatRuntime {
-        let provider = makeProvider(for: activeProviderProfile)
-        let model = chatViewModel.selectedModel
+    func makeCompactingRuntime(
+        base: any ChatRuntime,
+        provider: any ChatProvider,
+        model: String
+    ) -> any ChatRuntime {
         let window = windowTokens(for: model)
         return CompactingChatRuntime(
             base: base,

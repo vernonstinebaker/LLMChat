@@ -177,6 +177,9 @@ struct WorkspaceMutatingToolCatalog: ToolCatalog {
 }
 
 struct WorkspaceToolExecutor: ToolExecutor {
+    static let maximumReadableFileBytes = 1_000_000
+    private static let maximumSearchableFileBytes = 500_000
+
     let projectRootPath: String
 
     func executeToolCall(_ toolCall: ToolCall) async throws -> String {
@@ -244,6 +247,9 @@ struct WorkspaceToolExecutor: ToolExecutor {
 
         do {
             let fileURL = try scopedURL(for: filePath)
+            guard fileSize(at: fileURL) <= Self.maximumReadableFileBytes else {
+                return #"{"error":"File exceeds the 1 MB workspace read limit"}"#
+            }
             return try String(contentsOf: fileURL, encoding: .utf8)
         } catch WorkspaceToolError.outsideProject {
             return outsideProjectError
@@ -280,6 +286,10 @@ struct WorkspaceToolExecutor: ToolExecutor {
                     let isDirectory = try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory,
                     isDirectory != true else
                 {
+                    continue
+                }
+
+                guard fileSize(at: url) <= Self.maximumSearchableFileBytes else {
                     continue
                 }
 
@@ -433,6 +443,11 @@ struct WorkspaceToolExecutor: ToolExecutor {
     private func parseArguments(_ json: String) -> [String: Any] {
         guard let data = json.data(using: .utf8) else { return [:] }
         return (try? JSONSerialization.jsonObject(with: data) as? [String: Any]) ?? [:]
+    }
+
+    private func fileSize(at url: URL) -> Int {
+        let values = try? url.resourceValues(forKeys: [.fileSizeKey])
+        return values?.fileSize ?? 0
     }
 }
 

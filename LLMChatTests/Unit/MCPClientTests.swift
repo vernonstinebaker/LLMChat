@@ -103,6 +103,20 @@ final class MCPClientTests: XCTestCase {
         XCTAssertEqual(counter.value, callCountAfterFirst, "Second listTools() should use cache")
     }
 
+    func testListToolsFetchesEveryPaginatedPageAndKeepsUndocumentedTools() async throws {
+        respondSequence([
+            #"{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2024-11-05","capabilities":{}}}"#,
+            #"{"jsonrpc":"2.0","id":2,"result":{"tools":[{"name":"first","description":"First tool","inputSchema":{}}],"nextCursor":"page-2"}}"#,
+            #"{"jsonrpc":"2.0","id":3,"result":{"tools":[{"name":"undocumented","inputSchema":{}}]}}"#
+        ])
+
+        let client = makeClient()
+        let tools = try await client.listTools()
+
+        XCTAssertEqual(tools.map(\.name), ["first", "undocumented"])
+        XCTAssertEqual(tools[1].description, "")
+    }
+
     // MARK: - Call Tool
 
     func testCallToolReturnsParsedText() async throws {

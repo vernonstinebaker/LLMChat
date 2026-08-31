@@ -31,6 +31,19 @@ final class ProviderProfileTests: XCTestCase {
         XCTAssertEqual(profile.resolvedBaseURL, "http://127.0.0.1:5801/v1")
     }
 
+    func testStoreDoesNotPersistAPIKeysInUserDefaults() throws {
+        let suiteName = "ProviderProfileTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let profile = ProviderProfile(name: "Private", type: .anthropic, apiKey: "secret-value")
+
+        ProviderProfileStore.save([profile], defaults: defaults)
+
+        let data = try XCTUnwrap(defaults.data(forKey: ProviderProfileStore.profilesKey))
+        XCTAssertFalse(String(decoding: data, as: UTF8.self).contains("secret-value"))
+        XCTAssertEqual(try XCTUnwrap(ProviderProfileStore.load(defaults: defaults).first).apiKey, "")
+    }
+
     // MARK: - Migration
 
     @MainActor

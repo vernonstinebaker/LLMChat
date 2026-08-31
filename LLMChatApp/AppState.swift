@@ -123,6 +123,7 @@ final class AppState {
 
     func makeChatRuntime(baseOverride: (any ChatRuntime)? = nil) -> any ChatRuntime {
         let baseProvider = makeBaseProvider()
+        let conversationID = currentConversationID
         let clients = currentConversationMCPServers.compactMap { $0.makeClient() }
         let workspaceCatalogs = makeWorkspaceToolCatalogs()
         let workspaceExecutor = workspaceCatalogs.isEmpty ? nil : WorkspaceToolExecutor(
@@ -152,7 +153,8 @@ final class AppState {
                     wrapping: workspaceExecutor,
                     mutatingToolNames: Self.mutatingToolNames
                 ) { [weak self] call in
-                    await self?.requestToolApproval(call) ?? false
+                    guard let conversationID else { return false }
+                    return await self?.requestToolApproval(call, for: conversationID) ?? false
                 }
             }
             let routes = [
@@ -177,21 +179,28 @@ final class AppState {
             )
         }
 
-        guard let projectRootPath = currentConversation?.projectRootPath, !projectRootPath.isEmpty else {
-            return runtime
+        let contextualRuntime: any ChatRuntime = if
+            let projectRootPath = currentConversation?.projectRootPath,
+            !projectRootPath.isEmpty
+        {
+            ProjectContextChatRuntime(
+                base: runtime,
+                projectRootPath: projectRootPath,
+                baseSystemPrompt: chatViewModel.systemPrompt
+            )
+        } else {
+            runtime
         }
-
-        let projectContextRuntime = ProjectContextChatRuntime(
-            base: runtime,
-            projectRootPath: projectRootPath,
-            baseSystemPrompt: chatViewModel.systemPrompt
-        )
-        // A base override is a test seam: return it unwrapped so tests can
-        // introspect the exact runtime composition.
+        // A base override is a test seam: preserve project context but do not
+        // add compaction, so tests can inspect the supplied runtime directly.
         if baseOverride != nil {
-            return projectContextRuntime
+            return contextualRuntime
         }
-        return makeCompactingRuntime(base: projectContextRuntime)
+        return makeCompactingRuntime(
+            base: contextualRuntime,
+            provider: baseProvider,
+            model: chatViewModel.selectedModel
+        )
     }
 
     // MARK: - Persistence
@@ -252,7 +261,7 @@ final class AppState {
     // MARK: - Private
 
     var openAIProvider: OpenAICompatibleProvider
-    private let keychain = KeychainStore()
+    let keychain = KeychainStore()
 
     // MARK: - Init
 
@@ -345,8 +354,14 @@ final class AppState {
         }
     }
 
-    /// Mutating tool call awaiting user approval, if any.
-    var pendingToolApproval: PendingToolApproval?
+    /// Mutating tool calls awaiting user approval, keyed by conversation so a
+    /// background turn can never replace the visible conversation's prompt.
+    var pendingToolApprovals: [UUID: [PendingToolApproval]] = [:]
+
+    var pendingToolApproval: PendingToolApproval? {
+        guard let currentConversationID else { return nil }
+        return pendingToolApprovals[currentConversationID]?.first
+    }
 
     var contextWindowResolver: ContextWindowResolver = .init() {
         didSet {

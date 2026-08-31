@@ -76,7 +76,7 @@ struct ChatView: View {
                     set: { _ in }
                 )) { pending in
                     ToolApprovalSheet(toolCall: pending.toolCall) { approved, alwaysAllow in
-                        appState.resolveToolApproval(approved, alwaysAllow: alwaysAllow)
+                        appState.resolveToolApproval(pending, approved: approved, alwaysAllow: alwaysAllow)
                     }
                 }
         #else
@@ -112,7 +112,7 @@ struct ChatView: View {
                     set: { _ in }
                 )) { pending in
                     ToolApprovalSheet(toolCall: pending.toolCall) { approved, alwaysAllow in
-                        appState.resolveToolApproval(approved, alwaysAllow: alwaysAllow)
+                        appState.resolveToolApproval(pending, approved: approved, alwaysAllow: alwaysAllow)
                     }
                 }
         #endif

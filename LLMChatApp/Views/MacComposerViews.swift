@@ -140,8 +140,8 @@ import SwiftUI
                 .disabled(appState.currentConversationProjectRootPath == nil)
                 .help(
                     appState.currentConversationProjectRootPath == nil
-                        ? "Attach a project folder before enabling workspace tools"
-                        : "Enable read-only workspace tools for this conversation"
+                        ? "Attach Folder first, then let the model list, read, and search files in that folder"
+                        : "Let the model list, read, and search files in the attached folder"
                 )
                 .accessibilityIdentifier("chat.workspaceToolsButton")
 
@@ -150,7 +150,7 @@ import SwiftUI
                         !appState.currentConversationWorkspaceMutatingToolsEnabled
                     )
                 } label: {
-                    Label("Edit", systemImage: "pencil.and.scribble")
+                    Label("Allow edits", systemImage: "pencil.and.scribble")
                         .font(.caption.weight(.medium))
                         .padding(.horizontal, 10)
                         .padding(.vertical, 6)
@@ -170,8 +170,8 @@ import SwiftUI
                 .disabled(appState.currentConversationProjectRootPath == nil)
                 .help(
                     appState.currentConversationProjectRootPath == nil
-                        ? "Attach a project folder before enabling mutating workspace tools"
-                        : "Enable write and edit workspace tools for this conversation"
+                        ? "Attach Folder first, then allow the model to write and edit files after approval"
+                        : "Allow the model to write and edit files in the attached folder; each change needs approval"
                 )
                 .accessibilityIdentifier("chat.workspaceMutatingToolsButton")
 

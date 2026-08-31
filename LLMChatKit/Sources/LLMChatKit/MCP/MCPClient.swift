@@ -68,9 +68,10 @@ public actor MCPClient {
             }
         #endif
 
-        // 3. Fetch tool list
-        let toolsResult = try await sendRPC(method: "tools/list", params: .object([:]))
-        cachedTools = Self.parseTools(from: toolsResult)
+        // 3. Fetch every page of the tool list. MCP servers may paginate this
+        // response, and descriptions are optional in practice even though the
+        // SDK's ToolDefinition always exposes one.
+        cachedTools = try await fetchAllTools()
         isInitialized = true
     }
 
@@ -110,6 +111,31 @@ public actor MCPClient {
                 return try sendStdioRPC(method: method, params: params, id: id)
         #endif
         }
+    }
+
+    private func fetchAllTools() async throws -> [ToolDefinition] {
+        var allTools: [ToolDefinition] = []
+        var seenNames = Set<String>()
+        var cursor: String?
+        var seenCursors = Set<String>()
+
+        repeat {
+            var parameters: [String: JSONValue] = [:]
+            if let cursor {
+                guard seenCursors.insert(cursor).inserted else {
+                    throw ProviderError.mcpError("MCP tools/list returned a repeated cursor")
+                }
+                parameters["cursor"] = .string(cursor)
+            }
+            let result = try await sendRPC(method: "tools/list", params: .object(parameters))
+            let page = Self.parseToolsPage(from: result)
+            for tool in page.tools where seenNames.insert(tool.name).inserted {
+                allTools.append(tool)
+            }
+            cursor = page.nextCursor
+        } while cursor != nil
+
+        return allTools
     }
 
     // MARK: - HTTP Transport
@@ -216,16 +242,27 @@ public actor MCPClient {
 
     // MARK: - Result Parsing
 
-    private static func parseTools(from result: JSONValue) -> [ToolDefinition] {
+    private static func parseToolsPage(from result: JSONValue) -> (tools: [ToolDefinition], nextCursor: String?) {
         guard
             case let .object(obj) = result,
-            case let .array(arr) = obj["tools"] else { return [] }
+            case let .array(arr) = obj["tools"] else { return ([], nil) }
 
-        return arr.compactMap { toolValue -> ToolDefinition? in
+        let nextCursor: String? = if case let .string(cursor) = obj["nextCursor"] {
+            cursor.isEmpty ? nil : cursor
+        } else {
+            nil
+        }
+
+        let tools = arr.compactMap { toolValue -> ToolDefinition? in
             guard
                 case let .object(t) = toolValue,
-                case let .string(name) = t["name"],
-                case let .string(description) = t["description"] else { return nil }
+                case let .string(name) = t["name"] else { return nil }
+
+            let description: String = if case let .string(value) = t["description"] {
+                value
+            } else {
+                ""
+            }
 
             var schema: [String: JSONValue] = [:]
             if case let .object(s) = t["inputSchema"] {
@@ -233,6 +270,7 @@ public actor MCPClient {
             }
             return ToolDefinition(name: name, description: description, inputSchema: schema)
         }
+        return (tools, nextCursor)
     }
 
     private static func parseToolResult(from result: JSONValue) -> String {

@@ -75,6 +75,8 @@ Liquid Glass design system).
 | 38 | Settings popover from sidebar gear, toolbar cleanup | done | db47680 |
 | 32 | LLMServerPlus-faithful settings details, models fetch fix, clickable dashboard | done | 1d71e7d |
 | 35 | UI feedback fixes: copy superscript, Tools capsule, providers push + swipe, form restyle | done | 3d8d350 |
+| 49 | Per-conversation view models for background turns | done | 9dde05e |
+| 50 | Initial audit remediation: credentials, runtime correctness, MCP catalog and editor refresh | done | HEAD (phase 50) |
 
 ## Global execution rules
 
