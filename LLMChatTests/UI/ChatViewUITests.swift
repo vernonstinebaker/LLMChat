@@ -230,6 +230,13 @@ final class ChatViewUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
     }
 
+    func testSettingsDoesNotOfferUsageScreen() async throws {
+        try await launchApp(events: TestFixtures.chatCompletionStreamEvents)
+        openSettings()
+
+        XCTAssertFalse(app.buttons["settings.usage"].exists)
+    }
+
     func testSettingsSheetDismisses() async throws {
         try await launchApp(events: TestFixtures.chatCompletionStreamEvents)
         openSettings()

@@ -80,6 +80,7 @@ Liquid Glass design system).
 | 51 | Post-audit cleanup, authoritative model catalogs, and MCP group disclosure | done | `HEAD` (phase 51) |
 | 52 | Visible provider management controls and MCP tool search | done | `HEAD` (phase 52) |
 | 53 | Global MCP tool group expansion controls | done | `HEAD` (phase 53) |
+| 54 | Remove Insights and defer a useful Usage & Cost replacement | done | `HEAD` (phase 54) |
 
 ## Global execution rules
 
@@ -1173,8 +1174,26 @@ Periphery scan.
   individual group can still be changed independently afterward.
 - Test added first: global expansion defaults and reset behavior alongside a per-group override.
 
+## Phase 54: Remove Insights and Defer Usage & Cost
+
+**Status: done.** Validated with strict lint and formatting, a focused iOS UI removal test, the
+full macOS unit/integration scheme, the full iOS unit/integration/UI scheme (including 29 UI
+tests), and the dual-platform Periphery scan with no unused code detected.
+
+- Removed the uninformative Insights destination from the macOS settings sidebar and iOS settings,
+  along with its no-longer-reachable view, summary model, and unit tests.
+- Kept per-turn token persistence intact for the future feature, rather than presenting a screen
+  whose data cannot yet support useful decisions.
+- Test added first: settings no longer exposes the Usage destination.
+
 ## Backlog (not phased — promote when justified)
 
+- **Usage & Cost (replacement for removed Insights):** restore a dedicated view only after it can
+  answer real decisions. Record every completed turn; request provider usage where supported and
+  use a clearly labelled estimate otherwise; distinguish reported from estimated figures; add
+  time ranges, provider/model breakdowns, context-window pressure, response speed, and curated
+  cloud-model pricing with user overrides. Keep it out of the settings sidebar until that data
+  foundation and an honest empty state are complete.
 - Voice input (Speech framework) and TTS playback
 - Branching/fork tree UI for regenerate history
 - iCloud/CloudKit sync of conversations

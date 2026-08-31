@@ -164,13 +164,6 @@ struct SettingsView: View {
         Section {
             #if os(iOS)
                 NavigationLink {
-                    UsageView()
-                } label: {
-                    Label("Usage", systemImage: "chart.bar")
-                }
-                .accessibilityIdentifier("settings.usage")
-
-                NavigationLink {
                     MCPSettingsView(storesGlobally: true)
                         .environment(appState)
                 } label: {

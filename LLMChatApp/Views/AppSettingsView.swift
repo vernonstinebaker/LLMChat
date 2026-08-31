@@ -6,7 +6,7 @@
     // MARK: - App Settings Window
 
     /// macOS Settings window with an LLMServerPlus-style sidebar: Dashboard,
-    /// Providers, MCP, Insights, and Prompt Library. Chat-scoped configuration
+    /// Providers, MCP, and Prompt Library. Chat-scoped configuration
     /// lives in the main window's inspector instead.
     struct AppSettingsView: View {
         var onClose: () -> Void
@@ -95,8 +95,6 @@
                 case .mcp:
                     MCPServersSettingsView()
                         .pageInsets()
-                case .insights:
-                    UsageView()
                 case .prompts:
                     PromptLibraryView()
                         .pageInsets()
@@ -162,7 +160,6 @@
         case dashboard
         case providers
         case mcp
-        case insights
         case prompts
 
         var id: String {
@@ -174,7 +171,6 @@
             case .dashboard: "Dashboard"
             case .providers: "Providers"
             case .mcp: "MCP Servers"
-            case .insights: "Insights"
             case .prompts: "Prompt Library"
             }
         }
@@ -184,7 +180,6 @@
             case .dashboard: "gauge"
             case .providers: "cloud"
             case .mcp: "wrench.and.screwdriver"
-            case .insights: "chart.bar"
             case .prompts: "text.book.closed"
             }
         }
@@ -194,7 +189,6 @@
             case .dashboard: "Provider, tool, and model overview."
             case .providers: "Configure connections and API keys."
             case .mcp: "Reusable MCP servers, enabled per conversation."
-            case .insights: "Token usage across your conversations."
             case .prompts: "Reusable prompt templates."
             }
         }
