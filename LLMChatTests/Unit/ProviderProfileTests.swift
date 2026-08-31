@@ -34,7 +34,7 @@ final class ProviderProfileTests: XCTestCase {
     // MARK: - Migration
 
     @MainActor
-    func testMigrationSeedsProfilesFromLegacyConfig() throws {
+    func testMigrationSeedsProfilesFromLegacyConfig() {
         let config = ServerConnectionConfig(
             serverURL: "http://10.0.0.5:5801/v1",
             authToken: "relay-token",

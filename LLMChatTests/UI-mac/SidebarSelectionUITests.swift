@@ -6,7 +6,7 @@ import XCTest
 /// conversation on the FIRST click (never an adjacent row).
 final class SidebarSelectionUITests: XCTestCase {
     @MainActor
-    func testClickingEachSidebarRowSelectsThatConversation() throws {
+    func testClickingEachSidebarRowSelectsThatConversation() {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--seed-sidebar-demo"]
         app.launch()
@@ -16,8 +16,8 @@ final class SidebarSelectionUITests: XCTestCase {
             "seeded conversations did not appear"
         )
 
-        // Row order depends on the active sort preference, so resolve rows by
-        // vertical position and read each row's title from its label.
+        /// Row order depends on the active sort preference, so resolve rows by
+        /// vertical position and read each row's title from its label.
         func rowElements() -> [XCUIElement] {
             app.staticTexts
                 .matching(NSPredicate(format: "identifier == 'sidebar.conversation.row'"))
@@ -26,7 +26,7 @@ final class SidebarSelectionUITests: XCTestCase {
         }
 
         var rows = rowElements()
-        let titles = rows.compactMap { $0.label }
+        let titles = rows.compactMap(\.label)
         XCTAssertEqual(titles.count, 3, "expected three seeded rows, got \(titles)")
 
         // Click each row top-to-bottom; that row must report itself selected

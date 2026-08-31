@@ -19,7 +19,10 @@ final class ProjectContextTests: XCTestCase {
 
         try "print(1)".write(to: root.appendingPathComponent("b.swift"), atomically: true, encoding: .utf8)
         try "# Readme".write(to: root.appendingPathComponent("README.md"), atomically: true, encoding: .utf8)
-        try FileManager.default.createDirectory(at: root.appendingPathComponent("Sources"), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(
+            at: root.appendingPathComponent("Sources"),
+            withIntermediateDirectories: true
+        )
         try "struct App {}".write(
             to: root.appendingPathComponent("Sources/App.swift"),
             atomically: true,
@@ -31,7 +34,8 @@ final class ProjectContextTests: XCTestCase {
 
         XCTAssertEqual(lines.count, 2)
         XCTAssertEqual(lines, lines.sorted())
-        XCTAssertTrue(summary.contains("README.md") || summary.contains("Sources/App.swift") || summary.contains("b.swift"))
+        XCTAssertTrue(summary.contains("README.md") || summary.contains("Sources/App.swift") || summary
+            .contains("b.swift"))
     }
 
     func testProjectAttachmentSelectionFolderNameUsesPromptWithoutAttachedPath() {

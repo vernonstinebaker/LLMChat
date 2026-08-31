@@ -272,8 +272,8 @@ final class AnthropicToolCallingTests: XCTestCase {
             messages.count == 2,
             case let .object(toolResultMessage) = messages[1],
             case let .array(blocks) = toolResultMessage["content"],
-            case let .object(block) = blocks.first
-        else {
+            case let .object(block) = blocks.first else
+        {
             return XCTFail("Expected Anthropic tool_result message in request body")
         }
 

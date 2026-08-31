@@ -13,7 +13,11 @@ final class CompactionPlannerTests: XCTestCase {
     }
 
     private func assistantWithToolCall(_ name: String) -> ChatMessage {
-        ChatMessage(role: "assistant", content: "", toolCalls: [ToolCall(id: "c-\(name)", name: name, argumentsJSON: "{}")])
+        ChatMessage(
+            role: "assistant",
+            content: "",
+            toolCalls: [ToolCall(id: "c-\(name)", name: name, argumentsJSON: "{}")]
+        )
     }
 
     private func toolResult(_ name: String) -> ChatMessage {
@@ -42,7 +46,7 @@ final class CompactionPlannerTests: XCTestCase {
             messages: messages,
             systemPrompt: "",
             threshold: 0.5,
-            tokenBudget: 4_000
+            tokenBudget: 4000
         )
 
         let planValue = try? XCTUnwrap(plan)
@@ -77,7 +81,11 @@ final class CompactionPlannerTests: XCTestCase {
         if let plan {
             let roles = plan.summarySource.map(\.role)
             let last = roles.last
-            XCTAssertNotEqual(last, "assistant" , "an assistant tool-call turn must not end the summary source without its results")
+            XCTAssertNotEqual(
+                last,
+                "assistant",
+                "an assistant tool-call turn must not end the summary source without its results"
+            )
             if let lastCalls = plan.summarySource.last?.toolCalls {
                 XCTAssertTrue(lastCalls.isEmpty)
             }

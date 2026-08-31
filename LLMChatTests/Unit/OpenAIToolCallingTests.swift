@@ -189,8 +189,8 @@ final class OpenAIToolCallingTests: XCTestCase {
             case let .object(assistant) = messages[1],
             case let .array(toolCalls) = assistant["tool_calls"],
             case let .object(toolCall) = toolCalls.first,
-            case let .object(function) = toolCall["function"]
-        else {
+            case let .object(function) = toolCall["function"] else
+        {
             return XCTFail("Expected assistant tool-call message in request body")
         }
 
@@ -219,8 +219,8 @@ final class OpenAIToolCallingTests: XCTestCase {
         guard
             case let .array(messages) = json["messages"],
             messages.count == 2,
-            case let .object(tool) = messages[1]
-        else {
+            case let .object(tool) = messages[1] else
+        {
             return XCTFail("Expected tool result message in request body")
         }
 

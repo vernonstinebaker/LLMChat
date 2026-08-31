@@ -353,11 +353,19 @@ final class AppState {
     // MARK: - Conversation Management
 
     func loadConversation(_ conversation: ConversationRecord) {
+        guard conversation.id != currentConversationID else { return }
         let previousID = currentConversationID
         AppState.appLogger
             .debug(
                 "LOAD conv id=\(conversation.id.uuidString.prefix(6), privacy: .public) title[\(conversation.title, privacy: .public)] (prev \(previousID?.uuidString.prefix(6) ?? "nil", privacy: .public))"
             )
+        // The view model is shared across conversations: persist the outgoing
+        // exchange (and stop any active stream) before repointing it, or the
+        // exchange is lost when the caller switches back.
+        if chatViewModel.isStreaming {
+            chatViewModel.stop()
+        }
+        saveCurrentConversation()
         currentConversationID = conversation.id
         let msgs = conversation.messages
             .sorted { $0.order < $1.order }
@@ -418,6 +426,11 @@ final class AppState {
         guard
             let id = currentConversationID,
             let conv = conversationStore.conversations.first(where: { $0.id == id }) else { return }
+
+        // Saving bumps `updatedAt` (which re-sorts the sidebar), so skip
+        // no-op saves of empty conversations that carry nothing new.
+        let hasContent = !chatViewModel.messages.isEmpty || !conv.messages.isEmpty
+        guard hasContent || conv.selectedModel != chatViewModel.selectedModel else { return }
 
         conv.selectedModel = chatViewModel.selectedModel
         conversationStore.syncMessages(

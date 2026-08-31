@@ -157,8 +157,8 @@ final class GeminiToolCallingTests: XCTestCase {
             case let .array(parts) = toolResponseTurn["parts"],
             case let .object(part) = parts.first,
             case let .object(functionResponse) = part["functionResponse"],
-            case let .object(response) = functionResponse["response"]
-        else {
+            case let .object(response) = functionResponse["response"] else
+        {
             return XCTFail("Expected Gemini functionResponse request body")
         }
 

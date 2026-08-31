@@ -55,19 +55,19 @@ final class ContextWindowResolverTests: XCTestCase {
 
     func testLearnedWindowTakesPrecedence() {
         var resolver = ContextWindowResolver()
-        resolver.learn(model: "gpt-4o", window: 8_192)
-        resolver.learn(model: "claude-x", window: 32_000)
+        resolver.learn(model: "gpt-4o", window: 8192)
+        resolver.learn(model: "claude-x", window: 32000)
         resolver.userOverrides["gpt-4o"] = 200_000
 
-        XCTAssertEqual(resolver.window(forModel: "gpt-4o"), 8_192)
-        XCTAssertEqual(resolver.window(forModel: "claude-x"), 32_000)
+        XCTAssertEqual(resolver.window(forModel: "gpt-4o"), 8192)
+        XCTAssertEqual(resolver.window(forModel: "claude-x"), 32000)
     }
 
     func testUserOverrideBeatsHeuristic() {
         var resolver = ContextWindowResolver()
-        resolver.userOverrides["totally-unknown-model"] = 16_384
+        resolver.userOverrides["totally-unknown-model"] = 16384
 
-        XCTAssertEqual(resolver.window(forModel: "totally-unknown-model"), 16_384)
+        XCTAssertEqual(resolver.window(forModel: "totally-unknown-model"), 16384)
     }
 
     func testParseContextWindowFromCommonErrorFormats() {
@@ -75,7 +75,7 @@ final class ContextWindowResolverTests: XCTestCase {
             ContextWindowResolver.parseContextWindow(
                 fromError: #"{"error": {"message": "This model's maximum context length is 8192 tokens"}}"#
             ),
-            8_192
+            8192
         )
         XCTAssertEqual(
             ContextWindowResolver.parseContextWindow(
@@ -97,7 +97,7 @@ final class ContextWindowResolverTests: XCTestCase {
 
     func testResolverCodableRoundTrip() throws {
         var resolver = ContextWindowResolver()
-        resolver.learn(model: "m1", window: 8_192)
+        resolver.learn(model: "m1", window: 8192)
         resolver.userOverrides["m2"] = 131_072
 
         let data = try JSONEncoder().encode(resolver)

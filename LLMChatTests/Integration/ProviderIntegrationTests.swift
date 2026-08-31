@@ -38,7 +38,9 @@ final class OpenAICompatibleProviderIntegrationTests: XCTestCase {
 
         var content = ""
         for try await chunk in provider.stream(request) {
-            if let delta = chunk.deltaContent { content += delta }
+            if let delta = chunk.deltaContent {
+                content += delta
+            }
         }
         XCTAssertEqual(content, "Hello there!")
     }
@@ -52,8 +54,12 @@ final class OpenAICompatibleProviderIntegrationTests: XCTestCase {
         var reasoning = ""
         var content = ""
         for try await chunk in provider.stream(makeRequest()) {
-            if let delta = chunk.deltaReasoning { reasoning += delta }
-            if let delta = chunk.deltaContent { content += delta }
+            if let delta = chunk.deltaReasoning {
+                reasoning += delta
+            }
+            if let delta = chunk.deltaContent {
+                content += delta
+            }
         }
         XCTAssertEqual(reasoning, "step 1 step 2")
         XCTAssertEqual(content, "final answer")
@@ -68,8 +74,12 @@ final class OpenAICompatibleProviderIntegrationTests: XCTestCase {
         var reasoning = ""
         var content = ""
         for try await chunk in provider.stream(makeRequest()) {
-            if let delta = chunk.deltaReasoning { reasoning += delta }
-            if let delta = chunk.deltaContent { content += delta }
+            if let delta = chunk.deltaReasoning {
+                reasoning += delta
+            }
+            if let delta = chunk.deltaContent {
+                content += delta
+            }
         }
         XCTAssertFalse(content.isEmpty)
         XCTAssertEqual(reasoning, "4")
@@ -83,7 +93,9 @@ final class OpenAICompatibleProviderIntegrationTests: XCTestCase {
 
         var allContent = ""
         for try await chunk in provider.stream(makeRequest()) {
-            if let delta = chunk.deltaContent { allContent += delta }
+            if let delta = chunk.deltaContent {
+                allContent += delta
+            }
         }
         XCTAssertTrue(allContent.contains("step 1"))
         XCTAssertTrue(allContent.contains("final"))
@@ -102,7 +114,8 @@ final class OpenAICompatibleProviderIntegrationTests: XCTestCase {
 
         let deadline = Date().addingTimeInterval(10)
         while vm.isStreaming {
-            if Date() > deadline { XCTFail("Stream timed out")
+            if Date() > deadline {
+                XCTFail("Stream timed out")
                 return
             }
             try await Task.sleep(nanoseconds: 10_000_000)
@@ -128,7 +141,8 @@ final class OpenAICompatibleProviderIntegrationTests: XCTestCase {
 
         let deadline = Date().addingTimeInterval(10)
         while vm.isStreaming {
-            if Date() > deadline { XCTFail("Stream timed out")
+            if Date() > deadline {
+                XCTFail("Stream timed out")
                 return
             }
             try await Task.sleep(nanoseconds: 10_000_000)
@@ -153,7 +167,8 @@ final class OpenAICompatibleProviderIntegrationTests: XCTestCase {
 
         let deadline = Date().addingTimeInterval(10)
         while vm.isStreaming {
-            if Date() > deadline { XCTFail("Stream timed out")
+            if Date() > deadline {
+                XCTFail("Stream timed out")
                 return
             }
             try await Task.sleep(nanoseconds: 10_000_000)
@@ -180,7 +195,8 @@ final class OpenAICompatibleProviderIntegrationTests: XCTestCase {
 
         let deadline = Date().addingTimeInterval(10)
         while vm.isStreaming {
-            if Date() > deadline { XCTFail("Stream timed out")
+            if Date() > deadline {
+                XCTFail("Stream timed out")
                 return
             }
             try await Task.sleep(nanoseconds: 10_000_000)

@@ -16,9 +16,9 @@ final class AppStateTests: XCTestCase {
         UserDefaults.standard.removeObject(forKey: ProviderProfileStore.migratedKey)
 
         #if os(iOS)
-        let keychain = KeychainStore()
-        keychain.delete(for: .anthropicAPIKey)
-        keychain.delete(for: .geminiAPIKey)
+            let keychain = KeychainStore()
+            keychain.delete(for: .anthropicAPIKey)
+            keychain.delete(for: .geminiAPIKey)
         #endif
     }
 
@@ -27,9 +27,9 @@ final class AppStateTests: XCTestCase {
         UserDefaults.standard.removeObject(forKey: mcpServersKey)
 
         #if os(iOS)
-        let keychain = KeychainStore()
-        keychain.delete(for: .anthropicAPIKey)
-        keychain.delete(for: .geminiAPIKey)
+            let keychain = KeychainStore()
+            keychain.delete(for: .anthropicAPIKey)
+            keychain.delete(for: .geminiAPIKey)
         #endif
         super.tearDown()
     }
@@ -59,6 +59,80 @@ final class AppStateTests: XCTestCase {
         appState.newConversation()
 
         XCTAssertEqual(appState.conversationStore.conversations.count, 3)
+    }
+
+    func testNewConversationPersistsOutgoingMessages() throws {
+        let appState = AppState()
+        let originalConversation = try requireCurrentConversation(in: appState)
+
+        appState.chatViewModel.messages = [
+            ChatMessage(role: "user", content: "Hello"),
+            ChatMessage(role: "assistant", content: "Hi there")
+        ]
+
+        appState.newConversation()
+
+        XCTAssertEqual(
+            originalConversation.messages.sorted { $0.order < $1.order }.map(\.content),
+            ["Hello", "Hi there"],
+            "navigating away must persist the outgoing conversation's messages"
+        )
+
+        appState.loadConversation(originalConversation)
+
+        XCTAssertEqual(
+            appState.chatViewModel.messages.map(\.content),
+            ["Hello", "Hi there"],
+            "switching back must restore the conversation's messages"
+        )
+    }
+
+    func testLoadConversationPersistsOutgoingMessages() throws {
+        let appState = AppState()
+        let originalConversation = try requireCurrentConversation(in: appState)
+
+        appState.chatViewModel.messages = [ChatMessage(role: "user", content: "Hello")]
+        appState.saveCurrentConversation()
+
+        appState.chatViewModel.messages = [ChatMessage(role: "user", content: "Second prompt")]
+
+        let otherConversation = appState.conversationStore.createConversation(selectedModel: "")
+        appState.loadConversation(otherConversation)
+
+        XCTAssertEqual(
+            originalConversation.messages.sorted { $0.order < $1.order }.map(\.content),
+            ["Second prompt"],
+            "clicking another conversation must persist the outgoing conversation's unsent messages"
+        )
+    }
+
+    func testLoadConversationWhileStreamingStopsAndSavesOutgoingMessages() throws {
+        let appState = AppState()
+        let originalConversation = try requireCurrentConversation(in: appState)
+
+        appState.chatViewModel.isStreaming = true
+        appState.chatViewModel.messages = [ChatMessage(role: "user", content: "Hello")]
+
+        appState.newConversation()
+
+        XCTAssertFalse(appState.chatViewModel.isStreaming, "switching away must stop an active stream")
+        XCTAssertEqual(
+            originalConversation.messages.sorted { $0.order < $1.order }.map(\.content),
+            ["Hello"],
+            "switching away must persist the outgoing conversation's messages"
+        )
+    }
+
+    func testSwitchingBetweenEmptyDraftsDoesNotBumpUpdatedAt() throws {
+        let appState = AppState()
+        let draft = try requireCurrentConversation(in: appState)
+        let other = appState.conversationStore.createConversation(selectedModel: "")
+        let before = draft.updatedAt
+
+        appState.loadConversation(other)
+        appState.loadConversation(draft)
+
+        XCTAssertEqual(draft.updatedAt, before, "switching between empty conversations must not churn updatedAt")
     }
 
     func testDeleteCurrentDraftLoadsExistingConversationWithoutCreatingDuplicateDraft() throws {
@@ -376,7 +450,7 @@ final class AppStateTests: XCTestCase {
         XCTAssertNil(resolved)
     }
 
-    func testProviderProfileForCurrentModelPrefersConversationProfile() throws {
+    func testProviderProfileForCurrentModelPrefersConversationProfile() {
         let appState = AppState()
         let first = ProviderProfile(name: "First", type: .openAICompatible, baseURL: "http://first", apiKey: "")
         let second = ProviderProfile(name: "Second", type: .anthropic, baseURL: nil, apiKey: "k")
@@ -390,7 +464,7 @@ final class AppStateTests: XCTestCase {
         XCTAssertEqual(resolved?.id, second.id)
     }
 
-    func testNewConversationUsesDefaultChatParameters() throws {
+    func testNewConversationUsesDefaultChatParameters() {
         let appState = AppState()
         let vm = appState.chatViewModel
 

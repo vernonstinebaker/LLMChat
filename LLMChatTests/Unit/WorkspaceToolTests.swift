@@ -28,7 +28,10 @@ final class WorkspaceToolTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: rootURL) }
 
         let fileURL = rootURL.appendingPathComponent("Sources/main.swift")
-        try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(
+            at: fileURL.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
         try "print(42)".write(to: fileURL, atomically: true, encoding: .utf8)
 
         let executor = WorkspaceToolExecutor(projectRootPath: rootURL.path)

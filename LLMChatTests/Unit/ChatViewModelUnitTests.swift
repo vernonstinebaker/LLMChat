@@ -280,7 +280,12 @@ final class ChatViewModelUnitTests: XCTestCase {
         let recorder = RequestRecorder()
         let toolCall = ToolCall(id: "call_1", name: "get_weather", argumentsJSON: #"{"city":"SF"}"#)
         vm.loadMessages([
-            ChatMessage(role: "assistant", content: "Need weather", reasoningContent: "Thinking...", toolCalls: [toolCall]),
+            ChatMessage(
+                role: "assistant",
+                content: "Need weather",
+                reasoningContent: "Thinking...",
+                toolCalls: [toolCall]
+            ),
             ChatMessage(role: "tool", content: #"{"forecast":"Sunny"}"#, toolCallId: "call_1", toolName: "get_weather")
         ])
         vm.inputText = "Summarize it"

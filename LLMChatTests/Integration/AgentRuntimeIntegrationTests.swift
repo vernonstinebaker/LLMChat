@@ -347,8 +347,12 @@ final class AgentRuntimeIntegrationTests: XCTestCase {
             appState.chatViewModel.messages[2].content,
             #"{"error":"Path is outside the attached project"}"#
         )
-        XCTAssertEqual(appState.chatViewModel.messages.last?.content, "The write failed because the path is outside the attached project")
-        XCTAssertFalse(FileManager.default.fileExists(atPath: projectRoot.deletingLastPathComponent().appendingPathComponent("escape.txt").path))
+        XCTAssertEqual(
+            appState.chatViewModel.messages.last?.content,
+            "The write failed because the path is outside the attached project"
+        )
+        XCTAssertFalse(FileManager.default
+            .fileExists(atPath: projectRoot.deletingLastPathComponent().appendingPathComponent("escape.txt").path))
         XCTAssertNil(appState.chatViewModel.lastError)
     }
 
@@ -478,9 +482,9 @@ final class AgentRuntimeIntegrationTests: XCTestCase {
         // Keychain reads require authentication UI (userPresence vault); only
         // the iOS test host can exercise them headlessly.
         #if os(iOS)
-        let keychain = KeychainStore()
-        keychain.delete(for: .anthropicAPIKey)
-        keychain.delete(for: .geminiAPIKey)
+            let keychain = KeychainStore()
+            keychain.delete(for: .anthropicAPIKey)
+            keychain.delete(for: .geminiAPIKey)
         #endif
     }
 }

@@ -1077,6 +1077,28 @@ Codex (`~/.codex/skills/`); OpenCode already discovers them via `~/.agents/skill
 **Commit:** `phase 47: native list selection + new conversation fix`
 
 
+## Phase 48: Persist Outgoing Conversation on Switch
+
+- Bug: messages typed into a session were lost when navigating away (row click or new
+  conversation) — the shared `ChatViewModel` was repointed/cleared without persisting the
+  outgoing exchange; only "streaming finished" and "model changed" triggered saves.
+- Fix (pragmatic adaptation of PiChat's per-session model, which uses one cached
+  `AgentViewModel` per session so switching never clobbers state): `loadConversation` and
+  `newConversation` now stop any active stream (which also finalizes partial output) and call
+  `saveCurrentConversation()` BEFORE repointing the view model. `loadConversation` early-returns
+  when the target is already current.
+- `saveCurrentConversation` skips no-op saves (both message arrays empty AND model unchanged) so
+  switching between empty drafts no longer churns `updatedAt` (which re-sorts the sidebar).
+- Tests (written first, confirmed red): persist-on-new-conversation + restore-on-switch-back,
+  persist-on-row-switch, stop-stream-and-save on switch, no `updatedAt` churn between empty
+  drafts. Test assertions must sort `conversation.messages` by `order` — the SwiftData
+  relationship array is NOT order-stable across store states (bit me in the full suite).
+- Full adoption of PiChat's per-session view-model cache (`agentViewModels: [UUID: VM]`) remains
+  a candidate; it would let streams keep running while viewing other sessions.
+
+**Commit:** `phase 48: persist outgoing conversation on switch`
+
+
 ## Backlog (not phased — promote when justified)
 
 - Voice input (Speech framework) and TTS playback

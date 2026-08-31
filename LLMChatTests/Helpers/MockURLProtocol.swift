@@ -34,14 +34,18 @@ final class MockURLProtocol: URLProtocol, @unchecked Sendable {
                 var buf = [UInt8](repeating: 0, count: bufSize)
                 while stream.hasBytesAvailable {
                     let n = stream.read(&buf, maxLength: bufSize)
-                    if n > 0 { bodyData.append(contentsOf: buf[..<n]) }
+                    if n > 0 {
+                        bodyData.append(contentsOf: buf[..<n])
+                    }
                 }
                 stream.close()
                 captured.httpBody = bodyData
             }
             let (response, data) = try handler(captured)
             client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-            if let data { client?.urlProtocol(self, didLoad: data) }
+            if let data {
+                client?.urlProtocol(self, didLoad: data)
+            }
             client?.urlProtocolDidFinishLoading(self)
         } catch {
             client?.urlProtocol(self, didFailWithError: error)

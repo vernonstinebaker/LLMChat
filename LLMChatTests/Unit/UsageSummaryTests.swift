@@ -86,7 +86,13 @@ final class UsageSummaryTests: XCTestCase {
             totalTokens: 2_000_000,
             turns: 1,
             byModel: [
-                UsageSummary.Bucket(key: "vendor/model-x", promptTokens: 1_000_000, completionTokens: 1_000_000, totalTokens: 2_000_000, turns: 1)
+                UsageSummary.Bucket(
+                    key: "vendor/model-x",
+                    promptTokens: 1_000_000,
+                    completionTokens: 1_000_000,
+                    totalTokens: 2_000_000,
+                    turns: 1
+                )
             ],
             byDay: []
         )
@@ -104,7 +110,13 @@ final class UsageSummaryTests: XCTestCase {
             totalTokens: 200,
             turns: 1,
             byModel: [
-                UsageSummary.Bucket(key: "unknown-model", promptTokens: 100, completionTokens: 100, totalTokens: 200, turns: 1)
+                UsageSummary.Bucket(
+                    key: "unknown-model",
+                    promptTokens: 100,
+                    completionTokens: 100,
+                    totalTokens: 200,
+                    turns: 1
+                )
             ],
             byDay: []
         )
@@ -112,7 +124,7 @@ final class UsageSummaryTests: XCTestCase {
         XCTAssertEqual(summary.cost(prices: []), 0.0)
     }
 
-    func testSyncMessagesPersistsPerMessageUsage() throws {
+    func testSyncMessagesPersistsPerMessageUsage() {
         let conv = store.createConversation(selectedModel: "gpt-4")
         let userMessage = ChatMessage(role: "user", content: "q")
         let firstAssistant = ChatMessage(role: "assistant", content: "a1")

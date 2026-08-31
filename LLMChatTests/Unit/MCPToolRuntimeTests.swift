@@ -69,11 +69,17 @@ final class MCPToolRuntimeTests: XCTestCase {
         configureServerResponses([
             firstURL: [
                 makeJSONRPCResponse(id: 1, result: #"{"protocolVersion":"2024-11-05","capabilities":{}}"#),
-                makeJSONRPCResponse(id: 2, result: #"{"tools":[{"name":"weather","description":"Weather","inputSchema":{}},{"name":"calendar","description":"Calendar","inputSchema":{}}]}"#)
+                makeJSONRPCResponse(
+                    id: 2,
+                    result: #"{"tools":[{"name":"weather","description":"Weather","inputSchema":{}},{"name":"calendar","description":"Calendar","inputSchema":{}}]}"#
+                )
             ],
             secondURL: [
                 makeJSONRPCResponse(id: 1, result: #"{"protocolVersion":"2024-11-05","capabilities":{}}"#),
-                makeJSONRPCResponse(id: 2, result: #"{"tools":[{"name":"search","description":"Search","inputSchema":{}}]}"#)
+                makeJSONRPCResponse(
+                    id: 2,
+                    result: #"{"tools":[{"name":"search","description":"Search","inputSchema":{}}]}"#
+                )
             ]
         ])
 
@@ -84,7 +90,7 @@ final class MCPToolRuntimeTests: XCTestCase {
 
         let tools = try await catalog.listTools()
 
-        XCTAssertEqual(tools.map { $0.name }, ["weather", "calendar", "search"])
+        XCTAssertEqual(tools.map(\.name), ["weather", "calendar", "search"])
     }
 
     func testCatalogKeepsFirstDefinitionForDuplicateToolNames() async throws {
@@ -94,11 +100,17 @@ final class MCPToolRuntimeTests: XCTestCase {
         configureServerResponses([
             firstURL: [
                 makeJSONRPCResponse(id: 1, result: #"{"protocolVersion":"2024-11-05","capabilities":{}}"#),
-                makeJSONRPCResponse(id: 2, result: #"{"tools":[{"name":"weather","description":"First weather","inputSchema":{"source":"first"}}]}"#)
+                makeJSONRPCResponse(
+                    id: 2,
+                    result: #"{"tools":[{"name":"weather","description":"First weather","inputSchema":{"source":"first"}}]}"#
+                )
             ],
             secondURL: [
                 makeJSONRPCResponse(id: 1, result: #"{"protocolVersion":"2024-11-05","capabilities":{}}"#),
-                makeJSONRPCResponse(id: 2, result: #"{"tools":[{"name":"weather","description":"Second weather","inputSchema":{"source":"second"}},{"name":"search","description":"Search","inputSchema":{}}]}"#)
+                makeJSONRPCResponse(
+                    id: 2,
+                    result: #"{"tools":[{"name":"weather","description":"Second weather","inputSchema":{"source":"second"}},{"name":"search","description":"Search","inputSchema":{}}]}"#
+                )
             ]
         ])
 
@@ -123,11 +135,17 @@ final class MCPToolRuntimeTests: XCTestCase {
         configureServerResponses([
             firstURL: [
                 makeJSONRPCResponse(id: 1, result: #"{"protocolVersion":"2024-11-05","capabilities":{}}"#),
-                makeJSONRPCResponse(id: 2, result: #"{"tools":[{"name":"weather","description":"Weather","inputSchema":{}}]}"#)
+                makeJSONRPCResponse(
+                    id: 2,
+                    result: #"{"tools":[{"name":"weather","description":"Weather","inputSchema":{}}]}"#
+                )
             ],
             secondURL: [
                 makeJSONRPCResponse(id: 1, result: #"{"protocolVersion":"2024-11-05","capabilities":{}}"#),
-                makeJSONRPCResponse(id: 2, result: #"{"tools":[{"name":"search","description":"Search","inputSchema":{}}]}"#),
+                makeJSONRPCResponse(
+                    id: 2,
+                    result: #"{"tools":[{"name":"search","description":"Search","inputSchema":{}}]}"#
+                ),
                 makeJSONRPCResponse(id: 3, result: #"{"content":[{"type":"text","text":"Search result"}]}"#)
             ]
         ])
@@ -150,7 +168,10 @@ final class MCPToolRuntimeTests: XCTestCase {
         configureServerResponses([
             firstURL: [
                 makeJSONRPCResponse(id: 1, result: #"{"protocolVersion":"2024-11-05","capabilities":{}}"#),
-                makeJSONRPCResponse(id: 2, result: #"{"tools":[{"name":"weather","description":"Weather","inputSchema":{}}]}"#)
+                makeJSONRPCResponse(
+                    id: 2,
+                    result: #"{"tools":[{"name":"weather","description":"Weather","inputSchema":{}}]}"#
+                )
             ]
         ])
 

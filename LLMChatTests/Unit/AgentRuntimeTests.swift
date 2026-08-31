@@ -91,7 +91,9 @@ final class AgentRuntimeTests: XCTestCase {
         }
     }
 
-    private func makeRequest(messages: [ChatMessage] = [ChatMessage(role: "user", content: "Hello")]) -> ChatCompletionRequest {
+    private func makeRequest(messages: [ChatMessage] = [ChatMessage(role: "user", content: "Hello")])
+        -> ChatCompletionRequest
+    {
         ChatCompletionRequest(
             model: "test-model",
             messages: messages,
@@ -110,7 +112,10 @@ final class AgentRuntimeTests: XCTestCase {
         ToolCall(id: id, name: name, argumentsJSON: argumentsJSON)
     }
 
-    private func collectEvents(from runtime: any ChatRuntime, request: ChatCompletionRequest? = nil) async throws -> [ChatRuntimeEvent] {
+    private func collectEvents(
+        from runtime: any ChatRuntime,
+        request: ChatCompletionRequest? = nil
+    ) async throws -> [ChatRuntimeEvent] {
         var events: [ChatRuntimeEvent] = []
         for try await event in runtime.stream(request ?? makeRequest()) {
             events.append(event)
@@ -533,7 +538,7 @@ final class AgentRuntimeTests: XCTestCase {
         }
     }
 
-    func testCancellationStopsLoop() async throws {
+    func testCancellationStopsLoop() async {
         let started = expectation(description: "executor started")
         let cancelled = expectation(description: "executor cancelled")
 

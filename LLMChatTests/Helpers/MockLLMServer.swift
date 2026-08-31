@@ -59,7 +59,9 @@ actor MockLLMServer {
             header += "Content-Length: \(body.utf8.count)\r\n"
             header += "Connection: close\r\n"
             header += "Access-Control-Allow-Origin: *\r\n"
-            if isSSE { header += "Cache-Control: no-cache\r\n" }
+            if isSSE {
+                header += "Cache-Control: no-cache\r\n"
+            }
             header += "\r\n"
             var data = header.data(using: .utf8)! // swiftlint:disable:this force_unwrapping
             data.append(body.data(using: .utf8)!) // swiftlint:disable:this force_unwrapping
@@ -271,9 +273,12 @@ actor MockLLMServer {
             }
 
             var combined = accumulated
-            if let data { combined.append(data) }
+            if let data {
+                combined.append(data)
+            }
 
-            if combined.isEmpty, isComplete { connection.cancel()
+            if combined.isEmpty, isComplete {
+                connection.cancel()
                 return
             }
 
@@ -329,12 +334,16 @@ actor MockLLMServer {
 
         let method = parts[0]
         var path = parts[1]
-        if let q = path.firstIndex(of: "?") { path = String(path[path.startIndex ..< q]) }
+        if let q = path.firstIndex(of: "?") {
+            path = String(path[path.startIndex ..< q])
+        }
 
         // Parse headers
         var headers: [String: String] = [:]
         for line in lines.dropFirst() {
-            if line.isEmpty { break }
+            if line.isEmpty {
+                break
+            }
             if let colon = line.firstIndex(of: ":") {
                 let key = String(line[line.startIndex ..< colon]).trimmingCharacters(in: .whitespaces)
                 let val = String(line[line.index(after: colon)...]).trimmingCharacters(in: .whitespaces)
