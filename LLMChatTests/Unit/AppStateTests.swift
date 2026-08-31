@@ -564,6 +564,24 @@ final class AppStateTests: XCTestCase {
         XCTAssertNil(appState.modelCatalogState.health[active.id])
     }
 
+    func testMCPToolGroupExpansionStateAppliesGlobalAndPerGroupChoices() {
+        var state = MCPToolGroupExpansionState()
+
+        XCTAssertTrue(state.isExpanded(groupID: "server-a/lightpanda"))
+
+        state.setAllExpanded(false)
+        XCTAssertFalse(state.isExpanded(groupID: "server-a/lightpanda"))
+        XCTAssertFalse(state.isExpanded(groupID: "server-b/webdav"))
+
+        state.setExpanded(true, for: "server-a/lightpanda")
+        XCTAssertTrue(state.isExpanded(groupID: "server-a/lightpanda"))
+        XCTAssertFalse(state.isExpanded(groupID: "server-b/webdav"))
+
+        state.setAllExpanded(true)
+        XCTAssertTrue(state.isExpanded(groupID: "server-a/lightpanda"))
+        XCTAssertTrue(state.isExpanded(groupID: "server-b/webdav"))
+    }
+
     func testAutoCorrectRepairsStaleModelForOpenAICompatibleProfile() throws {
         let appState = AppState()
         let profile = ProviderProfile(

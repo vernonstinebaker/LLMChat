@@ -42,7 +42,8 @@ compose through these). See `AGENTS.md` for the full architecture rules.
 - Provider settings expose visible edit and delete controls, while preserving a valid active
   provider when one is removed
 - MCP settings discover tools by server, group proxied tool names by prefix, let each group
-  collapse to a count-bearing row, and search tool names and descriptions across groups
+  collapse to a count-bearing row, expand or collapse every group at once, and search tool names
+  and descriptions across groups
 - macOS NavigationSplitView shell with inspector panes (Integrations / Parameters / Agent Trace),
   code-aware rendering, collapsible thinking bubbles, live tool activity UI
 

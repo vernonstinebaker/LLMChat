@@ -13,6 +13,7 @@ struct MCPServersSettingsView: View {
     @State private var confirmDeleteID: UUID?
     @State private var serverTools: [UUID: [ToolDefinition]] = [:]
     @State private var toolSearchText = ""
+    @State private var toolGroupExpansion = MCPToolGroupExpansionState()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
@@ -30,6 +31,7 @@ struct MCPServersSettingsView: View {
                                 server: server,
                                 tools: serverTools[server.id],
                                 toolSearchText: toolSearchText,
+                                toolGroupExpansion: $toolGroupExpansion,
                                 onEdit: { editingServer = server },
                                 onDelete: { confirmDeleteID = server.id }
                             )
@@ -94,6 +96,29 @@ struct MCPServersSettingsView: View {
             placement: .toolbar,
             prompt: "Search MCP tools..."
         )
+        .toolbar {
+            ToolbarItemGroup(placement: .primaryAction) {
+                Button("Expand All") {
+                    withAnimation(.easeInOut(duration: 0.18)) {
+                        toolGroupExpansion.setAllExpanded(true)
+                    }
+                }
+                .disabled(!hasDiscoveredTools)
+                .accessibilityIdentifier("mcp.expandAllTools")
+
+                Button("Collapse All") {
+                    withAnimation(.easeInOut(duration: 0.18)) {
+                        toolGroupExpansion.setAllExpanded(false)
+                    }
+                }
+                .disabled(!hasDiscoveredTools)
+                .accessibilityIdentifier("mcp.collapseAllTools")
+            }
+        }
+    }
+
+    private var hasDiscoveredTools: Bool {
+        serverTools.values.contains { !$0.isEmpty }
     }
 }
 
@@ -122,6 +147,7 @@ private struct MCPServerSettingsCard: View {
     let server: MCPServerConfig
     let tools: [ToolDefinition]?
     let toolSearchText: String
+    @Binding var toolGroupExpansion: MCPToolGroupExpansionState
     let onEdit: () -> Void
     let onDelete: () -> Void
 
@@ -233,7 +259,17 @@ private struct MCPServerSettingsCard: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
                     ForEach(MCPToolGrouper.group(matchingTools)) { group in
-                        MCPToolGroupDisclosure(group: group)
+                        MCPToolGroupDisclosure(
+                            group: group,
+                            isExpanded: Binding(
+                                get: {
+                                    toolGroupExpansion.isExpanded(groupID: toolGroupID(for: group))
+                                },
+                                set: { expanded in
+                                    toolGroupExpansion.setExpanded(expanded, for: toolGroupID(for: group))
+                                }
+                            )
+                        )
                     }
                 }
                 .padding(.bottom, 8)
@@ -241,27 +277,30 @@ private struct MCPServerSettingsCard: View {
             .frame(maxHeight: 280)
         }
     }
+
+    private func toolGroupID(for group: MCPToolGrouper.Group) -> String {
+        "\(server.id.uuidString)/\(group.id)"
+    }
 }
 
 // MARK: - Tool Group Disclosure
 
 private struct MCPToolGroupDisclosure: View {
     let group: MCPToolGrouper.Group
-
-    @State private var expanded = true
+    @Binding var isExpanded: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Button {
                 withAnimation(.easeInOut(duration: 0.18)) {
-                    expanded.toggle()
+                    isExpanded.toggle()
                 }
             } label: {
                 HStack(spacing: 8) {
                     Image(systemName: "chevron.right")
                         .font(.system(size: 9, weight: .bold))
                         .foregroundStyle(.secondary)
-                        .rotationEffect(.degrees(expanded ? 90 : 0))
+                        .rotationEffect(.degrees(isExpanded ? 90 : 0))
                         .frame(width: 12)
                     SettingsSectionLabel(title: group.prefix)
                     Spacer(minLength: 8)
@@ -278,9 +317,9 @@ private struct MCPToolGroupDisclosure: View {
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("mcp.toolGroup.\(group.id)")
-            .accessibilityValue(expanded ? "Expanded" : "Collapsed")
+            .accessibilityValue(isExpanded ? "Expanded" : "Collapsed")
 
-            if expanded {
+            if isExpanded {
                 ForEach(group.tools) { tool in
                     HStack(spacing: 8) {
                         Image(systemName: "wrench")

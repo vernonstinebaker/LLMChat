@@ -79,6 +79,7 @@ Liquid Glass design system).
 | 50 | Initial audit remediation: credentials, runtime correctness, MCP catalog and editor refresh | done | HEAD (phase 50) |
 | 51 | Post-audit cleanup, authoritative model catalogs, and MCP group disclosure | done | `HEAD` (phase 51) |
 | 52 | Visible provider management controls and MCP tool search | done | `HEAD` (phase 52) |
+| 53 | Global MCP tool group expansion controls | done | `HEAD` (phase 53) |
 
 ## Global execution rules
 
@@ -1160,6 +1161,17 @@ and the dual-platform Periphery scan.
   displays matching/total counts for each server.
 - Tests were added first for active-provider deletion and empty, name, and description MCP search
   behavior.
+
+## Phase 53: Global MCP Tool Group Expansion Controls
+
+**Status: done.** Validated with strict lint and formatting, focused macOS unit tests, the full
+macOS unit/integration scheme, the full iOS unit/integration/UI scheme, and the dual-platform
+Periphery scan.
+
+- MCP settings now have **Expand All** and **Collapse All** toolbar actions for the proxied-tool
+  source groups. The actions remain effective for groups discovered after the command, while an
+  individual group can still be changed independently afterward.
+- Test added first: global expansion defaults and reset behavior alongside a per-group override.
 
 ## Backlog (not phased — promote when justified)
 
