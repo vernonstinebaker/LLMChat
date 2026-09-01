@@ -150,6 +150,7 @@ struct ModelSelectorSheet: View {
                 }
         }
         .frame(width: 340, height: 440)
+        .appSheetPresentation()
         .onAppear {
             Task { await appState.loadModels() }
         }

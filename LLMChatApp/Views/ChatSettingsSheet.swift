@@ -83,6 +83,7 @@ import SwiftUI
                 MCPSettingsView()
                     .environment(appState)
             }
+            .appSheetPresentation()
         }
 
         private var mcpSection: some View {

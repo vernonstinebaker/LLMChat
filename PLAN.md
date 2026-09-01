@@ -83,6 +83,7 @@ Liquid Glass design system).
 | 54 | Remove Insights and defer a useful Usage & Cost replacement | done | `HEAD` (phase 54) |
 | 55 | Refine MCP tool hierarchy and global disclosure controls | done | `HEAD` (phase 55) |
 | 56 | Restore bounded scrolling for expanded MCP tools | done | `HEAD` (phase 56) |
+| 57 | Expose iOS provider management and normalize sheet surfaces | done | `HEAD` (phase 57) |
 
 ## Global execution rules
 
@@ -1215,6 +1216,21 @@ detected.
 - Tests added first: the shared maximum-height contract and a hosted macOS SwiftUI/AppKit
   regression test that verifies the actual `NSScrollView` is capped, has overflowing content,
   and changes scroll position.
+
+## Phase 57: Expose iOS Provider Management and Normalize Sheet Surfaces
+
+**Status: done.** Validated with strict lint and formatting, a focused iOS UI regression, the
+full macOS unit/integration scheme, the full iOS unit/integration/UI scheme (including 30 UI
+tests), dual-platform build-for-testing indexes, and a dual-platform Periphery scan with no unused
+code detected.
+
+- Replaced the iOS settings root's legacy single-provider type, URL, and key controls with a
+  **Manage Providers** destination that exposes the shared profile add/edit/delete flow.
+- Added a common iOS sheet presentation (large detent, visible drag indicator, rounded material
+  surface), and a consistent bordered/padded content surface for the custom provider, MCP, and
+  prompt forms. Native `Form` and `List` sheets retain their platform-native treatment.
+- Test added first: Settings exposes provider management, omits the legacy type picker, and opens
+  the Add Provider form with its required controls.
 
 ## Backlog (not phased — promote when justified)
 

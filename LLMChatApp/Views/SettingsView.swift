@@ -57,26 +57,18 @@ struct SettingsView: View {
                     providerSection
                     promptSection
                     mcpSection
-                    if providerType == .openAICompatible {
-                        serverSection
-                    }
-                    if providerType != .openAICompatible {
-                        apiKeySection
-                    }
                 }
                 .navigationTitle("Settings")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Done") {
-                            applyAndDismiss()
+                            dismiss()
                         }
                     }
                 }
-                .onAppear {
-                    loadFromAppState()
-                }
             }
+            .appSheetPresentation()
         }
 
     #endif
@@ -84,13 +76,25 @@ struct SettingsView: View {
     // MARK: - Sections
 
     private var providerSection: some View {
-        Section("Provider") {
-            Picker("Type", selection: $providerType) {
-                ForEach(ProviderType.allCases, id: \.self) { type in
-                    Text(type.displayName).tag(type)
+        #if os(iOS)
+            Section("Providers") {
+                NavigationLink {
+                    ProvidersSettingsView(embedsInNavigationStack: false)
+                } label: {
+                    Label("Manage Providers", systemImage: "cloud")
                 }
+                .accessibilityIdentifier("settings.providers")
             }
-        }
+        #else
+            Section("Provider") {
+                Picker("Type", selection: $providerType) {
+                    ForEach(ProviderType.allCases, id: \.self) { type in
+                        Text(type.displayName).tag(type)
+                    }
+                }
+                .accessibilityIdentifier("settings.providerType")
+            }
+        #endif
     }
 
     private var serverSection: some View {
@@ -202,10 +206,5 @@ struct SettingsView: View {
         appState.anthropicAPIKey = anthropicAPIKey
         appState.geminiAPIKey = geminiAPIKey
         appState.rebuildProvider()
-    }
-
-    private func applyAndDismiss() {
-        applySettings()
-        dismiss()
     }
 }

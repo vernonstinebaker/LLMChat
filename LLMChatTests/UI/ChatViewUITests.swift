@@ -237,6 +237,23 @@ final class ChatViewUITests: XCTestCase {
         XCTAssertFalse(app.buttons["settings.usage"].exists)
     }
 
+    func testSettingsCanOpenProviderManagementAndAddProvider() async throws {
+        try await launchApp(events: TestFixtures.chatCompletionStreamEvents)
+        openSettings()
+
+        let providers = app.buttons["settings.providers"]
+        XCTAssertTrue(providers.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.pickers["settings.providerType"].exists)
+        providers.tap()
+
+        let addProvider = app.buttons["providers.add"]
+        XCTAssertTrue(addProvider.waitForExistence(timeout: 5))
+        addProvider.tap()
+
+        XCTAssertTrue(app.textFields["provider.form.name"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["provider.form.save"].waitForExistence(timeout: 5))
+    }
+
     func testSettingsSheetDismisses() async throws {
         try await launchApp(events: TestFixtures.chatCompletionStreamEvents)
         openSettings()

@@ -94,6 +94,7 @@ struct ConversationHistoryView: View {
                     presentExportIfRequested()
                 }
         }
+        .appSheetPresentation()
         .sheet(item: $renamingConversation) { conv in
             NavigationStack {
                 Form {
@@ -125,6 +126,7 @@ struct ConversationHistoryView: View {
                     }
             }
             .onAppear { renameText = conv.title }
+            .appSheetPresentation()
         }
     }
 

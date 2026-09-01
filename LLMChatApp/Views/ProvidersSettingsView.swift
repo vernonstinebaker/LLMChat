@@ -5,6 +5,30 @@ import SwiftUI
 /// Manage unlimited named provider profiles: add, edit, delete, enable,
 /// drag-to-reorder, and drill into each provider's models.
 struct ProvidersSettingsView: View {
+    let embedsInNavigationStack: Bool
+
+    init(embedsInNavigationStack: Bool = true) {
+        self.embedsInNavigationStack = embedsInNavigationStack
+    }
+
+    var body: some View {
+        #if os(iOS)
+            if embedsInNavigationStack {
+                NavigationStack {
+                    ProviderProfilesContent()
+                }
+            } else {
+                ProviderProfilesContent()
+            }
+        #else
+            NavigationStack {
+                ProviderProfilesContent()
+            }
+        #endif
+    }
+}
+
+private struct ProviderProfilesContent: View {
     @Environment(AppState.self) private var appState
 
     @State private var editingProfile: ProviderProfile?
@@ -12,84 +36,86 @@ struct ProvidersSettingsView: View {
     @State private var confirmDeleteID: UUID?
 
     var body: some View {
-        NavigationStack {
-            VStack(alignment: .leading, spacing: 20) {
-                SettingsSubsection(label: "Configured") {
-                    VStack(alignment: .leading, spacing: 0) {
-                        if appState.providerProfiles.isEmpty {
-                            SettingsEmptyState(
-                                title: "No providers configured",
-                                subtitle: "Add an OpenAI-compatible, Anthropic, or Gemini provider.",
-                                systemImage: "cloud.slash"
-                            )
-                        } else {
-                            List {
-                                ForEach(appState.providerProfiles) { profile in
-                                    ProviderProfileSettingsRow(
-                                        profile: profile,
-                                        health: appState.modelCatalogState.health[profile.id],
-                                        onEdit: {
-                                            editingProfile = profile
-                                            isNewProfile = false
-                                        },
-                                        onDelete: { confirmDeleteID = profile.id }
-                                    )
-                                }
-                                .onMove { fromOffsets, toOffset in
-                                    appState.providerProfiles.move(fromOffsets: fromOffsets, toOffset: toOffset)
-                                }
+        VStack(alignment: .leading, spacing: 20) {
+            SettingsSubsection(label: "Configured") {
+                VStack(alignment: .leading, spacing: 0) {
+                    if appState.providerProfiles.isEmpty {
+                        SettingsEmptyState(
+                            title: "No providers configured",
+                            subtitle: "Add an OpenAI-compatible, Anthropic, or Gemini provider.",
+                            systemImage: "cloud.slash"
+                        )
+                    } else {
+                        List {
+                            ForEach(appState.providerProfiles) { profile in
+                                ProviderProfileSettingsRow(
+                                    profile: profile,
+                                    health: appState.modelCatalogState.health[profile.id],
+                                    onEdit: {
+                                        editingProfile = profile
+                                        isNewProfile = false
+                                    },
+                                    onDelete: { confirmDeleteID = profile.id }
+                                )
                             }
-                            .listStyle(.plain)
-                            .scrollContentBackground(.hidden)
-                        }
-                        HStack {
-                            Button {
-                                isNewProfile = true
-                                editingProfile = ProviderProfile(name: "", type: .openAICompatible)
-                            } label: {
-                                Label("Add Provider", systemImage: "plus")
+                            .onMove { fromOffsets, toOffset in
+                                appState.providerProfiles.move(fromOffsets: fromOffsets, toOffset: toOffset)
                             }
-                            .buttonStyle(SettingsButtonStyle(isPrimary: true))
-                            .accessibilityIdentifier("providers.add")
-                            Spacer()
                         }
-                        .padding(.top, 10)
+                        .listStyle(.plain)
+                        .scrollContentBackground(.hidden)
                     }
-                }
-            }
-            .sheet(item: $editingProfile) { profile in
-                ProviderProfileFormSheet(
-                    initial: profile,
-                    isNew: isNewProfile
-                ) { result in
-                    apply(profile: profile, result: result)
-                }
-            }
-            .confirmationDialog(
-                "Delete provider?",
-                isPresented: Binding(
-                    get: { confirmDeleteID != nil },
-                    set: {
-                        if !$0 {
-                            confirmDeleteID = nil
+                    HStack {
+                        Button {
+                            isNewProfile = true
+                            editingProfile = ProviderProfile(name: "", type: .openAICompatible)
+                        } label: {
+                            Label("Add Provider", systemImage: "plus")
                         }
+                        .buttonStyle(SettingsButtonStyle(isPrimary: true))
+                        .accessibilityIdentifier("providers.add")
+                        Spacer()
                     }
-                ),
-                titleVisibility: .visible
-            ) {
-                Button("Delete", role: .destructive) {
-                    if
-                        let id = confirmDeleteID,
-                        let profile = appState.providerProfiles.first(where: { $0.id == id })
-                    {
-                        appState.deleteProviderProfile(profile)
-                        Task { await appState.refreshCloudModelCatalogsAndAutoCorrect() }
-                    }
-                    confirmDeleteID = nil
+                    .padding(.top, 10)
                 }
-                Button("Cancel", role: .cancel) { confirmDeleteID = nil }
             }
         }
+        .sheet(item: $editingProfile) { profile in
+            ProviderProfileFormSheet(
+                initial: profile,
+                isNew: isNewProfile
+            ) { result in
+                apply(profile: profile, result: result)
+            }
+        }
+        .confirmationDialog(
+            "Delete provider?",
+            isPresented: Binding(
+                get: { confirmDeleteID != nil },
+                set: {
+                    if !$0 {
+                        confirmDeleteID = nil
+                    }
+                }
+            ),
+            titleVisibility: .visible
+        ) {
+            Button("Delete", role: .destructive) {
+                if
+                    let id = confirmDeleteID,
+                    let profile = appState.providerProfiles.first(where: { $0.id == id })
+                {
+                    appState.deleteProviderProfile(profile)
+                    Task { await appState.refreshCloudModelCatalogsAndAutoCorrect() }
+                }
+                confirmDeleteID = nil
+            }
+            Button("Cancel", role: .cancel) { confirmDeleteID = nil }
+        }
+        #if os(iOS)
+        .navigationTitle("Providers")
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
     }
 
     private func apply(profile: ProviderProfile, result: ProviderProfileFormSheet.Result) {
@@ -227,41 +253,43 @@ struct ProviderProfileFormSheet: View {
         NavigationStack {
             VStack(alignment: .leading, spacing: 0) {
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 18) {
-                        SettingsField(label: "Name") {
-                            StyledSettingsTextField(text: $name, placeholder: "My Provider")
-                                .accessibilityIdentifier("provider.form.name")
-                        }
-
-                        SettingsField(label: "Type") {
-                            Picker("", selection: $type) {
-                                ForEach(ProviderProfile.ProviderProfileType.allCases) { candidate in
-                                    Text(candidate.displayName).tag(candidate)
-                                }
+                    SettingsSheetContent {
+                        VStack(alignment: .leading, spacing: 18) {
+                            SettingsField(label: "Name") {
+                                StyledSettingsTextField(text: $name, placeholder: "My Provider")
+                                    .accessibilityIdentifier("provider.form.name")
                             }
-                            .labelsHidden()
-                            .pickerStyle(.menu)
-                        }
 
-                        Toggle("Enabled", isOn: $isEnabled)
-                            .font(.system(size: 13))
+                            SettingsField(label: "Type") {
+                                Picker("", selection: $type) {
+                                    ForEach(ProviderProfile.ProviderProfileType.allCases) { candidate in
+                                        Text(candidate.displayName).tag(candidate)
+                                    }
+                                }
+                                .labelsHidden()
+                                .pickerStyle(.menu)
+                            }
 
-                        SettingsField(
-                            label: "Base URL",
-                            hint: "Leave empty to use \(type.defaultBaseURL)."
-                        ) {
-                            StyledSettingsTextField(
-                                text: $baseURL,
-                                placeholder: type == .openAICompatible
-                                    ? "http://127.0.0.1:5801/v1"
-                                    : type.defaultBaseURL
-                            )
-                            .accessibilityIdentifier("provider.form.baseURL")
-                        }
+                            Toggle("Enabled", isOn: $isEnabled)
+                                .font(.system(size: 13))
 
-                        SettingsField(label: "Authentication") {
-                            StyledSecureSettingsTextField(text: $apiKey, placeholder: "API key")
-                                .accessibilityIdentifier("provider.form.apiKey")
+                            SettingsField(
+                                label: "Base URL",
+                                hint: "Leave empty to use \(type.defaultBaseURL)."
+                            ) {
+                                StyledSettingsTextField(
+                                    text: $baseURL,
+                                    placeholder: type == .openAICompatible
+                                        ? "http://127.0.0.1:5801/v1"
+                                        : type.defaultBaseURL
+                                )
+                                .accessibilityIdentifier("provider.form.baseURL")
+                            }
+
+                            SettingsField(label: "Authentication") {
+                                StyledSecureSettingsTextField(text: $apiKey, placeholder: "API key")
+                                    .accessibilityIdentifier("provider.form.apiKey")
+                            }
                         }
                     }
                     .padding(20)
@@ -306,5 +334,6 @@ struct ProviderProfileFormSheet: View {
                     isEnabled = initial.isEnabled
                 }
         }
+        .appSheetPresentation()
     }
 }

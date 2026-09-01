@@ -91,6 +91,7 @@ struct MCPSettingsView: View {
                 appState.updateConfiguredMCPServers(servers)
             }
         }
+        .appSheetPresentation()
     }
 
     private var serverList: some View {
@@ -242,16 +243,18 @@ struct MCPServerEditView: View {
         NavigationStack {
             VStack(spacing: 0) {
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 20) {
-                        serverSection
-                        SettingsDivider()
-                        transportSection
-                        if server.transportType == .stdio {
+                    SettingsSheetContent {
+                        VStack(alignment: .leading, spacing: 20) {
+                            serverSection
                             SettingsDivider()
-                            environmentSection
+                            transportSection
+                            if server.transportType == .stdio {
+                                SettingsDivider()
+                                environmentSection
+                            }
+                            SettingsDivider()
+                            connectionSection
                         }
-                        SettingsDivider()
-                        connectionSection
                     }
                     .padding(20)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -280,6 +283,7 @@ struct MCPServerEditView: View {
             #endif
                 .frame(minWidth: 480, minHeight: 480)
         }
+        .appSheetPresentation()
     }
 
     private var serverSection: some View {

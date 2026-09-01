@@ -39,8 +39,8 @@ compose through these). See `AGENTS.md` for the full architecture rules.
   and tool toggles; API keys in a single keychain vault item (one unlock per launch)
 - Live, per-provider model catalogs: the picker refreshes before selection, hides stale favorites,
   and repairs an unavailable conversation model within that conversation's provider profile
-- Provider settings expose visible edit and delete controls, while preserving a valid active
-  provider when one is removed
+- Provider settings expose add, edit, and delete controls on both iOS and macOS, while preserving
+  a valid active provider when one is removed
 - MCP settings discover tools by server, group proxied tool names by prefix, use a consistent
   server/tree hierarchy with tool counts and management actions, keep expanded definitions in a
   bounded scrollable region, expand or collapse every server and group at once, and search tool

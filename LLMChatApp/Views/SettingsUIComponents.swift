@@ -168,6 +168,38 @@ struct InputSurface: View {
     }
 }
 
+// MARK: iOS sheet surfaces
+
+struct SettingsSheetContent<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        #if os(iOS)
+            content()
+                .padding(16)
+                .background {
+                    InputSurface(cornerRadius: 18)
+                }
+        #else
+            content()
+        #endif
+    }
+}
+
+extension View {
+    @ViewBuilder
+    func appSheetPresentation() -> some View {
+        #if os(iOS)
+            presentationDetents([.large])
+                .presentationDragIndicator(.visible)
+                .presentationCornerRadius(24)
+                .presentationBackground(.regularMaterial)
+        #else
+            self
+        #endif
+    }
+}
+
 // MARK: SettingsButtonStyle
 
 struct SettingsButtonStyle: ButtonStyle {

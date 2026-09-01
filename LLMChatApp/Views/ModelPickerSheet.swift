@@ -32,6 +32,7 @@ struct ModelPickerSheet: View {
                     }
             }
             .accessibilityIdentifier("modelPicker.root")
+            .appSheetPresentation()
         #endif
     }
 

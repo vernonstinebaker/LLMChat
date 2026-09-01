@@ -427,6 +427,7 @@ private struct EditUserMessageSheet: View {
             isLoaded = true
             text = message.content
         }
+        .appSheetPresentation()
     }
 
     private var trimmedText: String {

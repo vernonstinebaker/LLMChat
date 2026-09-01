@@ -42,6 +42,7 @@ struct TemplateFillSheet: View {
                 }
         }
         .frame(minWidth: 320, minHeight: 180)
+        .appSheetPresentation()
     }
 
     private func binding(for placeholder: String) -> Binding<String> {
@@ -221,26 +222,28 @@ struct PromptTemplateFormSheet: View {
         NavigationStack {
             VStack(alignment: .leading, spacing: 0) {
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 18) {
-                        SettingsField(label: "Name") {
-                            StyledSettingsTextField(text: $name, placeholder: "My Template")
-                                .accessibilityIdentifier("prompt.form.name")
-                        }
+                    SettingsSheetContent {
+                        VStack(alignment: .leading, spacing: 18) {
+                            SettingsField(label: "Name") {
+                                StyledSettingsTextField(text: $name, placeholder: "My Template")
+                                    .accessibilityIdentifier("prompt.form.name")
+                            }
 
-                        SettingsField(
-                            label: "Body",
-                            hint: "Use {{placeholder}} slots for fill-ins."
-                        ) {
-                            TextField("", text: $body_, axis: .vertical)
-                                .textFieldStyle(.plain)
-                                .font(.system(size: 13))
-                                .lineLimit(6 ... 12)
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 11)
-                                .background {
-                                    InputSurface(cornerRadius: 12)
-                                }
-                                .accessibilityIdentifier("prompt.form.body")
+                            SettingsField(
+                                label: "Body",
+                                hint: "Use {{placeholder}} slots for fill-ins."
+                            ) {
+                                TextField("", text: $body_, axis: .vertical)
+                                    .textFieldStyle(.plain)
+                                    .font(.system(size: 13))
+                                    .lineLimit(6 ... 12)
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 11)
+                                    .background {
+                                        InputSurface(cornerRadius: 12)
+                                    }
+                                    .accessibilityIdentifier("prompt.form.body")
+                            }
                         }
                     }
                     .padding(20)
@@ -279,5 +282,6 @@ struct PromptTemplateFormSheet: View {
                     body_ = initial.body
                 }
         }
+        .appSheetPresentation()
     }
 }

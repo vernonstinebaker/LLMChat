@@ -63,6 +63,7 @@ struct ToolApprovalSheet: View {
                 }
         }
         .frame(minWidth: 380, minHeight: 260)
+        .appSheetPresentation()
     }
 
     private var prettyArguments: String {
