@@ -120,6 +120,28 @@ final class ChatViewUITests: XCTestCase {
         XCTAssertFalse(editor.exists)
     }
 
+    func testMessageDeleteConfirmationCanBeCancelled() async throws {
+        try await launchApp(
+            events: TestFixtures.chatCompletionStreamEvents,
+            selectedModel: "mlx-community/Llama-3.2-3B-4bit"
+        )
+        try sendMessage("Keep this message")
+
+        let userMessage = element(containing: "Keep this message")
+        XCTAssertTrue(userMessage.waitForExistence(timeout: 5))
+        userMessage.press(forDuration: 1.2)
+
+        let deleteButton = app.buttons["chat.deleteMessage"]
+        XCTAssertTrue(deleteButton.waitForExistence(timeout: 5))
+        deleteButton.tap()
+
+        let cancelButton = app.buttons["Cancel"]
+        XCTAssertTrue(cancelButton.waitForExistence(timeout: 5))
+        cancelButton.tap()
+
+        XCTAssertTrue(userMessage.waitForExistence(timeout: 5))
+    }
+
     func testStructuredReasoningRendersCollapsedThinkingAndResponse() async throws {
         try await launchApp(
             events: TestFixtures.structuredReasoningStreamEvents,

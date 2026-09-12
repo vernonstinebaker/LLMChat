@@ -16,7 +16,6 @@ struct ChatView: View {
         @State var showModelPicker = false
     #endif
     @State private var editingMessage: ChatMessage?
-    @State private var pendingDeleteMessage: ChatMessage?
     @State private var pendingPhotoItems: [PhotosPickerItem] = []
     @State private var showFilePicker = false
     @State private var templateBeingFilled: PromptTemplateRecord?
@@ -144,32 +143,6 @@ struct ChatView: View {
                     )
                 }
             }
-            .confirmationDialog(
-                "Delete this message?",
-                isPresented: Binding(
-                    get: { pendingDeleteMessage != nil },
-                    set: {
-                        if !$0 {
-                            pendingDeleteMessage = nil
-                        }
-                    }
-                ),
-                titleVisibility: .visible
-            ) {
-                Button("Delete", role: .destructive) {
-                    if let message = pendingDeleteMessage {
-                        viewModel.deleteMessage(id: message.id)
-                    }
-                    pendingDeleteMessage = nil
-                }
-                Button("Cancel", role: .cancel) { pendingDeleteMessage = nil }
-            } message: {
-                if pendingDeleteMessage?.toolCalls != nil {
-                    Text("Its tool results will be removed too.")
-                } else if pendingDeleteMessage?.role == "tool" {
-                    Text("The tool call that produced it will be removed too.")
-                }
-            }
         }
 
         private var macChatBackground: some View {
@@ -214,32 +187,6 @@ struct ChatView: View {
                     )
                 }
             }
-            .confirmationDialog(
-                "Delete this message?",
-                isPresented: Binding(
-                    get: { pendingDeleteMessage != nil },
-                    set: {
-                        if !$0 {
-                            pendingDeleteMessage = nil
-                        }
-                    }
-                ),
-                titleVisibility: .visible
-            ) {
-                Button("Delete", role: .destructive) {
-                    if let message = pendingDeleteMessage {
-                        viewModel.deleteMessage(id: message.id)
-                    }
-                    pendingDeleteMessage = nil
-                }
-                Button("Cancel", role: .cancel) { pendingDeleteMessage = nil }
-            } message: {
-                if pendingDeleteMessage?.toolCalls != nil {
-                    Text("Its tool results will be removed too.")
-                } else if pendingDeleteMessage?.role == "tool" {
-                    Text("The tool call that produced it will be removed too.")
-                }
-            }
         }
     #endif
 
@@ -258,7 +205,9 @@ struct ChatView: View {
                                 ? { retryMessage(message) } : nil,
                             onEdit: message.role == "user" && !viewModel.isStreaming
                                 ? { editingMessage = message } : nil,
-                            onDelete: viewModel.isStreaming ? nil : { pendingDeleteMessage = message },
+                            onDelete: viewModel.isStreaming ? nil : {
+                                viewModel.deleteMessage(id: message.id)
+                            },
                             isSearchMatch: searchMatchIDs.contains(message.id),
                             isCurrentSearchMatch: currentSearchMatch?.id == message.id
                         )

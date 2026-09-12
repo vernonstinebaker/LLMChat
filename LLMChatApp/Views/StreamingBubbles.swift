@@ -149,6 +149,7 @@ struct FinalMessageBubble: View {
     var onDelete: (() -> Void)?
     var isSearchMatch = false
     var isCurrentSearchMatch = false
+    @State private var messageToDelete: ChatMessage?
 
     private var assistantDisplay: (reasoning: String?, response: String) {
         if let reasoning = message.reasoningContent {
@@ -257,13 +258,29 @@ struct FinalMessageBubble: View {
                     .accessibilityIdentifier("chat.editMessage")
                 }
             }
-            if let delete = onDelete {
+            if onDelete != nil {
                 Button {
-                    delete()
+                    messageToDelete = message
                 } label: {
                     Label("Delete", systemImage: "trash")
                 }
                 .accessibilityIdentifier("chat.deleteMessage")
+            }
+        }
+        .confirmationDialog(
+            "Delete this message?",
+            item: $messageToDelete,
+            titleVisibility: .visible
+        ) { _ in
+            Button("Delete", role: .destructive) {
+                onDelete?()
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { message in
+            if message.toolCalls != nil {
+                Text("Its tool results will be removed too.")
+            } else if message.role == "tool" {
+                Text("The tool call that produced it will be removed too.")
             }
         }
         .accessibilityElement(children: .contain)

@@ -84,6 +84,7 @@ Liquid Glass design system).
 | 55 | Refine MCP tool hierarchy and global disclosure controls | done | `HEAD` (phase 55) |
 | 56 | Restore bounded scrolling for expanded MCP tools | done | `HEAD` (phase 56) |
 | 57 | Expose iOS provider management and normalize sheet surfaces | done | `HEAD` (phase 57) |
+| 58 | Anchor single-message delete confirmation to its message | done | `HEAD` (phase 58) |
 
 ## Global execution rules
 
@@ -1231,6 +1232,19 @@ code detected.
   prompt forms. Native `Form` and `List` sheets retain their platform-native treatment.
 - Test added first: Settings exposes provider management, omits the legacy type picker, and opens
   the Add Provider form with its required controls.
+
+## Phase 58: Anchor Single-Message Delete Confirmation to Its Message
+
+**Status: done.** Validated with strict lint and formatting, iOS and macOS compilation, and a
+focused macOS delete unit test. The iOS UI test built and launched with fresh derived data but
+the local Xcode runner hung during its long-press automation.
+
+- Move the native delete confirmation from the chat-screen container onto the selected message
+  bubble. On iPad and other regular-width presentations, the popover now appears above the
+  message and its arrow identifies the item being deleted.
+- Use the iOS 27 `confirmationDialog(item:)` form, with the bubble owning its short-lived pending
+  message state. The existing tool-call safety copy and delete behavior are unchanged.
+- Add a UI regression covering long-press, Delete, Cancel, and message retention.
 
 ## Backlog (not phased — promote when justified)
 
