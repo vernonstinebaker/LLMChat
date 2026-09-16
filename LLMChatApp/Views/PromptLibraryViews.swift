@@ -134,7 +134,7 @@ struct PromptLibraryView: View {
                 }
                 confirmDeleteID = nil
             }
-            Button("Cancel", role: .cancel) { confirmDeleteID = nil }
+            Button("Cancel") { confirmDeleteID = nil }
         }
     }
 }

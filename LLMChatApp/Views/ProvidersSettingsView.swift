@@ -110,7 +110,7 @@ private struct ProviderProfilesContent: View {
                 }
                 confirmDeleteID = nil
             }
-            Button("Cancel", role: .cancel) { confirmDeleteID = nil }
+            Button("Cancel") { confirmDeleteID = nil }
         }
         #if os(iOS)
         .navigationTitle("Providers")
@@ -124,6 +124,8 @@ private struct ProviderProfilesContent: View {
         updated.type = result.type
         updated.baseURL = result.baseURL
         updated.isEnabled = result.isEnabled
+        updated.firstByteTimeout = result.firstByteTimeout
+        updated.totalTimeout = result.totalTimeout
         appState.updateProviderProfile(updated, apiKey: result.apiKey)
         if appState.activeProviderProfileID == nil {
             appState.activeProviderProfileID = updated.id
@@ -231,17 +233,32 @@ struct ProviderProfileFormSheet: View {
         let baseURL: String
         let apiKey: String
         let isEnabled: Bool
+        let firstByteTimeout: TimeInterval?
+        let totalTimeout: TimeInterval?
     }
 
     let initial: ProviderProfile
     let isNew: Bool
     let onSave: (Result) -> Void
 
+    static func parseTimeout(_ text: String) -> TimeInterval? {
+        guard
+            let value = TimeInterval(text.trimmingCharacters(in: .whitespaces)),
+            value > 0 else { return nil }
+        return value
+    }
+
+    static func formatTimeout(_ value: TimeInterval) -> String {
+        String(format: "%.0f", value)
+    }
+
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
     @State private var type: ProviderProfile.ProviderProfileType = .openAICompatible
     @State private var baseURL = ""
     @State private var apiKey = ""
+    @State private var firstByteTimeout = ""
+    @State private var totalTimeout = ""
     @State private var isEnabled = true
     @State private var loaded = false
 
@@ -290,6 +307,26 @@ struct ProviderProfileFormSheet: View {
                                 StyledSecureSettingsTextField(text: $apiKey, placeholder: "API key")
                                     .accessibilityIdentifier("provider.form.apiKey")
                             }
+
+                            SettingsField(
+                                label: "Timeouts",
+                                hint: "Seconds. Leave empty for the defaults: 180 before the first "
+                                    + "byte, 1800 for the whole response. Raise the first byte for "
+                                    + "a local model that loads or prefills slowly."
+                            ) {
+                                HStack(spacing: 10) {
+                                    StyledSettingsTextField(
+                                        text: $firstByteTimeout,
+                                        placeholder: "First byte (180)"
+                                    )
+                                    .accessibilityIdentifier("provider.form.firstByteTimeout")
+                                    StyledSettingsTextField(
+                                        text: $totalTimeout,
+                                        placeholder: "Total (1800)"
+                                    )
+                                    .accessibilityIdentifier("provider.form.totalTimeout")
+                                }
+                            }
                         }
                     }
                     .padding(20)
@@ -308,7 +345,9 @@ struct ProviderProfileFormSheet: View {
                             type: type,
                             baseURL: baseURL.trimmingCharacters(in: .whitespaces),
                             apiKey: apiKey,
-                            isEnabled: isEnabled
+                            isEnabled: isEnabled,
+                            firstByteTimeout: Self.parseTimeout(firstByteTimeout),
+                            totalTimeout: Self.parseTimeout(totalTimeout)
                         ))
                     }
                     .keyboardShortcut(.defaultAction)
@@ -331,6 +370,8 @@ struct ProviderProfileFormSheet: View {
                     type = initial.type
                     baseURL = initial.baseURL ?? ""
                     apiKey = appState.providerAPIKey(for: initial)
+                    firstByteTimeout = initial.firstByteTimeout.map(Self.formatTimeout) ?? ""
+                    totalTimeout = initial.totalTimeout.map(Self.formatTimeout) ?? ""
                     isEnabled = initial.isEnabled
                 }
         }

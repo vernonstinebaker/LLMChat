@@ -70,7 +70,7 @@ struct MCPServersSettingsView: View {
                 }
                 confirmDeleteID = nil
             }
-            Button("Cancel", role: .cancel) { confirmDeleteID = nil }
+            Button("Cancel") { confirmDeleteID = nil }
         }
         .searchable(
             text: $toolSearchText,

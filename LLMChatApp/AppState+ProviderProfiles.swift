@@ -54,13 +54,18 @@ extension AppState {
         let url = URL(string: profile.resolvedBaseURL) ??
             URL(string: "http://127.0.0.1:5801")! // swiftlint:disable:this force_unwrapping
         let apiKey = providerAPIKey(for: profile)
+        let configuration = profile.sessionConfiguration
         switch profile.type {
         case .openAICompatible:
-            return OpenAICompatibleProvider(baseURL: url, authToken: apiKey.isEmpty ? nil : apiKey)
+            return OpenAICompatibleProvider(
+                baseURL: url,
+                authToken: apiKey.isEmpty ? nil : apiKey,
+                sessionConfiguration: configuration
+            )
         case .anthropic:
-            return AnthropicProvider(apiKey: apiKey, baseURL: url)
+            return AnthropicProvider(apiKey: apiKey, baseURL: url, sessionConfiguration: configuration)
         case .gemini:
-            return GeminiProvider(apiKey: apiKey, baseURL: url)
+            return GeminiProvider(apiKey: apiKey, baseURL: url, sessionConfiguration: configuration)
         }
     }
 

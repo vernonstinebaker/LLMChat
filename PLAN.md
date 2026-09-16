@@ -85,6 +85,7 @@ Liquid Glass design system).
 | 56 | Restore bounded scrolling for expanded MCP tools | done | `HEAD` (phase 56) |
 | 57 | Expose iOS provider management and normalize sheet surfaces | done | `HEAD` (phase 57) |
 | 58 | Anchor single-message delete confirmation to its message | done | `HEAD` (phase 58) |
+| 63 | Honest timeouts and error surfacing | done | `HEAD` (phase 63) |
 | 65 | Trim blank lines from model output in transcript bubbles | done | `HEAD` (phase 65) |
 
 ## Global execution rules
@@ -1246,6 +1247,43 @@ the local Xcode runner hung during its long-press automation.
 - Use the iOS 27 `confirmationDialog(item:)` form, with the bubble owning its short-lived pending
   message state. The existing tool-call safety copy and delete behavior are unchanged.
 - Add a UI regression covering long-press, Delete, Cancel, and message retention.
+
+## Phase 63: Honest Timeouts and Error Surfacing (LLMChat)
+
+**Status: done.** Repo: LLMChat. Makes the failure legible instead of looking like a dead
+server.
+
+- [x] Split the single 30 s `timeoutIntervalForRequest` into a first-byte timeout and a
+      total-duration timeout. `OpenAICompatibleProvider.makeSessionConfiguration(
+      firstByteTimeout:totalTimeout:)` now defaults to **180 s first byte / 1800 s total**;
+      a local 27B model legitimately needs minutes for the first token, so 30 s was never
+      workable. The existing `sessionConfiguration:` injection seam is unchanged.
+- [x] *(remaining)* Expose those two values as per-provider-profile settings. `ProviderProfile`
+      carries optional `firstByteTimeout`/`totalTimeout`; nil keeps the provider's defaults and
+      legacy JSON without the keys decodes as nil. `ProviderSessionConfiguration.make` in
+      LLMChatKit is the single factory and `AppState.makeProvider(for:)` passes its result to all
+      three providers. The provider form gained a **Timeouts** row
+      (`provider.form.firstByteTimeout`, `provider.form.totalTimeout`) with the defaults as
+      placeholders, and the factory lifts a total budget at or below the first-byte budget.
+- [x] Follow-on from phase 65: iOS 27 confirmation dialogs do not render `role: .cancel`
+      buttons, so the remaining three (MCP servers, Providers, Prompt Library) lost the role too.
+- [x] Map `URLError.timedOut` to a distinct provider error instead of letting it surface as a
+      generic network/connection failure. New `ProviderError.timedOut` case:
+      "The server timed out before responding — the model may still be loading or prefilling".
+      Applied on both the streaming path and `fetchModels()` via
+      `OpenAICompatibleProvider.mapTransportError`.
+- [ ] *(remaining)* Surface llmserverplus's `x_queue_wait_ms` and backpressure headers when
+      present, so the UI can say "server busy, queued Ns" instead of a bare timeout.
+- [x] Keep `send(provider:)` and `send(runtime:)` both working; no behavior change to streaming.
+
+Tests: new `LLMChatTests/Unit/OpenAICompatibleProviderTimeoutTests.swift` — 5 tests covering the
+default first-byte/total split, injectable overrides, `URLError.timedOut` mapping on both
+`stream` and `fetchModels`, the error text naming a timeout and explicitly *not* saying
+"cannot connect", and an unchanged successful stream. Driven through `MockURLProtocol`.
+
+Validation: `xcodegen generate`; macOS scheme **339 unit + 25 integration tests, 0 failures**;
+`swiftlint --strict` 0 violations; `swiftformat --lint LLMChatKit/Sources LLMChatApp` clean.
+Not yet run: iOS simulator suite and Periphery (see below).
 
 ## Phase 65: Trim Blank Lines from Model Output in Transcript Bubbles (LLMChat)
 

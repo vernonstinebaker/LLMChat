@@ -79,4 +79,57 @@ final class ProviderProfileTests: XCTestCase {
         XCTAssertEqual(profiles.count, 1)
         XCTAssertEqual(profiles[0].type, .openAICompatible)
     }
+
+    // MARK: - Timeouts
+
+    func testLegacyProfileJSONDecodesWithoutTimeouts() throws {
+        let legacy = """
+        {"id":"3F2A4E1C-0000-4000-8000-000000000000","name":"Relay",\
+        "type":"openAICompatible","apiKey":"","isEnabled":true}
+        """
+
+        let profile = try JSONDecoder().decode(ProviderProfile.self, from: Data(legacy.utf8))
+
+        XCTAssertNil(profile.firstByteTimeout)
+        XCTAssertNil(profile.totalTimeout)
+    }
+
+    func testTimeoutRoundTrip() throws {
+        var profile = ProviderProfile(name: "Slow Local", type: .openAICompatible)
+        profile.firstByteTimeout = 45
+        profile.totalTimeout = 600
+
+        let data = try JSONEncoder().encode(profile)
+        let decoded = try JSONDecoder().decode(ProviderProfile.self, from: data)
+
+        XCTAssertEqual(decoded.firstByteTimeout, 45)
+        XCTAssertEqual(decoded.totalTimeout, 600)
+    }
+
+    func testSessionConfigurationIsNilWithoutOverrides() {
+        let profile = ProviderProfile(name: "Defaults", type: .openAICompatible)
+        XCTAssertNil(profile.sessionConfiguration)
+    }
+
+    func testSessionConfigurationAppliesOverrides() throws {
+        var profile = ProviderProfile(name: "Slow Local", type: .openAICompatible)
+        profile.firstByteTimeout = 45
+        profile.totalTimeout = 600
+
+        let config = try XCTUnwrap(profile.sessionConfiguration)
+
+        XCTAssertEqual(config.timeoutIntervalForRequest, 45)
+        XCTAssertEqual(config.timeoutIntervalForResource, 600)
+    }
+
+    func testSessionConfigurationKeepsTotalAboveFirstByte() throws {
+        var profile = ProviderProfile(name: "Slow Local", type: .openAICompatible)
+        profile.firstByteTimeout = 600
+        profile.totalTimeout = 120
+
+        let config = try XCTUnwrap(profile.sessionConfiguration)
+
+        XCTAssertEqual(config.timeoutIntervalForRequest, 600)
+        XCTAssertGreaterThan(config.timeoutIntervalForResource, 600)
+    }
 }

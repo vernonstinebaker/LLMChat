@@ -1,4 +1,5 @@
 import Foundation
+import LLMChatKit
 
 // MARK: - Provider Profile
 
@@ -41,6 +42,8 @@ struct ProviderProfile: Codable, Identifiable, Equatable, Sendable {
     var baseURL: String?
     var apiKey: String
     var isEnabled: Bool
+    var firstByteTimeout: TimeInterval?
+    var totalTimeout: TimeInterval?
 
     init(
         id: UUID = UUID(),
@@ -48,7 +51,9 @@ struct ProviderProfile: Codable, Identifiable, Equatable, Sendable {
         type: ProviderProfileType,
         baseURL: String? = nil,
         apiKey: String = "",
-        isEnabled: Bool = true
+        isEnabled: Bool = true,
+        firstByteTimeout: TimeInterval? = nil,
+        totalTimeout: TimeInterval? = nil
     ) {
         self.id = id
         self.name = name
@@ -56,12 +61,23 @@ struct ProviderProfile: Codable, Identifiable, Equatable, Sendable {
         self.baseURL = baseURL
         self.apiKey = apiKey
         self.isEnabled = isEnabled
+        self.firstByteTimeout = firstByteTimeout
+        self.totalTimeout = totalTimeout
     }
 
     func withIsEnabled(_ value: Bool) -> ProviderProfile {
         var copy = self
         copy.isEnabled = value
         return copy
+    }
+
+    /// nil when neither timeout is set, so the provider keeps its own defaults.
+    var sessionConfiguration: URLSessionConfiguration? {
+        guard firstByteTimeout != nil || totalTimeout != nil else { return nil }
+        return ProviderSessionConfiguration.make(
+            firstByteTimeout: firstByteTimeout,
+            totalTimeout: totalTimeout
+        )
     }
 
     /// Profile base URL, falling back to the type's default endpoint.

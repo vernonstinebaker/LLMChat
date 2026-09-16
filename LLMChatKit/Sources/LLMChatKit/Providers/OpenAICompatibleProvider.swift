@@ -26,13 +26,32 @@ public final class OpenAICompatibleProvider: ChatProvider, @unchecked Sendable {
         self.baseURL = baseURL
         self.authToken = authToken
 
-        let config = sessionConfiguration ?? {
-            let c = URLSessionConfiguration.default
-            c.timeoutIntervalForRequest = 30
-            c.timeoutIntervalForResource = 300
-            return c
-        }()
+        let config = sessionConfiguration ?? Self.makeSessionConfiguration()
         session = URLSession(configuration: config)
+    }
+
+    /// Session defaults for a local or remote OpenAI-compatible server.
+    ///
+    /// `firstByteTimeout` bounds the wait for *any* bytes, which for a local
+    /// model includes queueing, model load, and prefill. A 30 s first-byte
+    /// budget is never workable for a 27B-class local model, so the default is
+    /// minutes. `totalTimeout` bounds the whole response and must stay larger.
+    public static func makeSessionConfiguration(
+        firstByteTimeout: TimeInterval? = nil,
+        totalTimeout: TimeInterval? = nil
+    ) -> URLSessionConfiguration {
+        ProviderSessionConfiguration.make(
+            firstByteTimeout: firstByteTimeout,
+            totalTimeout: totalTimeout
+        )
+    }
+
+    /// Distinguishes a slow server from an unreachable one.
+    static func mapTransportError(_ error: Error) -> Error {
+        guard let urlError = error as? URLError, urlError.code == .timedOut else {
+            return error
+        }
+        return ProviderError.timedOut
     }
 
     // MARK: - ChatProvider
@@ -43,7 +62,12 @@ public final class OpenAICompatibleProvider: ChatProvider, @unchecked Sendable {
         if let authToken, !authToken.isEmpty {
             urlRequest.setValue("Bearer \(authToken)", forHTTPHeaderField: "Authorization")
         }
-        let (data, response) = try await session.data(for: urlRequest)
+        let (data, response): (Data, URLResponse)
+        do {
+            (data, response) = try await session.data(for: urlRequest)
+        } catch {
+            throw Self.mapTransportError(error)
+        }
         guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
             throw ProviderError.httpError(
                 statusCode: (response as? HTTPURLResponse)?.statusCode ?? -1,
@@ -137,7 +161,7 @@ public final class OpenAICompatibleProvider: ChatProvider, @unchecked Sendable {
                     }
                     continuation.finish()
                 } catch {
-                    continuation.finish(throwing: error)
+                    continuation.finish(throwing: Self.mapTransportError(error))
                 }
             }
             continuation.onTermination = { @Sendable _ in
@@ -274,6 +298,9 @@ private struct ToolCallAccumulator {
 public enum ProviderError: LocalizedError, Sendable {
     case invalidURL
     case noConnection
+    /// The server accepted the connection but did not respond in time. This is
+    /// a latency problem (queueing, model load, or prefill), not reachability.
+    case timedOut
     case httpError(statusCode: Int, message: String)
     case encodingError(Error)
     case networkError(Error)
@@ -283,6 +310,7 @@ public enum ProviderError: LocalizedError, Sendable {
         switch self {
         case .invalidURL: "Invalid server URL"
         case .noConnection: "Cannot connect to server"
+        case .timedOut: "The server timed out before responding — the model may still be loading or prefilling"
         case let .httpError(code, msg): "HTTP \(code): \(msg)"
         case let .encodingError(err): "Encoding error: \(err.localizedDescription)"
         case let .networkError(err): "Network error: \(err.localizedDescription)"

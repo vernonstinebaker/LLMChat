@@ -274,6 +274,17 @@ final class ChatViewUITests: XCTestCase {
 
         XCTAssertTrue(app.textFields["provider.form.name"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["provider.form.save"].waitForExistence(timeout: 5))
+
+        let firstByte = app.textFields["provider.form.firstByteTimeout"]
+        let total = app.textFields["provider.form.totalTimeout"]
+        XCTAssertTrue(firstByte.waitForExistence(timeout: 5))
+        XCTAssertTrue(total.waitForExistence(timeout: 5))
+        firstByte.tap()
+        firstByte.typeText("45")
+        total.tap()
+        total.typeText("600")
+        XCTAssertEqual(firstByte.value as? String, "45")
+        XCTAssertEqual(total.value as? String, "600")
     }
 
     func testSettingsSheetDismisses() async throws {
