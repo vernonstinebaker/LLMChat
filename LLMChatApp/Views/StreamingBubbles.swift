@@ -7,7 +7,7 @@ struct StreamingBubble: View {
     let content: String
 
     var body: some View {
-        Text(content)
+        Text(content.trimmingBlankLines)
             .font(.subheadline)
             .textSelection(.enabled)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -57,7 +57,7 @@ struct LiveStructuredBubble: View {
                     }
                 }
                 if !content.isEmpty {
-                    CodeBlockView(content: content)
+                    CodeBlockView(content: content.trimmingBlankLines)
                         .font(.subheadline)
                         .foregroundStyle(.primary)
                         .padding(.horizontal, 14)
@@ -87,7 +87,7 @@ struct LiveThinkingBubble: View {
             }
             .foregroundStyle(.secondary)
 
-            Text(content)
+            Text(content.trimmingBlankLines)
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .textSelection(.enabled)
@@ -152,13 +152,16 @@ struct FinalMessageBubble: View {
     @State private var messageToDelete: ChatMessage?
 
     private var assistantDisplay: (reasoning: String?, response: String) {
+        let response = message.content.trimmingBlankLines
         if let reasoning = message.reasoningContent {
-            return (reasoning.isEmpty ? nil : reasoning, message.content)
+            let trimmed = reasoning.trimmingBlankLines
+            return (trimmed.isEmpty ? nil : trimmed, response)
         }
         let extracted = ThinkingContentExtractor.extract(from: message.content)
+        let thinking = extracted.thinking.trimmingBlankLines
         return (
-            extracted.hasThinking && !extracted.thinking.isEmpty ? extracted.thinking : nil,
-            extracted.hasThinking ? extracted.mainContent : message.content
+            extracted.hasThinking && !thinking.isEmpty ? thinking : nil,
+            extracted.hasThinking ? extracted.mainContent.trimmingBlankLines : response
         )
     }
 
@@ -225,11 +228,11 @@ struct FinalMessageBubble: View {
         .contextMenu {
             if message.role == "assistant" {
                 Button {
-                    copyToClipboard(message.content)
+                    copyToClipboard(assistantDisplay.response)
                 } label: {
                     Label("Copy Response", systemImage: "doc.on.doc")
                 }
-                if let reasoning = message.reasoningContent, !reasoning.isEmpty {
+                if let reasoning = assistantDisplay.reasoning, !reasoning.isEmpty {
                     Button {
                         copyToClipboard(reasoning)
                     } label: {
@@ -275,7 +278,7 @@ struct FinalMessageBubble: View {
             Button("Delete", role: .destructive) {
                 onDelete?()
             }
-            Button("Cancel", role: .cancel) {}
+            Button("Cancel") {}
         } message: { message in
             if message.toolCalls != nil {
                 Text("Its tool results will be removed too.")

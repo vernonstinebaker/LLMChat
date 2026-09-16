@@ -85,6 +85,7 @@ Liquid Glass design system).
 | 56 | Restore bounded scrolling for expanded MCP tools | done | `HEAD` (phase 56) |
 | 57 | Expose iOS provider management and normalize sheet surfaces | done | `HEAD` (phase 57) |
 | 58 | Anchor single-message delete confirmation to its message | done | `HEAD` (phase 58) |
+| 65 | Trim blank lines from model output in transcript bubbles | done | `HEAD` (phase 65) |
 
 ## Global execution rules
 
@@ -1245,6 +1246,32 @@ the local Xcode runner hung during its long-press automation.
 - Use the iOS 27 `confirmationDialog(item:)` form, with the bubble owning its short-lived pending
   message state. The existing tool-call safety copy and delete behavior are unchanged.
 - Add a UI regression covering long-press, Delete, Cancel, and message retention.
+
+## Phase 65: Trim Blank Lines from Model Output in Transcript Bubbles (LLMChat)
+
+**Status: done.** Repo: LLMChat. macOS-first report, fix applies to both platforms.
+
+- [x] Reproduce and measure: assistant message `Z_PK 93` is stored as `"\n\nYeah, that's a fair
+      take…"` (`0A0A` prefix). The bubble rendered both newlines, putting ~42 px above the first
+      glyph where 10 pt of padding was intended.
+- [x] Add `String.trimmingBlankLines` (`LLMChatApp/Models/String+BlankLines.swift`) — drops
+      whitespace-only lines from both ends, preserves interior blank lines and first-line
+      indentation, handles CRLF as a single grapheme.
+- [x] Apply it wherever assistant text is rendered: `FinalMessageBubble.assistantDisplay`
+      (response + reasoning), `StreamingBubble`, `LiveThinkingBubble`, `LiveStructuredBubble`.
+- [x] Keep copy in sync with display: the response bubble's `CopyButton` and the "Copy
+      Response"/"Copy Reasoning" context-menu items use the same trimmed values.
+- [x] Deliberately not trimming at persistence/streaming time: existing stored messages keep
+      their leading newlines, so the display layer is the only place that fixes them all.
+- [x] Fix a pre-existing iOS 27 failure found while running the gates
+      (`testMessageDeleteConfirmationCanBeCancelled`): `confirmationDialog(_:item:)` no longer
+      renders a `role: .cancel` button — it is absent from the accessibility tree, so the dialog
+      offered only "Delete". Dropped the role
+      (`LLMChatApp/Views/StreamingBubbles.swift:281`); verified the Cancel button renders again
+      and the test passes.
+
+Tests: `LLMChatTests/Unit/String+BlankLinesTests.swift` — leading/trailing blank lines, interior
+blank lines preserved, indentation preserved, empty and whitespace-only input, CRLF.
 
 ## Backlog (not phased — promote when justified)
 
