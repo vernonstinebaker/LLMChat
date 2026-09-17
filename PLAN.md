@@ -85,9 +85,13 @@ Liquid Glass design system).
 | 56 | Restore bounded scrolling for expanded MCP tools | done | `HEAD` (phase 56) |
 | 57 | Expose iOS provider management and normalize sheet surfaces | done | `HEAD` (phase 57) |
 | 58 | Anchor single-message delete confirmation to its message | done | `HEAD` (phase 58) |
-| 63 | Honest timeouts and error surfacing | done | `HEAD` (phase 63) |
-| 64 | Absolute outbound context ceiling | done | `HEAD` (phase 64) |
-| 65 | Trim blank lines from model output in transcript bubbles | done | `HEAD` (phase 65) |
+| 59 | Attribute the oversized-prompt client (llmserverplus) | not started | owned by llmserverplus |
+| 60 | Cancel generation on client disconnect (llmserverplus) | done | `39dd4f4` (llmserverplus) |
+| 61 | Bound prefill work and queue wait (llmserverplus) | not started | owned by llmserverplus |
+| 62 | Refuse model loads that would force swap (llmserverplus) | not started | owned by llmserverplus |
+| 63 | Honest timeouts and error surfacing (LLMChat) | done | `724fde9` |
+| 64 | Absolute outbound context ceiling (LLMChat) | done | `7e8b830` |
+| 65 | Trim blank lines from model output in transcript bubbles | done | `cb93986` |
 
 ## Global execution rules
 
@@ -1249,6 +1253,166 @@ the local Xcode runner hung during its long-press automation.
   message state. The existing tool-call safety copy and delete behavior are unchanged.
 - Add a UI regression covering long-press, Delete, Cancel, and message retention.
 
+## Incident: LLMChat "cannot connect" timeouts against local llmserverplus (2026-09-16)
+
+**Status: diagnosed, not fixed.** This is the root-cause record for phases 59–64. Read it before
+starting any of them.
+
+### Symptom
+
+LLMChat reports a timeout / "Cannot connect to server" when talking to the local llmserverplus
+profile (`http://127.0.0.1:5801`, model `mlx-community/Qwen3.8-27B-4bit`), even though the
+v0.8.0 release benchmarks showed *improved* TTFT (4,739 ms) and TPS for that exact model.
+
+### Root cause
+
+Not an inference regression. It is a **client timeout that is far shorter than the server's
+real first-byte latency, amplified by orphaned generations that never release their slot**.
+
+1. **Client timeout.** `OpenAICompatibleProvider` builds its `URLSession` with
+   `timeoutIntervalForRequest = 30` and `timeoutIntervalForResource = 300`
+   (`LLMChatKit/Sources/LLMChatKit/Providers/OpenAICompatibleProvider.swift:31-32`). 30 s with
+   no bytes is a hard abort, and it is not distinguished from a connection refusal — the stream
+   fails with `URLError.timedOut`, which the UI surfaces as a connection failure. Response
+   headers do not reach the client until the request is dequeued, so a queued request looks
+   exactly like "cannot connect".
+2. **Server first-byte latency is minutes, not seconds.** `~/.llmserverplus/request-log.jsonl`
+   (timestamps are completion times), all `mlx-community/Qwen3.8-27B-4bit`:
+
+   | completed | prompt tok | duration | queue wait |
+   |---|---:|---:|---:|
+   | 09-15 19:04 | 147,465 | 28.0 min | 0 |
+   | 09-15 22:xx | 146,727 | 25.6 min | 0 |
+   | 09-16 12:22 | 63,765 | 49.8 min | **26.3 min** |
+   | 09-16 12:22 | 63,746 | 44.8 min | **33.0 min** |
+   | 09-16 14:12 | 146,893 | 28.3 min | 0 |
+
+   During the same window the box had 45–47 GB of swap in use (of 48 GB) and `llmserverplus` at
+   **76 GB RSS on a 64 GB machine**, running at 0.04–0.9 tok/s. A *13-token* request took
+   25 minutes.
+3. **Orphaned generations pin the slots.** A request abandoned client-side keeps generating.
+   Measured directly: a request killed after 40 s was logged `statusCode 200` **25 minutes
+   later**. `OpenAIHandler.streamDefault` (`Sources/ServerCore/OpenAIHandler.swift:180-203`)
+   polls `isChannelActive` and calls `group.cancelAll()`, but `makeStream` is awaited *before*
+   the task group is created (`:175`), so the group owns only the drain task, not the generation
+   producer — cancellation never reaches it. The non-streaming path
+   (`handleChatCompletionWithHeaders`) has no channel check at all. Every client timeout
+   therefore leaves an orphan holding one of `--max-concurrent-slots 3` for 20–30 min; three
+   orphans is total saturation, which is where the 26–33 min queue waits come from.
+4. **Config permits the saturation.** `--max-concurrent-slots 3` × ~16 GB per 27B-4bit model,
+   plus `maxCachedModels: 2`, against `--wired-limit 32768` (32 GB) on 64 GB RAM. Nothing
+   refuses a load that will push the box into swap.
+
+### Why the benchmarks did not catch it
+
+The v0.8.0 matrix ran on an **isolated** server on port 5802 with **one warm model** and
+**short prompts**, TTFT 4,739 ms. It never exercised a 63k–147k-token prefill, nor multi-slot
+memory pressure. The pre-v0.8.0 build shows the same 25–28 min figures for 147k prompts
+(09-15 19:04 and 22:xx rows), so this is pre-existing behaviour, not a v0.8.0 regression.
+
+### Confirmed non-causes
+
+- **Image attachments are not the source of the giant prompts.** The 670 KB base64 PNG stored
+  in LLMChat's history tokenizes to **1,268 prompt tokens** and completes in 12.6 s.
+- **LLMChat's stored conversations are not oversized.** Largest is 9,220 chars
+  (`~/Library/Application Support/LLMChat/LLMChat.store`); LLMChat's real requests today were
+  9.3k–9.8k prompt tokens and took 1.9–4.9 min at 3–6 tok/s.
+- **The 63k–147k-token sender is still unidentified** — see phase 59. Leading candidates are a
+  client with no effective timeout (opencode is configured with a local `llmserverplus`
+  provider at `http://localhost:5801/v1`; the server is `--expose` on `0.0.0.0`) or LLMChat
+  with all 291 MCP tools enabled (38,657 tokens of schema alone).
+
+### Current state
+
+The wedged server was restarted at 16:36; a 81-token prompt now returns in 6.7 s and a
+1,268-token image prompt in 12.6 s, `active_slots: 0`. The defect is latent, not fixed.
+### Cross-repo note
+
+Phases 59–62 are **LLMServerPlus** work, not LLMChat work. Do not implement them
+from this checkout. They are recorded as next-up items in
+`../llmserverplus/PLAN.md` (see "NEXT UP — Phase 48" and the queued server-side
+items beneath it) and must be planned as their own phases there before any
+implementation.
+
+**LLMChat work is phases 63–64.** Everything in this plan that changes
+LLMServerPlus behaviour is a cross-repo dependency, not a task to execute here.
+
+The two fixes that contain the user-visible symptom on their own are 63 (honest
+timeouts and error surfacing) and 64 (absolute outbound context ceiling); 60–62
+remove the server-side amplifier but belong to the other repository.
+
+## Phase 59: Attribute the Oversized-Prompt Client (llmserverplus)
+
+**Status: not started.** Repo: `../llmserverplus`. Diagnostic only — no behavior change.
+
+- [ ] Add client identity and request shape to every request-log entry: peer address,
+      `User-Agent`, request body bytes, `stream` flag, model, prompt tokens, queue wait.
+      The log currently records none of these, which is why attribution is impossible.
+- [ ] Backfill-test: replay a saved probe through the logger and assert the new fields round-trip.
+- [ ] Add a bounded `GET /log` query (or reuse pagination from Phase 41) so oversized requests
+      can be listed without tailing a 1.3 MB JSONL by hand.
+- [ ] Deploy, then inspect 24 h of traffic and record the actual sender in this section.
+- [ ] Update this incident record with the answer before starting phase 60.
+
+Tests: unit test that a logged entry carries peer address, body bytes, and stream flag; a
+paging test for the log query.
+
+## Phase 60: Cancel Generation on Client Disconnect (llmserverplus)
+
+**Status: done (2026-09-16).** Repo: `../llmserverplus`. Landed there as its own
+**Phase 50** (`39dd4f4`), which is the authoritative record for that repo. This is the
+amplifier — fix it first.
+
+- [x] Make the generation producer observe consumer cancellation. `makeStream` and
+      `streamNormalizedEvents` are awaited **inside** the task-group child, so
+      `group.cancelAll()` reaches the producer; `makeStream` swallows `CancellationError`
+      instead of writing an error to a dead channel. The inference layer already calls
+      `Task.checkCancellation` (`Sources/Inference/MLXGenerationBackend.swift:416,614`).
+- [x] Add a channel-liveness check to the **non-streaming** path:
+      `handleChatCompletionWithHeaders` takes optional `context`/`eventLoop` and races
+      `completeChat` against a 500 ms channel-liveness poll.
+- [x] Log an explicit `cancelled` outcome: `StreamUsage.cancelled`, a 499 status, and
+      `finishReason: "cancelled"`, so orphans are visible in the request log instead of
+      silently completing minutes later. Previously a cancelled non-streaming request was
+      logged **500** and a cancelled stream was logged **200**.
+
+Tests: integration test that opens a stream against a slow model, closes the socket, and asserts
+the slot is released and the log records a cancellation within a bounded time; equivalent test
+for the non-streaming path.
+
+## Phase 61: Bound Prefill Work and Queue Wait (llmserverplus)
+
+**Status: not started.** Repo: `../llmserverplus`.
+
+- [ ] Flush SSE response headers (and keep-alive comments) **before** slot acquisition, so a
+      queued request never looks like a dead connection to a client with a first-byte timeout.
+      Today headers are written before `makeStream`, yet they still did not arrive for 300 s
+      under saturation — verify why (event-loop starvation vs. queueing) as part of this phase.
+- [ ] Add a configurable `maxPromptTokens`; reject over-budget prompts with a clear 400 instead
+      of prefilling for 28 minutes.
+- [ ] Add a configurable `maxQueueWaitMs`; when a request cannot be served inside it, respond
+      `503` with `Retry-After` (the `BackpressureHeaders` type already carries
+      `retryAfterSeconds`) rather than holding the connection.
+- [ ] Document both settings in `API.md` and the release notes.
+
+Tests: reject-over-budget test; queue-timeout test using a saturated scheduler; a header-before-
+queue test asserting bytes arrive before generation starts.
+
+## Phase 62: Refuse Model Loads That Would Force Swap (llmserverplus)
+
+**Status: not started.** Repo: `../llmserverplus`.
+
+- [ ] Derive an effective residency budget from installed RAM and `localWiredLimitMB`, and
+      refuse (or LRU-evict for) a load that would exceed it instead of paging. Three
+      concurrent 27B-4bit models at ~16 GB each cannot fit the current 32 GB wired limit.
+- [ ] Consider lowering the shipped defaults (`--max-concurrent-slots 3`, `maxCachedModels: 2`)
+      for 27B-class models, or making slot width weight-aware.
+- [ ] Expose the residency budget through `/diagnostics/memory`, which today only reports
+      physical RAM and explicitly disclaims process memory.
+
+Tests: unit test for the budget arithmetic across RAM/limit/model-size combinations; integration
+test that a second oversized load is refused or evicted rather than accepted.
+
 ## Phase 63: Honest Timeouts and Error Surfacing (LLMChat)
 
 **Status: done.** Repo: LLMChat. Makes the failure legible instead of looking like a dead
@@ -1349,6 +1513,95 @@ send the uncompacted transcript (replacing
 `testSummarizerFailureFallsBackToUncompactedRequest`, which asserted the old
 behavior).
 
+## Phase 65: Trim Blank Lines from Model Output in Transcript Bubbles (LLMChat)
+
+**Status: done.** Repo: LLMChat. macOS-first report, fix applies to both platforms.
+
+- [x] Reproduce and measure: assistant message `Z_PK 93` is stored as `"\n\nYeah, that's a fair
+      take…"` (`0A0A` prefix). The bubble rendered both newlines, putting ~42 px above the first
+      glyph where 10 pt of padding was intended.
+- [x] Add `String.trimmingBlankLines` (`LLMChatApp/Models/String+BlankLines.swift`) — drops
+      whitespace-only lines from both ends, preserves interior blank lines and first-line
+      indentation, handles CRLF as a single grapheme.
+- [x] Apply it wherever assistant text is rendered: `FinalMessageBubble.assistantDisplay`
+      (response + reasoning), `StreamingBubble`, `LiveThinkingBubble`, `LiveStructuredBubble`.
+- [x] Keep copy in sync with display: the response bubble's `CopyButton` and the "Copy
+      Response"/"Copy Reasoning" context-menu items use the same trimmed values.
+- [x] Deliberately not trimming at persistence/streaming time: existing stored messages keep
+      their leading newlines, so the display layer is the only place that fixes them all.
+- [x] Fix a pre-existing iOS 27 failure found while running the gates
+      (`testMessageDeleteConfirmationCanBeCancelled`): `confirmationDialog(_:item:)` no longer
+      renders a `role: .cancel` button — it is absent from the accessibility tree, so the dialog
+      offered only "Delete". Dropped the role
+      (`LLMChatApp/Views/StreamingBubbles.swift:281`); verified the Cancel button renders again
+      and the test passes.
+
+Tests: `LLMChatTests/Unit/String+BlankLinesTests.swift` — leading/trailing blank lines, interior
+blank lines preserved, indentation preserved, empty and whitespace-only input, CRLF.
+
+## Phase 65: Trim Blank Lines from Model Output in Transcript Bubbles (LLMChat)
+
+**Status: done.** Repo: LLMChat. macOS-first report, fix applies to both platforms.
+
+- [x] Reproduce and measure: assistant message `Z_PK 93` is stored as `"\n\nYeah, that's a fair
+      take…"` (`0A0A` prefix). The bubble rendered both newlines, putting ~42 px above the first
+      glyph where 10 pt of padding was intended.
+- [x] Add `String.trimmingBlankLines` (`LLMChatApp/Models/String+BlankLines.swift`) — drops
+      whitespace-only lines from both ends, preserves interior blank lines and first-line
+      indentation, handles CRLF as a single grapheme.
+- [x] Apply it wherever assistant text is rendered: `FinalMessageBubble.assistantDisplay`
+      (response + reasoning), `StreamingBubble`, `LiveThinkingBubble`, `LiveStructuredBubble`.
+- [x] Keep copy in sync with display: the response bubble's `CopyButton` and the "Copy
+      Response"/"Copy Reasoning" context-menu items use the same trimmed values.
+- [x] Deliberately not trimming at persistence/streaming time: existing stored messages keep
+      their leading newlines, so the display layer is the only place that fixes them all.
+- [x] Fix a pre-existing iOS 27 failure found while running the gates
+      (`testMessageDeleteConfirmationCanBeCancelled`): `confirmationDialog(_:item:)` no longer
+      renders a `role: .cancel` button — it is absent from the accessibility tree, so the dialog
+      offered only "Delete". Dropped the role
+      (`LLMChatApp/Views/StreamingBubbles.swift:281`); verified the Cancel button renders again
+      and the test passes.
+
+Tests: `LLMChatTests/Unit/String+BlankLinesTests.swift` — leading/trailing blank lines, interior
+blank lines preserved, indentation preserved, empty and whitespace-only input, CRLF.
+
+## Phase 64: Absolute Outbound Context Ceiling (LLMChat)
+
+**Status: done.** Repo: LLMChat.
+
+- [x] Add an absolute ceiling independent of the window fraction:
+      `CompactionBudget.tokenBudget(window:)` in LLMChatKit caps the budget at
+      **32,000** (`CompactionBudget.absoluteCeiling`), and
+      `AppState.makeChatRuntime` now uses it instead of `window ?? 128_000`.
+      `ContextWindowResolver` still returns 131,072 for `qwen`, so compaction
+      previously would not fire until ~111k tokens.
+- [x] Stop swallowing summarizer failures. `CompactingChatRuntime` used `try?`
+      and then sent the **uncompacted** transcript — the exact case compaction
+      exists to prevent. It now propagates the failure (and throws
+      `CompactionSkipError.emptySummary` for an empty summary), so the send is
+      refused instead of dispatched.
+- [x] Bound the retained tail: `CompactionPlanner.split` keeps growing the
+      summary head until `used - head <= budget`, so a successful compaction can
+      no longer leave a ~59k-token prompt.
+- [x] Surface it in the UI: `ContextUsageBadge` turns red with a warning icon
+      once the prompt reaches the send ceiling, and its help text names the
+      ceiling and says older turns are folded into a summary.
+- [x] Close a verification gap: `LLMChatMacUITests` was defined but absent from
+      the `LLMChat-Mac` scheme, so macOS UI tests never ran. Added to the scheme.
+- [x] `SidebarSelectionUITests` clicks rows with `XCUIElement.click()` plus an
+      `isHittable` assertion instead of coordinate taps: coordinate taps are
+      dropped on hosts that cannot post CG mouse events (proven — a coordinate
+      tap on the Compose button did nothing while `click()` created a row), and
+      `isHittable` still hit-tests the row centre, so an overlay that swallowed
+      clicks is still caught.
+
+Tests: `LLMChatTests/Unit/CompactionBudgetTests.swift` (ceiling, smaller window,
+unknown window), a planner test that the retained tail stays within the budget,
+and runtime tests that a failed summarizer and an empty summary both refuse to
+send the uncompacted transcript (replacing
+`testSummarizerFailureFallsBackToUncompactedRequest`, which asserted the old
+behavior).
+
 ## Backlog (not phased — promote when justified)
 
 - **Usage & Cost (replacement for removed Insights):** restore a dedicated view only after it can
@@ -1379,6 +1632,21 @@ behavior).
   per-conversation project context, local read-only workspace tools, guarded mutating tools,
   audit coverage gaps (`fe7dc50`..`fb7ee26`). Detailed checklist preserved in git history
   (PLAN.md @ `fb7ee26`).
+
+## Conventions that keep this plan honest
+
+- **Cross-repo phases are pointers.** Phases whose work lives in `../llmserverplus`
+  (currently 59, 61, 62) are recorded *there* as authoritative; LLMChat's entries carry
+  only status and the llmserverplus commit. Do not edit llmserverplus from an LLMChat
+  session, and do not duplicate its checklists here.
+- **Never leave this file dirty.** The ledger is only useful if it is committed with the
+  phase it describes. A working copy that diverges from `HEAD` (two different phase
+  lists) is a broken plan — reconcile before starting anything else.
+- **macOS UI tests need a host that can post events.** `LLMChatMacUITests` runs in the
+  `LLMChat-Mac` scheme. Hosts that cannot post CG mouse events silently drop coordinate
+  taps (a symptom: every assertion reports the initially selected row). Prefer
+  `XCUIElement.click()` with an `isHittable` assertion; it exercises the same selection
+  path and still catches an overlay that swallows clicks.
 
 ## Full validation commands for every phase commit
 
