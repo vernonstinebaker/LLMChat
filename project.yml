@@ -30,7 +30,7 @@ targets:
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         GENERATE_INFOPLIST_FILE: "NO"
         CURRENT_PROJECT_VERSION: "1"
-        MARKETING_VERSION: "0.1.0"
+        MARKETING_VERSION: "0.1.1"
         CODE_SIGN_STYLE: Automatic
         SUPPORTED_PLATFORMS: "iphoneos iphonesimulator macosx"
         MACOSX_DEPLOYMENT_TARGET: "27.0"
