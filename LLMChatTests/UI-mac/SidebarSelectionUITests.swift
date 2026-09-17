@@ -30,10 +30,12 @@ final class SidebarSelectionUITests: XCTestCase {
         XCTAssertEqual(titles.count, 3, "expected three seeded rows, got \(titles)")
 
         // Click each row top-to-bottom; that row must report itself selected
-        // on the first click. Coordinate taps synthesize real mouse clicks,
-        // whereas element taps may resolve to an AXPress no-op on plain text.
+        // on the first click. `isHittable` hit-tests the row's centre, so an
+        // overlay that swallowed clicks fails here just as a coordinate tap
+        // would — without depending on the host's ability to post CG events.
         for (index, _) in rows.enumerated() {
-            rows[index].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            XCTAssertTrue(rows[index].isHittable, "row \(index) is not hittable")
+            rows[index].click()
             // Re-resolve: row elements are re-created by SwiftUI on state change.
             rows = rowElements()
             let selectedRow = rows.first { $0.value as? String == "selected" }
@@ -47,14 +49,14 @@ final class SidebarSelectionUITests: XCTestCase {
 
         // Re-click the middle row and then the first row to prove selection
         // is stable and not lagging one interaction behind.
-        rows[1].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        rows[1].click()
         rows = rowElements()
         XCTAssertEqual(
             rows.first { $0.value as? String == "selected" }?.label,
             titles[1],
             "re-click on middle row lagged"
         )
-        rows[0].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        rows[0].click()
         rows = rowElements()
         XCTAssertEqual(
             rows.first { $0.value as? String == "selected" }?.label,

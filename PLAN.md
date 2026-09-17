@@ -1335,6 +1335,12 @@ blank lines preserved, indentation preserved, empty and whitespace-only input, C
       ceiling and says older turns are folded into a summary.
 - [x] Close a verification gap: `LLMChatMacUITests` was defined but absent from
       the `LLMChat-Mac` scheme, so macOS UI tests never ran. Added to the scheme.
+- [x] `SidebarSelectionUITests` clicks rows with `XCUIElement.click()` plus an
+      `isHittable` assertion instead of coordinate taps: coordinate taps are
+      dropped on hosts that cannot post CG mouse events (proven — a coordinate
+      tap on the Compose button did nothing while `click()` created a row), and
+      `isHittable` still hit-tests the row centre, so an overlay that swallowed
+      clicks is still caught.
 
 Tests: `LLMChatTests/Unit/CompactionBudgetTests.swift` (ceiling, smaller window,
 unknown window), a planner test that the retained tail stays within the budget,
