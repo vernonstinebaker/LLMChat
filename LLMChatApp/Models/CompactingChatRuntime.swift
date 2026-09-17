@@ -48,20 +48,24 @@ final class CompactingChatRuntime: ChatRuntime, @unchecked Sendable {
                                 tokenBudget: settings.tokenBudget
                             )
                         {
-                            let summary = try? await summarizer(plan.summarySource)
-                            if let summary, !summary.isEmpty {
-                                var messages: [ChatMessage] = []
-                                for message in request.messages where message.role == "system" {
-                                    messages.append(message)
-                                }
-                                messages.append(ChatMessage(
-                                    role: "user",
-                                    content: "[Earlier conversation summary]\n\(summary)"
-                                ))
-                                messages.append(contentsOf: plan.retained)
-                                effectiveRequest = request
-                                effectiveRequest.messages = messages
+                            // Compaction exists to keep the outbound prompt survivable.
+                            // When it cannot run, refuse rather than dispatch the full
+                            // transcript — the exact case it was meant to prevent.
+                            let summary = try await summarizer(plan.summarySource)
+                            guard !summary.isEmpty else {
+                                throw CompactionSkipError.emptySummary
                             }
+                            var messages: [ChatMessage] = []
+                            for message in request.messages where message.role == "system" {
+                                messages.append(message)
+                            }
+                            messages.append(ChatMessage(
+                                role: "user",
+                                content: "[Earlier conversation summary]\n\(summary)"
+                            ))
+                            messages.append(contentsOf: plan.retained)
+                            effectiveRequest = request
+                            effectiveRequest.messages = messages
                         }
                     }
                     for try await event in base.stream(effectiveRequest) {
@@ -79,6 +83,13 @@ final class CompactingChatRuntime: ChatRuntime, @unchecked Sendable {
     }
 }
 
-enum CompactionSkipError: Error {
+enum CompactionSkipError: Error, LocalizedError {
     case emptySummary
+
+    var errorDescription: String? {
+        switch self {
+        case .emptySummary:
+            "Compaction produced an empty summary, so the full conversation was not sent."
+        }
+    }
 }

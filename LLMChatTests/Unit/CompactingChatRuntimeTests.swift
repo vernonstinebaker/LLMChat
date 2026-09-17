@@ -71,7 +71,7 @@ final class CompactingChatRuntimeTests: XCTestCase {
         XCTAssertFalse(captured.messages.contains { $0.content.contains("question 0 ") })
     }
 
-    func testSummarizerFailureFallsBackToUncompactedRequest() async throws {
+    func testSummarizerFailureRefusesToSendUncompactedTranscript() async {
         let recorder = RequestRecorder()
         let base = RecordingChatRuntime(onStream: recorder.record)
         struct Boom: Error {}
@@ -81,10 +81,35 @@ final class CompactingChatRuntimeTests: XCTestCase {
             settingsProvider: { CompactionSettings(enabled: true, threshold: 0.1, tokenBudget: 1000) }
         )
 
-        _ = try await collect(from: runtime, request: makeRequest())
+        do {
+            _ = try await collect(from: runtime, request: makeRequest())
+            XCTFail("expected the runtime to refuse an uncompacted oversized request")
+        } catch {
+            XCTAssertNil(
+                recorder.lastRequest,
+                "a failed summarizer must not send the uncompacted transcript"
+            )
+        }
+    }
 
-        let captured = try XCTUnwrap(recorder.lastRequest)
-        XCTAssertEqual(captured.messages.count, makeMessages().count)
+    func testEmptySummaryRefusesToSendUncompactedTranscript() async {
+        let recorder = RequestRecorder()
+        let base = RecordingChatRuntime(onStream: recorder.record)
+        let runtime = CompactingChatRuntime(
+            base: base,
+            summarizer: { _ in "" },
+            settingsProvider: { CompactionSettings(enabled: true, threshold: 0.1, tokenBudget: 1000) }
+        )
+
+        do {
+            _ = try await collect(from: runtime, request: makeRequest())
+            XCTFail("expected the runtime to refuse an uncompacted oversized request")
+        } catch {
+            XCTAssertNil(
+                recorder.lastRequest,
+                "an empty summary must not send the uncompacted transcript"
+            )
+        }
     }
 
     private final class RequestRecorder: @unchecked Sendable {

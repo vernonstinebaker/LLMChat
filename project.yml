@@ -178,4 +178,5 @@ schemes:
       targets:
         - name: LLMChatMacUnitTests
         - name: LLMChatMacIntegrationTests
+        - name: LLMChatMacUITests
       gatherCoverageData: true

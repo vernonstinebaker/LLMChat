@@ -62,7 +62,9 @@ public enum CompactionPlanner {
         }
 
         // Pick the largest candidate whose head stays under (1 - margin) of
-        // the used tokens, guaranteeing the tail keeps recent context.
+        // the used tokens, guaranteeing the tail keeps recent context — and
+        // keep growing the head until the retained tail fits the budget, so a
+        // successful compaction cannot still leave an oversized prompt.
         let target = Int(Double(used) * 0.6)
         var best: Int?
         var headTokens = 0
@@ -73,7 +75,7 @@ public enum CompactionPlanner {
                 cursor += 1
             }
             best = candidate
-            if headTokens >= target {
+            if headTokens >= target, used - headTokens <= budget {
                 break
             }
         }

@@ -86,6 +86,7 @@ Liquid Glass design system).
 | 57 | Expose iOS provider management and normalize sheet surfaces | done | `HEAD` (phase 57) |
 | 58 | Anchor single-message delete confirmation to its message | done | `HEAD` (phase 58) |
 | 63 | Honest timeouts and error surfacing | done | `HEAD` (phase 63) |
+| 64 | Absolute outbound context ceiling | done | `HEAD` (phase 64) |
 | 65 | Trim blank lines from model output in transcript bubbles | done | `HEAD` (phase 65) |
 
 ## Global execution rules
@@ -1310,6 +1311,37 @@ Not yet run: iOS simulator suite and Periphery (see below).
 
 Tests: `LLMChatTests/Unit/String+BlankLinesTests.swift` — leading/trailing blank lines, interior
 blank lines preserved, indentation preserved, empty and whitespace-only input, CRLF.
+
+## Phase 64: Absolute Outbound Context Ceiling (LLMChat)
+
+**Status: done.** Repo: LLMChat.
+
+- [x] Add an absolute ceiling independent of the window fraction:
+      `CompactionBudget.tokenBudget(window:)` in LLMChatKit caps the budget at
+      **32,000** (`CompactionBudget.absoluteCeiling`), and
+      `AppState.makeChatRuntime` now uses it instead of `window ?? 128_000`.
+      `ContextWindowResolver` still returns 131,072 for `qwen`, so compaction
+      previously would not fire until ~111k tokens.
+- [x] Stop swallowing summarizer failures. `CompactingChatRuntime` used `try?`
+      and then sent the **uncompacted** transcript — the exact case compaction
+      exists to prevent. It now propagates the failure (and throws
+      `CompactionSkipError.emptySummary` for an empty summary), so the send is
+      refused instead of dispatched.
+- [x] Bound the retained tail: `CompactionPlanner.split` keeps growing the
+      summary head until `used - head <= budget`, so a successful compaction can
+      no longer leave a ~59k-token prompt.
+- [x] Surface it in the UI: `ContextUsageBadge` turns red with a warning icon
+      once the prompt reaches the send ceiling, and its help text names the
+      ceiling and says older turns are folded into a summary.
+- [x] Close a verification gap: `LLMChatMacUITests` was defined but absent from
+      the `LLMChat-Mac` scheme, so macOS UI tests never ran. Added to the scheme.
+
+Tests: `LLMChatTests/Unit/CompactionBudgetTests.swift` (ceiling, smaller window,
+unknown window), a planner test that the retained tail stays within the budget,
+and runtime tests that a failed summarizer and an empty summary both refuse to
+send the uncompacted transcript (replacing
+`testSummarizerFailureFallsBackToUncompactedRequest`, which asserted the old
+behavior).
 
 ## Backlog (not phased — promote when justified)
 

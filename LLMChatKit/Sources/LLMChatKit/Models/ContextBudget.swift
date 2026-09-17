@@ -1,5 +1,22 @@
 import Foundation
 
+// MARK: - Compaction Budget
+
+/// The largest prompt LLMChat will send, independent of what a model advertises.
+///
+/// Model families report windows of 131k and up, but a local 27B cannot prefill
+/// anywhere near that before the request becomes fatal — compaction that waits
+/// for a fraction of an advertised window fires far too late.
+public enum CompactionBudget {
+    public static let absoluteCeiling = 32000
+    public static let unknownWindowFallback = 128_000
+
+    public static func tokenBudget(window: Int?) -> Int {
+        let resolved = window ?? unknownWindowFallback
+        return min(max(resolved, 1), absoluteCeiling)
+    }
+}
+
 // MARK: - Token Estimator
 
 /// Calibrated character-based token estimation. A pure heuristic — accurate

@@ -24,6 +24,32 @@ final class CompactionPlannerTests: XCTestCase {
         ChatMessage(role: "tool", content: "result", toolCallId: "c-\(name)", toolName: name)
     }
 
+    func testRetainedTailStaysWithinTheBudget() {
+        var messages: [ChatMessage] = [user("setup"), assistant("ok")]
+        for index in 0 ..< 40 {
+            messages.append(user("question \(index) " + String(repeating: "x", count: 400)))
+            messages.append(assistant("answer \(index)"))
+        }
+
+        let budget = 1000
+        let plan = CompactionPlanner.split(
+            messages: messages,
+            systemPrompt: "",
+            threshold: 0.5,
+            tokenBudget: budget
+        )
+
+        guard let plan else { return XCTFail("expected a plan") }
+        let retainedTokens = TokenEstimator.estimate(
+            plan.retained.map(\.content) + plan.retained.compactMap(\.reasoningContent)
+        )
+        XCTAssertLessThanOrEqual(
+            retainedTokens,
+            budget,
+            "retained tail of \(retainedTokens) tokens exceeds the \(budget)-token budget"
+        )
+    }
+
     func testBelowThresholdReturnsNil() {
         let messages = [user("hi"), assistant("hello")]
         let plan = CompactionPlanner.split(
@@ -38,7 +64,7 @@ final class CompactionPlannerTests: XCTestCase {
     func testAboveThresholdSplitsAtPairSafeBoundary() {
         var messages: [ChatMessage] = [user("setup"), assistant("ok")]
         for index in 0 ..< 40 {
-            messages.append(user("question \(index) \(String(repeating: "x", count: 400))"))
+            messages.append(user("question \(index) " + String(repeating: "x", count: 400)))
             messages.append(assistant("answer \(index)"))
         }
 

@@ -111,7 +111,7 @@ extension AppState {
                         let value = UserDefaults.standard.double(forKey: "llmchat_compaction_threshold")
                         return value > 0 ? value : 0.8
                     }(),
-                    tokenBudget: window ?? 128_000
+                    tokenBudget: CompactionBudget.tokenBudget(window: window)
                 )
             }
         )
