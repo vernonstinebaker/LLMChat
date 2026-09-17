@@ -61,10 +61,37 @@ swiftformat --lint LLMChatKit/Sources LLMChatApp
 xcodebuild test -project LLMChat.xcodeproj -scheme LLMChat \
   -destination 'platform=iOS Simulator,name=iPhone 17 Pro Max'
 
-# macOS tests (unit + integration)
+# macOS tests (unit + integration + UI)
 xcodebuild test -project LLMChat.xcodeproj -scheme LLMChat-Mac \
   -destination 'platform=macOS'
 ```
+
+## Releasing
+
+Version and build number live in `project.yml` (`MARKETING_VERSION`, `CURRENT_PROJECT_VERSION`);
+regenerate the project after changing them. macOS ships unsigned by design
+(`CODE_SIGNING_ALLOWED[sdk=macosx*]: NO`), so each installed copy is ad-hoc re-signed.
+
+```bash
+# 1. Bump MARKETING_VERSION / CURRENT_PROJECT_VERSION in project.yml, then:
+xcodegen generate
+
+# 2. macOS release build
+xcodebuild -project LLMChat.xcodeproj -scheme LLMChat-Mac -configuration Release \
+  -derivedDataPath /tmp/rel-mac build
+
+# 3. Install on each Mac (examples: this machine, then a MacBook Air)
+rsync -a --delete /tmp/rel-mac/Build/Products/Release/LLMChat.app/ /Applications/LLMChat.app/
+rsync -a --delete /tmp/rel-mac/Build/Products/Release/LLMChat.app/ \
+  a MacBook Air.example.com:/Applications/LLMChat.app/
+
+# 4. Ad-hoc re-sign and verify on each machine (the build ships without a bundle seal)
+codesign --force --deep -s - /Applications/LLMChat.app && codesign -v /Applications/LLMChat.app
+```
+
+iOS has no distribution pipeline yet: a device build needs a provisioning profile for
+`plus.agility.llmchat` (see PLAN.md), so verify the iOS Release configuration with
+`-destination 'platform=iOS Simulator,name=iPhone 17 Pro Max'` until one exists.
 
 ## Roadmap
 
