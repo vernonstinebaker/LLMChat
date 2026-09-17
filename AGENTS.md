@@ -114,6 +114,22 @@ If the named simulator does not exist on the machine, pick an available iPhone s
 `xcrun simctl list devices available` and note the substitution. Run focused tests first,
 then the full gates, before each phase commit.
 
+## Deploying a release
+
+The full procedure (version bump, macOS install + ad-hoc re-sign, iOS device build/install) is in
+`README.md` → **Releasing**. Follow it there; this section only records the traps that cost time:
+
+- **The version is in `LLMChatApp/Resources/Info.plist`**, not in `project.yml`. Bumping only
+  `MARKETING_VERSION` ships the previous version, because `GENERATE_INFOPLIST_FILE` is `NO`.
+- **macOS needs an ad-hoc re-sign after install** (`codesign --force --deep -s -`); the Release
+  build has no bundle seal.
+- **iOS device builds need the paired device id**, never `generic/platform=iOS`, and the
+  personal-team override `CODE_SIGN_STYLE=Automatic DEVELOPMENT_TEAM=""`. There is no
+  Xcode account on this machine, so `-allowProvisioningUpdates` always fails; and the working
+  profile is Xcode managed, so `CODE_SIGN_STYLE=Manual` fails too.
+- **Battery on the device**: bump `CFBundleVersion`, or the install will not replace the build
+  already on the phone.
+
 ## Regenerating the Xcode project
 ```bash
 xcodegen generate --spec project.yml

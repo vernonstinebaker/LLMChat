@@ -68,30 +68,81 @@ xcodebuild test -project LLMChat.xcodeproj -scheme LLMChat-Mac \
 
 ## Releasing
 
-Version and build number live in `project.yml` (`MARKETING_VERSION`, `CURRENT_PROJECT_VERSION`);
-regenerate the project after changing them. macOS ships unsigned by design
-(`CODE_SIGNING_ALLOWED[sdk=macosx*]: NO`), so each installed copy is ad-hoc re-signed.
+### 1. Bump the version
+
+The version lives in **`LLMChatApp/Resources/Info.plist`** — `CFBundleShortVersionString`
+(marketing) and `CFBundleVersion` (build). It is *not* derived from `project.yml`: the target
+sets `GENERATE_INFOPLIST_FILE: NO` with a static `Info.plist`, so editing only
+`MARKETING_VERSION`/`CURRENT_PROJECT_VERSION` in `project.yml` ships the old number. Update both
+files, keep them in sync, then regenerate:
 
 ```bash
-# 1. Bump MARKETING_VERSION / CURRENT_PROJECT_VERSION in project.yml, then:
 xcodegen generate
+```
 
-# 2. macOS release build
+The build number must increase for a device install to replace the previous build
+(0.1.0/1 → 0.1.1/2).
+
+### 2. macOS
+
+Released unsigned by design (`CODE_SIGNING_ALLOWED[sdk=macosx*]: NO`), so each installed copy is
+ad-hoc re-signed — without it `codesign -v` fails with "code has no resources but signature
+indicates they must be present".
+
+```bash
 xcodebuild -project LLMChat.xcodeproj -scheme LLMChat-Mac -configuration Release \
   -derivedDataPath /tmp/rel-mac build
 
-# 3. Install on each Mac (examples: this machine, then a MacBook Air)
+# install on each Mac (this machine, then a MacBook Air)
 rsync -a --delete /tmp/rel-mac/Build/Products/Release/LLMChat.app/ /Applications/LLMChat.app/
 rsync -a --delete /tmp/rel-mac/Build/Products/Release/LLMChat.app/ \
   a MacBook Air.example.com:/Applications/LLMChat.app/
 
-# 4. Ad-hoc re-sign and verify on each machine (the build ships without a bundle seal)
+# on each Mac: seal and verify
 codesign --force --deep -s - /Applications/LLMChat.app && codesign -v /Applications/LLMChat.app
 ```
 
-iOS has no distribution pipeline yet: a device build needs a provisioning profile for
-`plus.agility.llmchat` (see PLAN.md), so verify the iOS Release configuration with
-`-destination 'platform=iOS Simulator,name=iPhone 17 Pro Max'` until one exists.
+### 3. iOS device
+
+The device is **`an iPhone`** (iPhone 17 Pro Max, UDID `00008150-00047C620A00401C`), paired to
+this Mac. Confirm it before building:
+
+```bash
+xcrun devicectl list devices        # must show the device as "available (paired)"
+```
+
+Signing traps, in the order you will hit them:
+
+- **Do not use `-destination 'generic/platform=iOS'`.** With no Apple Account signed into Xcode
+  it fails with `No profiles for 'plus.agility.llmchat' were found`. Always build against the
+  specific paired device.
+- **`-allowProvisioningUpdates` cannot help** — it fails with `No Account for Team "5UA94R9MZH"`
+  because this machine has no Xcode account (nothing under a `Xcode-Token` keychain entry).
+- **What works is the personal-team wildcard profile**: team `KM3W5N4WXF`, `XC Wildcard`,
+  UUID `eefe37f3-128c-4e90-85b4-b269d03d9a2e` (expires 2027-08-11, includes this iPhone).
+  Pass the team override on the command line and leave signing *automatic* — the profile is
+  Xcode managed, so `CODE_SIGN_STYLE=Manual` fails with "is Xcode managed, but signing settings
+  require a manually managed profile".
+
+```bash
+# make sure the wildcard profile is in the standard location
+cp ~/Library/Developer/Xcode/UserData/Provisioning\ Profiles/eefe37f3-128c-4e90-85b4-b269d03d9a2e.mobileprovision \
+   ~/Library/MobileDevice/Provisioning\ Profiles/
+
+xcodebuild -project LLMChat.xcodeproj -scheme LLMChat -configuration Release \
+  -destination "platform=iOS,id=00008150-00047C620A00401C" \
+  -derivedDataPath /tmp/rel-ios \
+  CODE_SIGN_STYLE=Automatic DEVELOPMENT_TEAM="" build
+
+xcrun devicectl device install app --device 00008150-00047C620A00401C \
+  /tmp/rel-ios/Build/Products/Release-iphoneos/LLMChat.app
+
+xcrun devicectl device info apps --device 00008150-00047C620A00401C | grep -i llmchat
+# → LLMChat  plus.agility.llmchat  <version>  <build>
+```
+
+If the wildcard profile is ever missing or expired, the recovery is to sign in to
+Xcode → Settings → Accounts on this machine and let Xcode recreate it.
 
 ## Roadmap
 
