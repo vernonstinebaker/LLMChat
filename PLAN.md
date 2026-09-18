@@ -85,10 +85,6 @@ Liquid Glass design system).
 | 56 | Restore bounded scrolling for expanded MCP tools | done | `HEAD` (phase 56) |
 | 57 | Expose iOS provider management and normalize sheet surfaces | done | `HEAD` (phase 57) |
 | 58 | Anchor single-message delete confirmation to its message | done | `HEAD` (phase 58) |
-| 59 | Attribute the oversized-prompt client (llmserverplus) | not started | owned by llmserverplus |
-| 60 | Cancel generation on client disconnect (llmserverplus) | done | `39dd4f4` (llmserverplus) |
-| 61 | Bound prefill work and queue wait (llmserverplus) | not started | owned by llmserverplus |
-| 62 | Refuse model loads that would force swap (llmserverplus) | not started | owned by llmserverplus |
 | 63 | Honest timeouts and error surfacing (LLMChat) | done | `724fde9` |
 | 64 | Absolute outbound context ceiling (LLMChat) | done | `7e8b830` |
 | 65 | Trim blank lines from model output in transcript bubbles | done | `cb93986` |
@@ -113,7 +109,7 @@ Liquid Glass design system).
 - Do not replace `LLMChatKit` with any sibling's architecture, or regress Anthropic/Gemini/OpenAI-compatible support.
 - Do not replace external MCP support with only local tools; do not switch persistence away from SwiftData.
 - No prompt-parsed tool calling as primary orchestration while structured tool calling works.
-- No server-side features in the client (LLMChat is a client; servers live in llmserverplus).
+- No server-side features in the client (LLMChat is a client; inference and serving are out of scope).
 - iOS must remain clean and fully functional even where a phase is macOS-first.
 
 ## Current state (audited 2026-08-28 — do not re-plan what exists)
@@ -219,7 +215,7 @@ Codex (`~/.codex/skills/`); OpenCode already discovers them via `~/.agents/skill
 
 ## Phase 10: Hygiene — Remove Legacy MCPClientProvider, Periphery Clean, README Refresh
 
-**Borrow source:** internal debt list (llmserverplus "no dead code" rule).
+**Borrow source:** internal debt list ("no dead code" rule).
 
 ### Goal
 - [x] Delete the duplicated provider-level agent loop; make periphery clean; make README truthful.
@@ -1253,15 +1249,15 @@ the local Xcode runner hung during its long-press automation.
   message state. The existing tool-call safety copy and delete behavior are unchanged.
 - Add a UI regression covering long-press, Delete, Cancel, and message retention.
 
-## Incident: LLMChat "cannot connect" timeouts against local llmserverplus (2026-09-16)
+## Incident: LLMChat "cannot connect" timeouts against a local OpenAI-compatible server (2026-09-16)
 
-**Status: diagnosed, not fixed.** This is the root-cause record for phases 59–64. Read it before
-starting any of them.
+**Status: diagnosed, not fixed.** This is the root-cause record for phases 63–64. Read it before
+starting either of them.
 
 ### Symptom
 
-LLMChat reports a timeout / "Cannot connect to server" when talking to the local llmserverplus
-profile (`http://127.0.0.1:5801`, model `mlx-community/Qwen3.8-27B-4bit`), even though the
+LLMChat reports a timeout / "Cannot connect to server" when talking to a local
+OpenAI-compatible server profile (`http://127.0.0.1:5801`, model `mlx-community/Qwen3.8-27B-4bit`), even though the
 v0.8.0 release benchmarks showed *improved* TTFT (4,739 ms) and TPS for that exact model.
 
 ### Root cause
@@ -1276,8 +1272,8 @@ real first-byte latency, amplified by orphaned generations that never release th
    fails with `URLError.timedOut`, which the UI surfaces as a connection failure. Response
    headers do not reach the client until the request is dequeued, so a queued request looks
    exactly like "cannot connect".
-2. **Server first-byte latency is minutes, not seconds.** `~/.llmserverplus/request-log.jsonl`
-   (timestamps are completion times), all `mlx-community/Qwen3.8-27B-4bit`:
+2. **Server first-byte latency is minutes, not seconds.** The local server's request log
+   (`request-log.jsonl`, timestamps are completion times), all `mlx-community/Qwen3.8-27B-4bit`:
 
    | completed | prompt tok | duration | queue wait |
    |---|---:|---:|---:|
@@ -1287,7 +1283,7 @@ real first-byte latency, amplified by orphaned generations that never release th
    | 09-16 12:22 | 63,746 | 44.8 min | **33.0 min** |
    | 09-16 14:12 | 146,893 | 28.3 min | 0 |
 
-   During the same window the box had 45–47 GB of swap in use (of 48 GB) and `llmserverplus` at
+   During the same window the box had 45–47 GB of swap in use (of 48 GB) and the server process at
    **76 GB RSS on a 64 GB machine**, running at 0.04–0.9 tok/s. A *13-token* request took
    25 minutes.
 3. **Orphaned generations pin the slots.** A request abandoned client-side keeps generating.
@@ -1317,101 +1313,23 @@ memory pressure. The pre-v0.8.0 build shows the same 25–28 min figures for 147
 - **LLMChat's stored conversations are not oversized.** Largest is 9,220 chars
   (`~/Library/Application Support/LLMChat/LLMChat.store`); LLMChat's real requests today were
   9.3k–9.8k prompt tokens and took 1.9–4.9 min at 3–6 tok/s.
-- **The 63k–147k-token sender is still unidentified** — see phase 59. Leading candidates are a
-  client with no effective timeout (opencode is configured with a local `llmserverplus`
-  provider at `http://localhost:5801/v1`; the server is `--expose` on `0.0.0.0`) or LLMChat
-  with all 291 MCP tools enabled (38,657 tokens of schema alone).
+- **The 63k–147k-token sender is still unidentified** — the server's request log carried no
+  client identity at the time. Leading candidates are a client with no effective timeout
+  (opencode is configured with a local OpenAI-compatible provider at
+  `http://localhost:5801/v1`; the server is `--expose` on `0.0.0.0`) or LLMChat with all 291
+  MCP tools enabled (38,657 tokens of schema alone).
 
 ### Current state
 
 The wedged server was restarted at 16:36; a 81-token prompt now returns in 6.7 s and a
 1,268-token image prompt in 12.6 s, `active_slots: 0`. The defect is latent, not fixed.
-### Cross-repo note
 
-Phases 59–62 are **LLMServerPlus** work, not LLMChat work. Do not implement them
-from this checkout. They are recorded as next-up items in
-`../llmserverplus/PLAN.md` (see "NEXT UP — Phase 48" and the queued server-side
-items beneath it) and must be planned as their own phases there before any
-implementation.
+### Scope note
 
-**LLMChat work is phases 63–64.** Everything in this plan that changes
-LLMServerPlus behaviour is a cross-repo dependency, not a task to execute here.
-
-The two fixes that contain the user-visible symptom on their own are 63 (honest
-timeouts and error surfacing) and 64 (absolute outbound context ceiling); 60–62
-remove the server-side amplifier but belong to the other repository.
-
-## Phase 59: Attribute the Oversized-Prompt Client (llmserverplus)
-
-**Status: not started.** Repo: `../llmserverplus`. Diagnostic only — no behavior change.
-
-- [ ] Add client identity and request shape to every request-log entry: peer address,
-      `User-Agent`, request body bytes, `stream` flag, model, prompt tokens, queue wait.
-      The log currently records none of these, which is why attribution is impossible.
-- [ ] Backfill-test: replay a saved probe through the logger and assert the new fields round-trip.
-- [ ] Add a bounded `GET /log` query (or reuse pagination from Phase 41) so oversized requests
-      can be listed without tailing a 1.3 MB JSONL by hand.
-- [ ] Deploy, then inspect 24 h of traffic and record the actual sender in this section.
-- [ ] Update this incident record with the answer before starting phase 60.
-
-Tests: unit test that a logged entry carries peer address, body bytes, and stream flag; a
-paging test for the log query.
-
-## Phase 60: Cancel Generation on Client Disconnect (llmserverplus)
-
-**Status: done (2026-09-16).** Repo: `../llmserverplus`. Landed there as its own
-**Phase 50** (`39dd4f4`), which is the authoritative record for that repo. This is the
-amplifier — fix it first.
-
-- [x] Make the generation producer observe consumer cancellation. `makeStream` and
-      `streamNormalizedEvents` are awaited **inside** the task-group child, so
-      `group.cancelAll()` reaches the producer; `makeStream` swallows `CancellationError`
-      instead of writing an error to a dead channel. The inference layer already calls
-      `Task.checkCancellation` (`Sources/Inference/MLXGenerationBackend.swift:416,614`).
-- [x] Add a channel-liveness check to the **non-streaming** path:
-      `handleChatCompletionWithHeaders` takes optional `context`/`eventLoop` and races
-      `completeChat` against a 500 ms channel-liveness poll.
-- [x] Log an explicit `cancelled` outcome: `StreamUsage.cancelled`, a 499 status, and
-      `finishReason: "cancelled"`, so orphans are visible in the request log instead of
-      silently completing minutes later. Previously a cancelled non-streaming request was
-      logged **500** and a cancelled stream was logged **200**.
-
-Tests: integration test that opens a stream against a slow model, closes the socket, and asserts
-the slot is released and the log records a cancellation within a bounded time; equivalent test
-for the non-streaming path.
-
-## Phase 61: Bound Prefill Work and Queue Wait (llmserverplus)
-
-**Status: not started.** Repo: `../llmserverplus`.
-
-- [ ] Flush SSE response headers (and keep-alive comments) **before** slot acquisition, so a
-      queued request never looks like a dead connection to a client with a first-byte timeout.
-      Today headers are written before `makeStream`, yet they still did not arrive for 300 s
-      under saturation — verify why (event-loop starvation vs. queueing) as part of this phase.
-- [ ] Add a configurable `maxPromptTokens`; reject over-budget prompts with a clear 400 instead
-      of prefilling for 28 minutes.
-- [ ] Add a configurable `maxQueueWaitMs`; when a request cannot be served inside it, respond
-      `503` with `Retry-After` (the `BackpressureHeaders` type already carries
-      `retryAfterSeconds`) rather than holding the connection.
-- [ ] Document both settings in `API.md` and the release notes.
-
-Tests: reject-over-budget test; queue-timeout test using a saturated scheduler; a header-before-
-queue test asserting bytes arrive before generation starts.
-
-## Phase 62: Refuse Model Loads That Would Force Swap (llmserverplus)
-
-**Status: not started.** Repo: `../llmserverplus`.
-
-- [ ] Derive an effective residency budget from installed RAM and `localWiredLimitMB`, and
-      refuse (or LRU-evict for) a load that would exceed it instead of paging. Three
-      concurrent 27B-4bit models at ~16 GB each cannot fit the current 32 GB wired limit.
-- [ ] Consider lowering the shipped defaults (`--max-concurrent-slots 3`, `maxCachedModels: 2`)
-      for 27B-class models, or making slot width weight-aware.
-- [ ] Expose the residency budget through `/diagnostics/memory`, which today only reports
-      physical RAM and explicitly disclaims process memory.
-
-Tests: unit test for the budget arithmetic across RAM/limit/model-size combinations; integration
-test that a second oversized load is refused or evicted rather than accepted.
+Server-side amplifiers — cancellation on disconnect, prompt and queue admission bounds, and a
+model-residency budget — are not this repository's work and are not tracked here. This plan owns
+only the client side: phases 63 (honest timeouts and error surfacing) and 64 (absolute outbound
+context ceiling), which contain the user-visible symptom on their own.
 
 ## Phase 63: Honest Timeouts and Error Surfacing (LLMChat)
 
@@ -1437,7 +1355,7 @@ server.
       "The server timed out before responding — the model may still be loading or prefilling".
       Applied on both the streaming path and `fetchModels()` via
       `OpenAICompatibleProvider.mapTransportError`.
-- [ ] *(remaining)* Surface llmserverplus's `x_queue_wait_ms` and backpressure headers when
+- [ ] *(remaining)* Surface a server's `x_queue_wait_ms` and backpressure headers when
       present, so the UI can say "server busy, queued Ns" instead of a bare timeout.
 - [x] Keep `send(provider:)` and `send(runtime:)` both working; no behavior change to streaming.
 
@@ -1635,10 +1553,10 @@ behavior).
 
 ## Conventions that keep this plan honest
 
-- **Cross-repo phases are pointers.** Phases whose work lives in `../llmserverplus`
-  (currently 59, 61, 62) are recorded *there* as authoritative; LLMChat's entries carry
-  only status and the llmserverplus commit. Do not edit llmserverplus from an LLMChat
-  session, and do not duplicate its checklists here.
+- **One plan per repository.** Every phase here must be implementable inside this
+  repository. Never record work whose implementation lives in another codebase — not as a
+  pointer, not as "owned by X", not with a status mirroring someone else's commit. Drop it;
+  the owning repository tracks its own plan.
 - **Never leave this file dirty.** The ledger is only useful if it is committed with the
   phase it describes. A working copy that diverges from `HEAD` (two different phase
   lists) is a broken plan — reconcile before starting anything else.

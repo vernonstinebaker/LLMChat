@@ -51,8 +51,6 @@ compose through these). See `AGENTS.md` for the full architecture rules.
 ## Development
 
 ```bash
-xcodegen generate          # after changing project.yml
-
 # Quality gates (see AGENTS.md for the full list)
 swiftlint --strict
 swiftformat --lint LLMChatKit/Sources LLMChatApp
@@ -71,14 +69,9 @@ xcodebuild test -project LLMChat.xcodeproj -scheme LLMChat-Mac \
 ### 1. Bump the version
 
 The version lives in **`LLMChatApp/Resources/Info.plist`** — `CFBundleShortVersionString`
-(marketing) and `CFBundleVersion` (build). It is *not* derived from `project.yml`: the target
-sets `GENERATE_INFOPLIST_FILE: NO` with a static `Info.plist`, so editing only
-`MARKETING_VERSION`/`CURRENT_PROJECT_VERSION` in `project.yml` ships the old number. Update both
-files, keep them in sync, then regenerate:
-
-```bash
-xcodegen generate
-```
+(marketing) and `CFBundleVersion` (build). The target sets `GENERATE_INFOPLIST_FILE: NO` with a
+static `Info.plist`, so editing only `MARKETING_VERSION`/`CURRENT_PROJECT_VERSION` ships the old
+number. Update the plist itself when releasing.
 
 The build number must increase for a device install to replace the previous build
 (0.1.0/1 → 0.1.1/2).
@@ -155,6 +148,5 @@ iOS 27 SDK adoption.
 ## Requirements
 
 - Xcode 27 / SDK 27 (iOS 27 + macOS 27 deployment targets)
-- XcodeGen (`xcodegen generate` builds the .xcodeproj from `project.yml`)
-- An llmserverplus instance (or any OpenAI-compatible endpoint) for OpenAI-compatible chats;
+- A local OpenAI-compatible endpoint (for example a locally served MLX model) for OpenAI-compatible chats;
   Anthropic / Gemini API keys for direct cloud providers

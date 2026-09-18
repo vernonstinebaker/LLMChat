@@ -1,0 +1,1223 @@
+{
+  "default-configuration": "Debug",
+  "configurations": [
+    "Debug",
+    "Release",
+  ],
+  "localizations": {
+    "development": "en",
+    "supported": [
+      "Base",
+    ],
+  },
+  "packages": [
+    {
+      "kind": "local",
+      "path": "LLMChatKit",
+    },
+  ],
+  "files": [
+    {
+      "kind": "group",
+      "path": "LLMChatTests/Helpers",
+      "children": [
+        {
+          "path": "MockLLMServer.swift",
+          "target-membership": [
+            "LLMChatUnitTests/compile-sources",
+            "LLMChatUITests/compile-sources",
+            "LLMChatIntegrationTests/compile-sources",
+            "LLMChatMacUnitTests/compile-sources",
+            "LLMChatMacIntegrationTests/compile-sources",
+          ],
+        }, {
+          "path": "MockURLProtocol.swift",
+          "target-membership": [
+            "LLMChatUnitTests/compile-sources",
+            "LLMChatUITests/compile-sources",
+            "LLMChatIntegrationTests/compile-sources",
+            "LLMChatMacUnitTests/compile-sources",
+            "LLMChatMacIntegrationTests/compile-sources",
+          ],
+        }, {
+          "path": "TestFixtures.swift",
+          "target-membership": [
+            "LLMChatUnitTests/compile-sources",
+            "LLMChatUITests/compile-sources",
+            "LLMChatIntegrationTests/compile-sources",
+            "LLMChatMacUnitTests/compile-sources",
+            "LLMChatMacIntegrationTests/compile-sources",
+          ],
+        },
+      ],
+    }, {
+      "kind": "group",
+      "path": "LLMChatTests/Integration",
+      "children": [
+        {
+          "path": "AgentRuntimeIntegrationTests.swift",
+          "target-membership": [
+            "LLMChatIntegrationTests/compile-sources",
+            "LLMChatMacIntegrationTests/compile-sources",
+          ],
+        }, {
+          "path": "ProviderIntegrationTests.swift",
+          "target-membership": [
+            "LLMChatIntegrationTests/compile-sources",
+            "LLMChatMacIntegrationTests/compile-sources",
+          ],
+        },
+      ],
+    }, {
+      "kind": "group",
+      "path": "LLMChatApp",
+      "children": [
+        {
+          "path": "AppState.swift",
+          "target-membership": [
+            "LLMChat/compile-sources",
+            "LLMChatUnitTests/compile-sources",
+            "LLMChatIntegrationTests/compile-sources",
+            "LLMChatMacUnitTests/compile-sources",
+            "LLMChatMacIntegrationTests/compile-sources",
+          ],
+        }, {
+          "path": "AppState+ContextWindow.swift",
+          "target-membership": [
+            "LLMChat/compile-sources",
+            "LLMChatUnitTests/compile-sources",
+            "LLMChatIntegrationTests/compile-sources",
+            "LLMChatMacUnitTests/compile-sources",
+            "LLMChatMacIntegrationTests/compile-sources",
+          ],
+        }, {
+          "path": "AppState+ConversationSort.swift",
+          "target-membership": [
+            "LLMChat/compile-sources",
+            "LLMChatUnitTests/compile-sources",
+            "LLMChatIntegrationTests/compile-sources",
+            "LLMChatMacUnitTests/compile-sources",
+            "LLMChatMacIntegrationTests/compile-sources",
+          ],
+        }, {
+          "path": "AppState+ExportImport.swift",
+          "target-membership": [
+            "LLMChat/compile-sources",
+            "LLMChatUnitTests/compile-sources",
+            "LLMChatIntegrationTests/compile-sources",
+            "LLMChatMacUnitTests/compile-sources",
+            "LLMChatMacIntegrationTests/compile-sources",
+          ],
+        }, {
+          "path": "AppState+MCP.swift",
+          "target-membership": [
+            "LLMChat/compile-sources",
+            "LLMChatUnitTests/compile-sources",
+            "LLMChatIntegrationTests/compile-sources",
+            "LLMChatMacUnitTests/compile-sources",
+            "LLMChatMacIntegrationTests/compile-sources",
+          ],
+        }, {
+          "path": "AppState+ModelCatalog.swift",
+          "target-membership": [
+            "LLMChat/compile-sources",
+            "LLMChatUnitTests/compile-sources",
+            "LLMChatIntegrationTests/compile-sources",
+            "LLMChatMacUnitTests/compile-sources",
+            "LLMChatMacIntegrationTests/compile-sources",
+          ],
+        }, {
+          "path": "AppState+ProviderProfiles.swift",
+          "target-membership": [
+            "LLMChat/compile-sources",
+            "LLMChatUnitTests/compile-sources",
+            "LLMChatIntegrationTests/compile-sources",
+            "LLMChatMacUnitTests/compile-sources",
+            "LLMChatMacIntegrationTests/compile-sources",
+          ],
+        },
+        { "path": "LLMChatApp.swift", "target-membership": [ "LLMChat/compile-sources" ] },
+        {
+          "kind": "group",
+          "path": "Models",
+          "children": [
+            {
+              "path": "ApprovingToolExecutor.swift",
+              "target-membership": [
+                "LLMChat/compile-sources",
+                "LLMChatUnitTests/compile-sources",
+                "LLMChatIntegrationTests/compile-sources",
+                "LLMChatMacUnitTests/compile-sources",
+                "LLMChatMacIntegrationTests/compile-sources",
+              ],
+            }, {
+              "path": "ChatParameters.swift",
+              "target-membership": [
+                "LLMChat/compile-sources",
+                "LLMChatUnitTests/compile-sources",
+                "LLMChatIntegrationTests/compile-sources",
+                "LLMChatMacUnitTests/compile-sources",
+                "LLMChatMacIntegrationTests/compile-sources",
+              ],
+            }, {
+              "path": "CodeBlockParser.swift",
+              "target-membership": [
+                "LLMChat/compile-sources",
+                "LLMChatUnitTests/compile-sources",
+                "LLMChatIntegrationTests/compile-sources",
+                "LLMChatMacUnitTests/compile-sources",
+                "LLMChatMacIntegrationTests/compile-sources",
+              ],
+            }, {
+              "path": "CompactingChatRuntime.swift",
+              "target-membership": [
+                "LLMChat/compile-sources",
+                "LLMChatUnitTests/compile-sources",
+                "LLMChatIntegrationTests/compile-sources",
+                "LLMChatMacUnitTests/compile-sources",
+                "LLMChatMacIntegrationTests/compile-sources",
+              ],
+            }, {
+              "path": "ConversationExport.swift",
+              "target-membership": [
+                "LLMChat/compile-sources",
+                "LLMChatUnitTests/compile-sources",
+                "LLMChatIntegrationTests/compile-sources",
+                "LLMChatMacUnitTests/compile-sources",
+                "LLMChatMacIntegrationTests/compile-sources",
+              ],
+            }, {
+              "path": "ConversationRecord.swift",
+              "target-membership": [
+                "LLMChat/compile-sources",
+                "LLMChatUnitTests/compile-sources",
+                "LLMChatIntegrationTests/compile-sources",
+                "LLMChatMacUnitTests/compile-sources",
+                "LLMChatMacIntegrationTests/compile-sources",
+              ],
+            }, {
+              "path": "ConversationSortOrder.swift",
+              "target-membership": [
+                "LLMChat/compile-sources",
+                "LLMChatUnitTests/compile-sources",
+                "LLMChatIntegrationTests/compile-sources",
+                "LLMChatMacUnitTests/compile-sources",
+                "LLMChatMacIntegrationTests/compile-sources",
+              ],
+            }, {
+              "path": "CredentialVault.swift",
+              "target-membership": [
+                "LLMChat/compile-sources",
+                "LLMChatUnitTests/compile-sources",
+                "LLMChatIntegrationTests/compile-sources",
+                "LLMChatMacUnitTests/compile-sources",
+                "LLMChatMacIntegrationTests/compile-sources",
+              ],
+            }, {
+              "path": "MCPServerConfig.swift",
+              "target-membership": [
+                "LLMChat/compile-sources",
+                "LLMChatUnitTests/compile-sources",
+                "LLMChatIntegrationTests/compile-sources",
+                "LLMChatMacUnitTests/compile-sources",
+                "LLMChatMacIntegrationTests/compile-sources",
+              ],
+            }, {
+              "path": "MCPServerExpansionState.swift",
+              "target-membership": [
+                "LLMChat/compile-sources",
+                "LLMChatUnitTests/compile-sources",
+                "LLMChatIntegrationTests/compile-sources",
+                "LLMChatMacUnitTests/compile-sources",
+                "LLMChatMacIntegrationTests/compile-sources",
+              ],
+            }, {
+              "path": "MCPToolGroupExpansionState.swift",
+              "target-membership": [
+                "LLMChat/compile-sources",
+                "LLMChatUnitTests/compile-sources",
+                "LLMChatIntegrationTests/compile-sources",
+                "LLMChatMacUnitTests/compile-sources",
+                "LLMChatMacIntegrationTests/compile-sources",
+              ],
+            }, {
+              "path": "MCPToolListLayout.swift",
+              "target-membership": [
+                "LLMChat/compile-sources",
+                "LLMChatUnitTests/compile-sources",
+                "LLMChatIntegrationTests/compile-sources",
+                "LLMChatMacUnitTests/compile-sources",
+                "LLMChatMacIntegrationTests/compile-sources",
+              ],
+            }, {
+              "path": "MessageRecord.swift",
+              "target-membership": [
+                "LLMChat/compile-sources",
+                "LLMChatUnitTests/compile-sources",
+                "LLMChatIntegrationTests/compile-sources",
+                "LLMChatMacUnitTests/compile-sources",
+                "LLMChatMacIntegrationTests/compile-sources",
+              ],
+            }, {
+              "path": "ModelPickerAggregator.swift",
+              "target-membership": [
+                "LLMChat/compile-sources",
+                "LLMChatUnitTests/compile-sources",
+                "LLMChatIntegrationTests/compile-sources",
+                "LLMChatMacUnitTests/compile-sources",
+                "LLMChatMacIntegrationTests/compile-sources",
+              ],
+            }, {
+              "path": "ModelPreferences.swift",
+              "target-membership": [
+                "LLMChat/compile-sources",
+                "LLMChatUnitTests/compile-sources",
+                "LLMChatIntegrationTests/compile-sources",
+                "LLMChatMacUnitTests/compile-sources",
+                "LLMChatMacIntegrationTests/compile-sources",
+              ],
+            }, {
+              "path": "ProjectContext.swift",
+              "target-membership": [
+                "LLMChat/compile-sources",
+                "LLMChatUnitTests/compile-sources",
+                "LLMChatIntegrationTests/compile-sources",
+                "LLMChatMacUnitTests/compile-sources",
+                "LLMChatMacIntegrationTests/compile-sources",
+              ],
+            }, {
+              "path": "ProjectContextChatRuntime.swift",
+              "target-membership": [
+                "LLMChat/compile-sources",
+                "LLMChatUnitTests/compile-sources",
+                "LLMChatIntegrationTests/compile-sources",
+                "LLMChatMacUnitTests/compile-sources",
+                "LLMChatMacIntegrationTests/compile-sources",
+              ],
+            }, {
+              "path": "PromptTemplateRecord.swift",
+              "target-membership": [
+                "LLMChat/compile-sources",
+                "LLMChatUnitTests/compile-sources",
+                "LLMChatIntegrationTests/compile-sources",
+                "LLMChatMacUnitTests/compile-sources",
+                "LLMChatMacIntegrationTests/compile-sources",
+              ],
+            }, {
+              "path": "ProviderProfile.swift",
+              "target-membership": [
+                "LLMChat/compile-sources",
+                "LLMChatUnitTests/compile-sources",
+                "LLMChatIntegrationTests/compile-sources",
+                "LLMChatMacUnitTests/compile-sources",
+                "LLMChatMacIntegrationTests/compile-sources",
+              ],
+            }, {
+              "path": "String+BlankLines.swift",
+              "target-membership": [
+                "LLMChat/compile-sources",
+                "LLMChatUnitTests/compile-sources",
+                "LLMChatIntegrationTests/compile-sources",
+                "LLMChatMacUnitTests/compile-sources",
+                "LLMChatMacIntegrationTests/compile-sources",
+              ],
+            }, {
+              "path": "WorkspaceTools.swift",
+              "target-membership": [
+                "LLMChat/compile-sources",
+                "LLMChatUnitTests/compile-sources",
+                "LLMChatIntegrationTests/compile-sources",
+                "LLMChatMacUnitTests/compile-sources",
+                "LLMChatMacIntegrationTests/compile-sources",
+              ],
+            },
+          ],
+        }, {
+          "kind": "group",
+          "path": "Resources",
+          "children": [
+            {
+              "path": "Assets.xcassets",
+              "target-membership": [
+                "LLMChat/resources",
+                "LLMChatUnitTests/resources",
+                "LLMChatIntegrationTests/resources",
+                "LLMChatMacUnitTests/resources",
+                "LLMChatMacIntegrationTests/resources",
+              ],
+            },
+            { "path": "Info.plist" },
+          ],
+        }, {
+          "kind": "group",
+          "path": "Services",
+          "children": [
+            {
+              "path": "ConversationStore.swift",
+              "target-membership": [
+                "LLMChat/compile-sources",
+                "LLMChatUnitTests/compile-sources",
+                "LLMChatIntegrationTests/compile-sources",
+                "LLMChatMacUnitTests/compile-sources",
+                "LLMChatMacIntegrationTests/compile-sources",
+              ],
+            }, {
+              "path": "KeychainStore.swift",
+              "target-membership": [
+                "LLMChat/compile-sources",
+                "LLMChatUnitTests/compile-sources",
+                "LLMChatIntegrationTests/compile-sources",
+                "LLMChatMacUnitTests/compile-sources",
+                "LLMChatMacIntegrationTests/compile-sources",
+              ],
+            }, {
+              "path": "PromptTemplateStore.swift",
+              "target-membership": [
+                "LLMChat/compile-sources",
+                "LLMChatUnitTests/compile-sources",
+                "LLMChatIntegrationTests/compile-sources",
+                "LLMChatMacUnitTests/compile-sources",
+                "LLMChatMacIntegrationTests/compile-sources",
+              ],
+            },
+          ],
+        }, {
+          "kind": "group",
+          "path": "Views",
+          "children": [
+            {
+              "path": "AppSettingsView.swift",
+              "target-membership": [
+                "LLMChat/compile-sources",
+                "LLMChatUnitTests/compile-sources",
+                "LLMChatIntegrationTests/compile-sources",
+                "LLMChatMacUnitTests/compile-sources",
+                "LLMChatMacIntegrationTests/compile-sources",
+              ],
+            }, {
+              "path": "AttachmentComposerUI.swift",
+              "target-membership": [
+                "LLMChat/compile-sources",
+                "LLMChatUnitTests/compile-sources",
+                "LLMChatIntegrationTests/compile-sources",
+                "LLMChatMacUnitTests/compile-sources",
+                "LLMChatMacIntegrationTests/compile-sources",
+              ],
+            }, {
+              "path": "ChatParameterPersistence.swift",
+              "target-membership": [
+                "LLMChat/compile-sources",
+                "LLMChatUnitTests/compile-sources",
+                "LLMChatIntegrationTests/compile-sources",
+                "LLMChatMacUnitTests/compile-sources",
+                "LLMChatMacIntegrationTests/compile-sources",
+              ],
+            }, {
+              "path": "ChatParametersPane.swift",
+              "target-membership": [
+                "LLMChat/compile-sources",
+                "LLMChatUnitTests/compile-sources",
+                "LLMChatIntegrationTests/compile-sources",
+                "LLMChatMacUnitTests/compile-sources",
+                "LLMChatMacIntegrationTests/compile-sources",
+              ],
+            }, {
+              "path": "ChatSettingsSheet.swift",
+              "target-membership": [
+                "LLMChat/compile-sources",
+                "LLMChatUnitTests/compile-sources",
+                "LLMChatIntegrationTests/compile-sources",
+                "LLMChatMacUnitTests/compile-sources",
+                "LLMChatMacIntegrationTests/compile-sources",
+              ],
+            }, {
+              "path": "ChatSupportViews.swift",
+              "target-membership": [
+                "LLMChat/compile-sources",
+                "LLMChatUnitTests/compile-sources",
+                "LLMChatIntegrationTests/compile-sources",
+                "LLMChatMacUnitTests/compile-sources",
+                "LLMChatMacIntegrationTests/compile-sources",
+              ],
+            }, {
+              "path": "ChatTranscriptViews.swift",
+              "target-membership": [
+                "LLMChat/compile-sources",
+                "LLMChatUnitTests/compile-sources",
+                "LLMChatIntegrationTests/compile-sources",
+                "LLMChatMacUnitTests/compile-sources",
+                "LLMChatMacIntegrationTests/compile-sources",
+              ],
+            }, {
+              "path": "ChatView.swift",
+              "target-membership": [
+                "LLMChat/compile-sources",
+                "LLMChatUnitTests/compile-sources",
+                "LLMChatIntegrationTests/compile-sources",
+                "LLMChatMacUnitTests/compile-sources",
+                "LLMChatMacIntegrationTests/compile-sources",
+              ],
+            }, {
+              "path": "ChatView+iOSChrome.swift",
+              "target-membership": [
+                "LLMChat/compile-sources",
+                "LLMChatUnitTests/compile-sources",
+                "LLMChatIntegrationTests/compile-sources",
+                "LLMChatMacUnitTests/compile-sources",
+                "LLMChatMacIntegrationTests/compile-sources",
+              ],
+            }, {
+              "path": "CodeBlockView.swift",
+              "target-membership": [
+                "LLMChat/compile-sources",
+                "LLMChatUnitTests/compile-sources",
+                "LLMChatIntegrationTests/compile-sources",
+                "LLMChatMacUnitTests/compile-sources",
+                "LLMChatMacIntegrationTests/compile-sources",
+              ],
+            }, {
+              "path": "ContentView.swift",
+              "target-membership": [
+                "LLMChat/compile-sources",
+                "LLMChatUnitTests/compile-sources",
+                "LLMChatIntegrationTests/compile-sources",
+                "LLMChatMacUnitTests/compile-sources",
+                "LLMChatMacIntegrationTests/compile-sources",
+              ],
+            }, {
+              "path": "ContextUsageBadge.swift",
+              "target-membership": [
+                "LLMChat/compile-sources",
+                "LLMChatUnitTests/compile-sources",
+                "LLMChatIntegrationTests/compile-sources",
+                "LLMChatMacUnitTests/compile-sources",
+                "LLMChatMacIntegrationTests/compile-sources",
+              ],
+            }, {
+              "path": "ConversationHistoryView.swift",
+              "target-membership": [
+                "LLMChat/compile-sources",
+                "LLMChatUnitTests/compile-sources",
+                "LLMChatIntegrationTests/compile-sources",
+                "LLMChatMacUnitTests/compile-sources",
+                "LLMChatMacIntegrationTests/compile-sources",
+              ],
+            }, {
+              "path": "ConversationTransferUI.swift",
+              "target-membership": [
+                "LLMChat/compile-sources",
+                "LLMChatUnitTests/compile-sources",
+                "LLMChatIntegrationTests/compile-sources",
+                "LLMChatMacUnitTests/compile-sources",
+                "LLMChatMacIntegrationTests/compile-sources",
+              ],
+            }, {
+              "path": "DesignTokens.swift",
+              "target-membership": [
+                "LLMChat/compile-sources",
+                "LLMChatUnitTests/compile-sources",
+                "LLMChatIntegrationTests/compile-sources",
+                "LLMChatMacUnitTests/compile-sources",
+                "LLMChatMacIntegrationTests/compile-sources",
+              ],
+            }, {
+              "path": "MacComposerViews.swift",
+              "target-membership": [
+                "LLMChat/compile-sources",
+                "LLMChatUnitTests/compile-sources",
+                "LLMChatIntegrationTests/compile-sources",
+                "LLMChatMacUnitTests/compile-sources",
+                "LLMChatMacIntegrationTests/compile-sources",
+              ],
+            }, {
+              "path": "MacSidebarView.swift",
+              "target-membership": [
+                "LLMChat/compile-sources",
+                "LLMChatUnitTests/compile-sources",
+                "LLMChatIntegrationTests/compile-sources",
+                "LLMChatMacUnitTests/compile-sources",
+                "LLMChatMacIntegrationTests/compile-sources",
+              ],
+            }, {
+              "path": "MCPServersSettingsView.swift",
+              "target-membership": [
+                "LLMChat/compile-sources",
+                "LLMChatUnitTests/compile-sources",
+                "LLMChatIntegrationTests/compile-sources",
+                "LLMChatMacUnitTests/compile-sources",
+                "LLMChatMacIntegrationTests/compile-sources",
+              ],
+            }, {
+              "path": "MCPSettingsView.swift",
+              "target-membership": [
+                "LLMChat/compile-sources",
+                "LLMChatUnitTests/compile-sources",
+                "LLMChatIntegrationTests/compile-sources",
+                "LLMChatMacUnitTests/compile-sources",
+                "LLMChatMacIntegrationTests/compile-sources",
+              ],
+            }, {
+              "path": "ModelPickerSheet.swift",
+              "target-membership": [
+                "LLMChat/compile-sources",
+                "LLMChatUnitTests/compile-sources",
+                "LLMChatIntegrationTests/compile-sources",
+                "LLMChatMacUnitTests/compile-sources",
+                "LLMChatMacIntegrationTests/compile-sources",
+              ],
+            }, {
+              "path": "ModelSelectorBar.swift",
+              "target-membership": [
+                "LLMChat/compile-sources",
+                "LLMChatUnitTests/compile-sources",
+                "LLMChatIntegrationTests/compile-sources",
+                "LLMChatMacUnitTests/compile-sources",
+                "LLMChatMacIntegrationTests/compile-sources",
+              ],
+            }, {
+              "path": "ProjectAttachmentButton.swift",
+              "target-membership": [
+                "LLMChat/compile-sources",
+                "LLMChatUnitTests/compile-sources",
+                "LLMChatIntegrationTests/compile-sources",
+                "LLMChatMacUnitTests/compile-sources",
+                "LLMChatMacIntegrationTests/compile-sources",
+              ],
+            }, {
+              "path": "PromptLibraryViews.swift",
+              "target-membership": [
+                "LLMChat/compile-sources",
+                "LLMChatUnitTests/compile-sources",
+                "LLMChatIntegrationTests/compile-sources",
+                "LLMChatMacUnitTests/compile-sources",
+                "LLMChatMacIntegrationTests/compile-sources",
+              ],
+            }, {
+              "path": "ProviderModelsView.swift",
+              "target-membership": [
+                "LLMChat/compile-sources",
+                "LLMChatUnitTests/compile-sources",
+                "LLMChatIntegrationTests/compile-sources",
+                "LLMChatMacUnitTests/compile-sources",
+                "LLMChatMacIntegrationTests/compile-sources",
+              ],
+            }, {
+              "path": "ProvidersSettingsView.swift",
+              "target-membership": [
+                "LLMChat/compile-sources",
+                "LLMChatUnitTests/compile-sources",
+                "LLMChatIntegrationTests/compile-sources",
+                "LLMChatMacUnitTests/compile-sources",
+                "LLMChatMacIntegrationTests/compile-sources",
+              ],
+            }, {
+              "path": "SettingsUIComponents.swift",
+              "target-membership": [
+                "LLMChat/compile-sources",
+                "LLMChatUnitTests/compile-sources",
+                "LLMChatIntegrationTests/compile-sources",
+                "LLMChatMacUnitTests/compile-sources",
+                "LLMChatMacIntegrationTests/compile-sources",
+              ],
+            }, {
+              "path": "SettingsView.swift",
+              "target-membership": [
+                "LLMChat/compile-sources",
+                "LLMChatUnitTests/compile-sources",
+                "LLMChatIntegrationTests/compile-sources",
+                "LLMChatMacUnitTests/compile-sources",
+                "LLMChatMacIntegrationTests/compile-sources",
+              ],
+            }, {
+              "path": "StreamingBubbles.swift",
+              "target-membership": [
+                "LLMChat/compile-sources",
+                "LLMChatUnitTests/compile-sources",
+                "LLMChatIntegrationTests/compile-sources",
+                "LLMChatMacUnitTests/compile-sources",
+                "LLMChatMacIntegrationTests/compile-sources",
+              ],
+            }, {
+              "path": "ToolApprovalSheet.swift",
+              "target-membership": [
+                "LLMChat/compile-sources",
+                "LLMChatUnitTests/compile-sources",
+                "LLMChatIntegrationTests/compile-sources",
+                "LLMChatMacUnitTests/compile-sources",
+                "LLMChatMacIntegrationTests/compile-sources",
+              ],
+            },
+          ],
+        },
+      ],
+    }, {
+      "kind": "group",
+      "name": "Packages",
+      "children": [
+        { "path": "<PROJECT>/LLMChatKit" },
+      ],
+    }, {
+      "kind": "group",
+      "path": "LLMChatTests/UI",
+      "children": [
+        { "path": "ChatViewUITests.swift", "target-membership": [ "LLMChatUITests/compile-sources" ] },
+        { "path": "ChatViewUITestSupport.swift", "target-membership": [ "LLMChatUITests/compile-sources" ] },
+        { "path": "CodeRenderingUITests.swift", "target-membership": [ "LLMChatUITests/compile-sources" ] },
+      ],
+    }, {
+      "kind": "group",
+      "path": "LLMChatTests/UI-mac",
+      "children": [
+        { "path": "SidebarSelectionUITests.swift", "target-membership": [ "LLMChatMacUITests/compile-sources" ] },
+      ],
+    }, {
+      "kind": "group",
+      "path": "LLMChatTests/Unit",
+      "children": [
+        {
+          "path": "AgentRuntimeTests.swift",
+          "target-membership": [
+            "LLMChatUnitTests/compile-sources",
+            "LLMChatMacUnitTests/compile-sources",
+          ],
+        }, {
+          "path": "AnthropicProviderTests.swift",
+          "target-membership": [
+            "LLMChatUnitTests/compile-sources",
+            "LLMChatMacUnitTests/compile-sources",
+          ],
+        }, {
+          "path": "AnthropicToolCallingTests.swift",
+          "target-membership": [
+            "LLMChatUnitTests/compile-sources",
+            "LLMChatMacUnitTests/compile-sources",
+          ],
+        }, {
+          "path": "ApprovingToolExecutorTests.swift",
+          "target-membership": [
+            "LLMChatUnitTests/compile-sources",
+            "LLMChatMacUnitTests/compile-sources",
+          ],
+        }, {
+          "path": "AppStateTests.swift",
+          "target-membership": [
+            "LLMChatUnitTests/compile-sources",
+            "LLMChatMacUnitTests/compile-sources",
+          ],
+        }, {
+          "path": "ChatViewModelUnitTests.swift",
+          "target-membership": [
+            "LLMChatUnitTests/compile-sources",
+            "LLMChatMacUnitTests/compile-sources",
+          ],
+        }, {
+          "path": "CodeBlockParserTests.swift",
+          "target-membership": [
+            "LLMChatUnitTests/compile-sources",
+            "LLMChatMacUnitTests/compile-sources",
+          ],
+        }, {
+          "path": "CompactingChatRuntimeTests.swift",
+          "target-membership": [
+            "LLMChatUnitTests/compile-sources",
+            "LLMChatMacUnitTests/compile-sources",
+          ],
+        }, {
+          "path": "CompactionBudgetTests.swift",
+          "target-membership": [
+            "LLMChatUnitTests/compile-sources",
+            "LLMChatMacUnitTests/compile-sources",
+          ],
+        }, {
+          "path": "CompactionPlannerTests.swift",
+          "target-membership": [
+            "LLMChatUnitTests/compile-sources",
+            "LLMChatMacUnitTests/compile-sources",
+          ],
+        }, {
+          "path": "ContextBudgetTests.swift",
+          "target-membership": [
+            "LLMChatUnitTests/compile-sources",
+            "LLMChatMacUnitTests/compile-sources",
+          ],
+        }, {
+          "path": "ConversationExportImportTests.swift",
+          "target-membership": [
+            "LLMChatUnitTests/compile-sources",
+            "LLMChatMacUnitTests/compile-sources",
+          ],
+        }, {
+          "path": "ConversationStoreTests.swift",
+          "target-membership": [
+            "LLMChatUnitTests/compile-sources",
+            "LLMChatMacUnitTests/compile-sources",
+          ],
+        }, {
+          "path": "CredentialVaultTests.swift",
+          "target-membership": [
+            "LLMChatUnitTests/compile-sources",
+            "LLMChatMacUnitTests/compile-sources",
+          ],
+        }, {
+          "path": "GeminiProviderTests.swift",
+          "target-membership": [
+            "LLMChatUnitTests/compile-sources",
+            "LLMChatMacUnitTests/compile-sources",
+          ],
+        }, {
+          "path": "GeminiToolCallingTests.swift",
+          "target-membership": [
+            "LLMChatUnitTests/compile-sources",
+            "LLMChatMacUnitTests/compile-sources",
+          ],
+        }, {
+          "path": "ImageAttachmentTests.swift",
+          "target-membership": [
+            "LLMChatUnitTests/compile-sources",
+            "LLMChatMacUnitTests/compile-sources",
+          ],
+        }, {
+          "path": "JSONValueTests.swift",
+          "target-membership": [
+            "LLMChatUnitTests/compile-sources",
+            "LLMChatMacUnitTests/compile-sources",
+          ],
+        }, {
+          "path": "KeychainStoreTests.swift",
+          "target-membership": [
+            "LLMChatUnitTests/compile-sources",
+            "LLMChatMacUnitTests/compile-sources",
+          ],
+        }, {
+          "path": "MCPClientTests.swift",
+          "target-membership": [
+            "LLMChatUnitTests/compile-sources",
+            "LLMChatMacUnitTests/compile-sources",
+          ],
+        }, {
+          "path": "MCPToolGrouperTests.swift",
+          "target-membership": [
+            "LLMChatUnitTests/compile-sources",
+            "LLMChatMacUnitTests/compile-sources",
+          ],
+        }, {
+          "path": "MCPToolRuntimeTests.swift",
+          "target-membership": [
+            "LLMChatUnitTests/compile-sources",
+            "LLMChatMacUnitTests/compile-sources",
+          ],
+        }, {
+          "path": "ModelCatalogTests.swift",
+          "target-membership": [
+            "LLMChatUnitTests/compile-sources",
+            "LLMChatMacUnitTests/compile-sources",
+          ],
+        }, {
+          "path": "ModelPickerAggregatorTests.swift",
+          "target-membership": [
+            "LLMChatUnitTests/compile-sources",
+            "LLMChatMacUnitTests/compile-sources",
+          ],
+        }, {
+          "path": "ModelPreferencesTests.swift",
+          "target-membership": [
+            "LLMChatUnitTests/compile-sources",
+            "LLMChatMacUnitTests/compile-sources",
+          ],
+        }, {
+          "path": "OpenAICompatibleProviderTimeoutTests.swift",
+          "target-membership": [
+            "LLMChatUnitTests/compile-sources",
+            "LLMChatMacUnitTests/compile-sources",
+          ],
+        }, {
+          "path": "OpenAIToolCallingTests.swift",
+          "target-membership": [
+            "LLMChatUnitTests/compile-sources",
+            "LLMChatMacUnitTests/compile-sources",
+          ],
+        }, {
+          "path": "ProjectContextTests.swift",
+          "target-membership": [
+            "LLMChatUnitTests/compile-sources",
+            "LLMChatMacUnitTests/compile-sources",
+          ],
+        }, {
+          "path": "PromptTemplateEngineTests.swift",
+          "target-membership": [
+            "LLMChatUnitTests/compile-sources",
+            "LLMChatMacUnitTests/compile-sources",
+          ],
+        }, {
+          "path": "ProviderChatRuntimeTests.swift",
+          "target-membership": [
+            "LLMChatUnitTests/compile-sources",
+            "LLMChatMacUnitTests/compile-sources",
+          ],
+        }, {
+          "path": "ProviderProfileTests.swift",
+          "target-membership": [
+            "LLMChatUnitTests/compile-sources",
+            "LLMChatMacUnitTests/compile-sources",
+          ],
+        }, {
+          "path": "ProviderSessionConfigurationTests.swift",
+          "target-membership": [
+            "LLMChatUnitTests/compile-sources",
+            "LLMChatMacUnitTests/compile-sources",
+          ],
+        }, {
+          "path": "String+BlankLinesTests.swift",
+          "target-membership": [
+            "LLMChatUnitTests/compile-sources",
+            "LLMChatMacUnitTests/compile-sources",
+          ],
+        }, {
+          "path": "ThinkingContentExtractorTests.swift",
+          "target-membership": [
+            "LLMChatUnitTests/compile-sources",
+            "LLMChatMacUnitTests/compile-sources",
+          ],
+        }, {
+          "path": "ToolTests.swift",
+          "target-membership": [
+            "LLMChatUnitTests/compile-sources",
+            "LLMChatMacUnitTests/compile-sources",
+          ],
+        }, {
+          "path": "WorkspaceToolTests.swift",
+          "target-membership": [
+            "LLMChatUnitTests/compile-sources",
+            "LLMChatMacUnitTests/compile-sources",
+          ],
+        },
+      ],
+    }, {
+      "kind": "group",
+      "name": "Products",
+      "children": [
+        { "path": "<PRODUCTS>/LLMChat.app", "id": "F8E0043137DECF5E4A200664", "index": false },
+        { "path": "<PRODUCTS>/LLMChatIntegrationTests.xctest", "id": "D70A218BC1C0DAA67D4B0C5F", "index": false },
+        { "path": "<PRODUCTS>/LLMChatMacIntegrationTests.xctest", "id": "47B00488195032E085C33F23", "type": "wrapper.cfbundle", "index": false },
+        { "path": "<PRODUCTS>/LLMChatMacUITests.xctest", "id": "766BD445983FA977B8532EE7", "type": "wrapper.cfbundle", "index": false },
+        { "path": "<PRODUCTS>/LLMChatMacUnitTests.xctest", "id": "B7024C93C92E770FD0794FEE", "type": "wrapper.cfbundle", "index": false },
+        { "path": "<PRODUCTS>/LLMChatUITests.xctest", "id": "C711BF15ED07E015B6A54268", "index": false },
+        { "path": "<PRODUCTS>/LLMChatUnitTests.xctest", "id": "8FBFDB0A8510B6C99AA53B85", "index": false },
+      ],
+    },
+  ],
+  "targets": [
+    {
+      "name": "LLMChat",
+      "id": "199F033A359707325C41B338",
+      "product": "Products/LLMChat.app",
+      "product-type": "application",
+      "legacy-provisioning-style": "automatic",
+      "legacy-team-id": "5UA94R9MZH",
+      "build-phases": [
+        "compile-sources",
+        "resources",
+        "frameworks",
+      ],
+      "package-product-members": [
+        {
+          "product-name": "LLMChatKit",
+          "build-phase": { "build-phase": "frameworks" },
+        },
+      ],
+      "build-settings": {
+        "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
+        "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME": "AccentColor",
+        "CODE_SIGNING_ALLOWED[sdk=macosx*]": "NO",
+        "CODE_SIGN_IDENTITY": "iPhone Developer",
+        "CODE_SIGN_STYLE": "Automatic",
+        "CURRENT_PROJECT_VERSION": "2",
+        "GENERATE_INFOPLIST_FILE": "NO",
+        "INFOPLIST_FILE": "LLMChatApp/Resources/Info.plist",
+        "IPHONEOS_DEPLOYMENT_TARGET": "27.0",
+        "LD_RUNPATH_SEARCH_PATHS": [
+          "$(inherited)",
+          "@executable_path/Frameworks",
+        ],
+        "MACOSX_DEPLOYMENT_TARGET": "27.0",
+        "MARKETING_VERSION": "0.1.1",
+        "PRODUCT_BUNDLE_IDENTIFIER": "plus.agility.llmchat",
+        "PRODUCT_NAME": "LLMChat",
+        "SDKROOT": "iphoneos",
+        "SUPPORTED_PLATFORMS": "iphoneos iphonesimulator macosx",
+        "TARGETED_DEVICE_FAMILY": "1,2",
+      },
+    }, {
+      "name": "LLMChatUnitTests",
+      "id": "1733B5643A3F36F258ABBE85",
+      "product": "Products/LLMChatUnitTests.xctest",
+      "product-type": "bundle.unit-test",
+      "legacy-team-id": "5UA94R9MZH",
+      "dependencies": [
+        "LLMChat",
+      ],
+      "build-phases": [
+        "compile-sources",
+        "resources",
+        "frameworks",
+      ],
+      "package-product-members": [
+        {
+          "product-name": "LLMChatKit",
+          "build-phase": { "build-phase": "frameworks" },
+        },
+      ],
+      "build-settings": {
+        "BUNDLE_LOADER": "$(TEST_HOST)",
+        "GENERATE_INFOPLIST_FILE": "YES",
+        "INFOPLIST_FILE": "LLMChatApp/Resources/Info.plist",
+        "IPHONEOS_DEPLOYMENT_TARGET": "27.0",
+        "LD_RUNPATH_SEARCH_PATHS": [
+          "$(inherited)",
+          "@executable_path/Frameworks",
+          "@loader_path/Frameworks",
+        ],
+        "PRODUCT_BUNDLE_IDENTIFIER": "plus.agility.llmchat.unittests",
+        "SDKROOT": "iphoneos",
+        "TARGETED_DEVICE_FAMILY": "1,2",
+        "TEST_HOST": "$(BUILT_PRODUCTS_DIR)/LLMChat.app/LLMChat",
+      },
+    }, {
+      "name": "LLMChatUITests",
+      "id": "5E1ECF316C0D35F981CFB954",
+      "product": "Products/LLMChatUITests.xctest",
+      "product-type": "bundle.ui-testing",
+      "legacy-team-id": "5UA94R9MZH",
+      "test-host-target": "LLMChat",
+      "dependencies": [
+        "LLMChat",
+      ],
+      "build-phases": [
+        "compile-sources",
+        "frameworks",
+      ],
+      "package-product-members": [
+        {
+          "product-name": "LLMChatKit",
+          "build-phase": { "build-phase": "frameworks" },
+        },
+      ],
+      "build-settings": {
+        "BUNDLE_LOADER": "$(TEST_HOST)",
+        "GENERATE_INFOPLIST_FILE": "YES",
+        "IPHONEOS_DEPLOYMENT_TARGET": "27.0",
+        "LD_RUNPATH_SEARCH_PATHS": [
+          "$(inherited)",
+          "@executable_path/Frameworks",
+          "@loader_path/Frameworks",
+        ],
+        "PRODUCT_BUNDLE_IDENTIFIER": "plus.agility.llmchat.uitests",
+        "SDKROOT": "iphoneos",
+        "TARGETED_DEVICE_FAMILY": "1,2",
+        "TEST_TARGET_NAME": "LLMChat",
+      },
+    }, {
+      "name": "LLMChatIntegrationTests",
+      "id": "F5EA46DD7C20B6B4DBEAAA71",
+      "product": "Products/LLMChatIntegrationTests.xctest",
+      "product-type": "bundle.unit-test",
+      "legacy-team-id": "5UA94R9MZH",
+      "dependencies": [
+        "LLMChat",
+      ],
+      "build-phases": [
+        "compile-sources",
+        "resources",
+        "frameworks",
+      ],
+      "package-product-members": [
+        {
+          "product-name": "LLMChatKit",
+          "build-phase": { "build-phase": "frameworks" },
+        },
+      ],
+      "build-settings": {
+        "BUNDLE_LOADER": "$(TEST_HOST)",
+        "GENERATE_INFOPLIST_FILE": "YES",
+        "INFOPLIST_FILE": "LLMChatApp/Resources/Info.plist",
+        "IPHONEOS_DEPLOYMENT_TARGET": "27.0",
+        "LD_RUNPATH_SEARCH_PATHS": [
+          "$(inherited)",
+          "@executable_path/Frameworks",
+          "@loader_path/Frameworks",
+        ],
+        "PRODUCT_BUNDLE_IDENTIFIER": "plus.agility.llmchat.integrationtests",
+        "SDKROOT": "iphoneos",
+        "TARGETED_DEVICE_FAMILY": "1,2",
+        "TEST_HOST": "$(BUILT_PRODUCTS_DIR)/LLMChat.app/LLMChat",
+      },
+    }, {
+      "name": "LLMChatMacUnitTests",
+      "id": "F26FA6663CBD1359A24A97A1",
+      "product": "Products/LLMChatMacUnitTests.xctest",
+      "product-type": "bundle.unit-test",
+      "legacy-team-id": "5UA94R9MZH",
+      "dependencies": [
+        "LLMChat",
+      ],
+      "build-phases": [
+        "compile-sources",
+        "resources",
+        "frameworks",
+      ],
+      "package-product-members": [
+        {
+          "product-name": "LLMChatKit",
+          "build-phase": { "build-phase": "frameworks" },
+        },
+      ],
+      "build-settings": {
+        "BUNDLE_LOADER": "$(TEST_HOST)",
+        "CODE_SIGNING_ALLOWED": "NO",
+        "COMBINE_HIDPI_IMAGES": "YES",
+        "GENERATE_INFOPLIST_FILE": "YES",
+        "INFOPLIST_FILE": "LLMChatApp/Resources/Info.plist",
+        "LD_RUNPATH_SEARCH_PATHS": [
+          "$(inherited)",
+          "@executable_path/../Frameworks",
+          "@loader_path/../Frameworks",
+        ],
+        "MACOSX_DEPLOYMENT_TARGET": "27.0",
+        "PRODUCT_BUNDLE_IDENTIFIER": "plus.agility.llmchat.mac.unittests",
+        "SDKROOT": "macosx",
+        "TEST_HOST": "",
+      },
+    }, {
+      "name": "LLMChatMacIntegrationTests",
+      "id": "7AE0BD89E2F2BCF8405F2699",
+      "product": "Products/LLMChatMacIntegrationTests.xctest",
+      "product-type": "bundle.unit-test",
+      "legacy-team-id": "5UA94R9MZH",
+      "dependencies": [
+        "LLMChat",
+      ],
+      "build-phases": [
+        "compile-sources",
+        "resources",
+        "frameworks",
+      ],
+      "package-product-members": [
+        {
+          "product-name": "LLMChatKit",
+          "build-phase": { "build-phase": "frameworks" },
+        },
+      ],
+      "build-settings": {
+        "BUNDLE_LOADER": "$(TEST_HOST)",
+        "CODE_SIGNING_ALLOWED": "NO",
+        "COMBINE_HIDPI_IMAGES": "YES",
+        "GENERATE_INFOPLIST_FILE": "YES",
+        "INFOPLIST_FILE": "LLMChatApp/Resources/Info.plist",
+        "LD_RUNPATH_SEARCH_PATHS": [
+          "$(inherited)",
+          "@executable_path/../Frameworks",
+          "@loader_path/../Frameworks",
+        ],
+        "MACOSX_DEPLOYMENT_TARGET": "27.0",
+        "PRODUCT_BUNDLE_IDENTIFIER": "plus.agility.llmchat.mac.integrationtests",
+        "SDKROOT": "macosx",
+        "TEST_HOST": "",
+      },
+    }, {
+      "name": "LLMChatMacUITests",
+      "id": "4CFFBD24B03F0D090CDFCF58",
+      "product": "Products/LLMChatMacUITests.xctest",
+      "product-type": "bundle.ui-testing",
+      "legacy-provisioning-style": "manual",
+      "legacy-team-id": "5UA94R9MZH",
+      "test-host-target": "LLMChat",
+      "dependencies": [
+        "LLMChat",
+      ],
+      "build-phases": [
+        "compile-sources",
+      ],
+      "build-settings": {
+        "BUNDLE_LOADER": "$(TEST_HOST)",
+        "CODE_SIGN_IDENTITY": "-",
+        "CODE_SIGN_STYLE": "Manual",
+        "COMBINE_HIDPI_IMAGES": "YES",
+        "DEVELOPMENT_TEAM": "",
+        "GENERATE_INFOPLIST_FILE": "YES",
+        "LD_RUNPATH_SEARCH_PATHS": [
+          "$(inherited)",
+          "@executable_path/Frameworks",
+          "@loader_path/Frameworks",
+        ],
+        "MACOSX_DEPLOYMENT_TARGET": "27.0",
+        "PRODUCT_BUNDLE_IDENTIFIER": "plus.agility.llmchat.mac.uitests",
+        "SDKROOT": "macosx",
+        "TEST_TARGET_NAME": "LLMChat",
+      },
+    },
+  ],
+  "build-settings": {
+    "ALWAYS_SEARCH_USER_PATHS": "NO",
+    "CLANG_ANALYZER_NONNULL": "YES",
+    "CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION": "YES_AGGRESSIVE",
+    "CLANG_CXX_LANGUAGE_STANDARD": "gnu++14",
+    "CLANG_CXX_LIBRARY": "libc++",
+    "CLANG_ENABLE_MODULES": "YES",
+    "CLANG_ENABLE_OBJC_ARC": "YES",
+    "CLANG_ENABLE_OBJC_WEAK": "YES",
+    "CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING": "YES",
+    "CLANG_WARN_BOOL_CONVERSION": "YES",
+    "CLANG_WARN_COMMA": "YES",
+    "CLANG_WARN_CONSTANT_CONVERSION": "YES",
+    "CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS": "YES",
+    "CLANG_WARN_DIRECT_OBJC_ISA_USAGE": "YES_ERROR",
+    "CLANG_WARN_DOCUMENTATION_COMMENTS": "YES",
+    "CLANG_WARN_EMPTY_BODY": "YES",
+    "CLANG_WARN_ENUM_CONVERSION": "YES",
+    "CLANG_WARN_INFINITE_RECURSION": "YES",
+    "CLANG_WARN_INT_CONVERSION": "YES",
+    "CLANG_WARN_NON_LITERAL_NULL_CONVERSION": "YES",
+    "CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF": "YES",
+    "CLANG_WARN_OBJC_LITERAL_CONVERSION": "YES",
+    "CLANG_WARN_OBJC_ROOT_CLASS": "YES_ERROR",
+    "CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER": "YES",
+    "CLANG_WARN_RANGE_LOOP_ANALYSIS": "YES",
+    "CLANG_WARN_STRICT_PROTOTYPES": "YES",
+    "CLANG_WARN_SUSPICIOUS_MOVE": "YES",
+    "CLANG_WARN_UNGUARDED_AVAILABILITY": "YES_AGGRESSIVE",
+    "CLANG_WARN_UNREACHABLE_CODE": "YES",
+    "CLANG_WARN__DUPLICATE_METHOD_MATCH": "YES",
+    "COPY_PHASE_STRIP": "NO",
+    "DEBUG_INFORMATION_FORMAT[config=Debug]": "dwarf",
+    "DEBUG_INFORMATION_FORMAT[config=Release]": "dwarf-with-dsym",
+    "DEVELOPMENT_TEAM": "",
+    "ENABLE_NS_ASSERTIONS[config=Release]": "NO",
+    "ENABLE_STRICT_OBJC_MSGSEND": "YES",
+    "ENABLE_TESTABILITY[config=Debug]": "YES",
+    "GCC_C_LANGUAGE_STANDARD": "gnu11",
+    "GCC_DYNAMIC_NO_PIC[config=Debug]": "NO",
+    "GCC_NO_COMMON_BLOCKS": "YES",
+    "GCC_OPTIMIZATION_LEVEL[config=Debug]": "0",
+    "GCC_PREPROCESSOR_DEFINITIONS[config=Debug]": [
+      "$(inherited)",
+      "DEBUG=1",
+    ],
+    "GCC_WARN_64_TO_32_BIT_CONVERSION": "YES",
+    "GCC_WARN_ABOUT_RETURN_TYPE": "YES_ERROR",
+    "GCC_WARN_UNDECLARED_SELECTOR": "YES",
+    "GCC_WARN_UNINITIALIZED_AUTOS": "YES_AGGRESSIVE",
+    "GCC_WARN_UNUSED_FUNCTION": "YES",
+    "GCC_WARN_UNUSED_VARIABLE": "YES",
+    "MTL_ENABLE_DEBUG_INFO[config=Debug]": "INCLUDE_SOURCE",
+    "MTL_ENABLE_DEBUG_INFO[config=Release]": "NO",
+    "MTL_FAST_MATH": "YES",
+    "ONLY_ACTIVE_ARCH[config=Debug]": "YES",
+    "PRODUCT_NAME": "$(TARGET_NAME)",
+    "SWIFT_ACTIVE_COMPILATION_CONDITIONS[config=Debug]": "DEBUG",
+    "SWIFT_COMPILATION_MODE[config=Release]": "wholemodule",
+    "SWIFT_OPTIMIZATION_LEVEL[config=Debug]": "-Onone",
+    "SWIFT_OPTIMIZATION_LEVEL[config=Release]": "-O",
+    "SWIFT_VERSION": "6.0",
+  },
+  "last-upgrade": "14.3",
+}
