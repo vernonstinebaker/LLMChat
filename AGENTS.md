@@ -6,7 +6,7 @@
 - Swift 6 language mode, strict concurrency
 - Built with Xcode 27 / SDK 27; **iOS 27 and macOS 27 deployment targets**
 - The app target also builds on macOS (`SUPPORTED_PLATFORMS` includes `macosx` — an iPad-style Mac build with `#if os(macOS)` enhancements)
-- DEVELOPMENT_TEAM: `5UA94R9MZH`
+- DEVELOPMENT_TEAM: `KM3W5N4WXF` (matches the sibling apps; was mis-set to the personal team `5UA94R9MZH`)
 - `.xcodeproj` uses the Xcode 27.2 JSON format (`project.xcproj`) — **edit it directly**, then run `xcprojformatter --update LLMChat.xcodeproj` (see "Xcode project file" below)
 
 ## Skills
@@ -122,10 +122,12 @@ The full procedure (version bump, macOS install + ad-hoc re-sign, iOS device bui
   `MARKETING_VERSION` ships the previous version, because `GENERATE_INFOPLIST_FILE` is `NO`.
 - **macOS needs an ad-hoc re-sign after install** (`codesign --force --deep -s -`); the Release
   build has no bundle seal.
-- **iOS device builds need the paired device id**, never `generic/platform=iOS`, and the
-  personal-team override `CODE_SIGN_STYLE=Automatic DEVELOPMENT_TEAM=""`. There is no
-  Xcode account on this machine, so `-allowProvisioningUpdates` always fails; and the working
-  profile is Xcode managed, so `CODE_SIGN_STYLE=Manual` fails too.
+- **iOS device builds need the paired device id**, never `generic/platform=iOS`. The project
+  sets `DEVELOPMENT_TEAM=""` directly (matching the sibling apps), so no team override
+  is needed on the command line. The profile is Xcode managed, so `CODE_SIGN_STYLE=Manual` fails
+  — leave signing automatic. If the device isn't in the profile yet, add
+  `-allowProvisioningUpdates -allowProvisioningDeviceRegistration` (requires an Apple ID signed
+  into Xcode).
 - **Battery on the device**: bump `CFBundleVersion`, or the install will not replace the build
   already on the phone.
 

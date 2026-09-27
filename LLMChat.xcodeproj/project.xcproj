@@ -896,13 +896,13 @@
       "kind": "group",
       "name": "Products",
       "children": [
-        { "path": "<PRODUCTS>/LLMChat.app", "id": "F8E0043137DECF5E4A200664", "index": false },
-        { "path": "<PRODUCTS>/LLMChatIntegrationTests.xctest", "id": "D70A218BC1C0DAA67D4B0C5F", "index": false },
+        { "path": "<PRODUCTS>/LLMChat.app", "id": "F8E0043137DECF5E4A200664", "type": "wrapper.application", "index": false },
+        { "path": "<PRODUCTS>/LLMChatIntegrationTests.xctest", "id": "D70A218BC1C0DAA67D4B0C5F", "type": "wrapper.cfbundle", "index": false },
         { "path": "<PRODUCTS>/LLMChatMacIntegrationTests.xctest", "id": "47B00488195032E085C33F23", "type": "wrapper.cfbundle", "index": false },
         { "path": "<PRODUCTS>/LLMChatMacUITests.xctest", "id": "766BD445983FA977B8532EE7", "type": "wrapper.cfbundle", "index": false },
         { "path": "<PRODUCTS>/LLMChatMacUnitTests.xctest", "id": "B7024C93C92E770FD0794FEE", "type": "wrapper.cfbundle", "index": false },
-        { "path": "<PRODUCTS>/LLMChatUITests.xctest", "id": "C711BF15ED07E015B6A54268", "index": false },
-        { "path": "<PRODUCTS>/LLMChatUnitTests.xctest", "id": "8FBFDB0A8510B6C99AA53B85", "index": false },
+        { "path": "<PRODUCTS>/LLMChatUITests.xctest", "id": "C711BF15ED07E015B6A54268", "type": "wrapper.cfbundle", "index": false },
+        { "path": "<PRODUCTS>/LLMChatUnitTests.xctest", "id": "8FBFDB0A8510B6C99AA53B85", "type": "wrapper.cfbundle", "index": false },
       ],
     },
   ],
@@ -913,7 +913,7 @@
       "product": "Products/LLMChat.app",
       "product-type": "application",
       "legacy-provisioning-style": "automatic",
-      "legacy-team-id": "5UA94R9MZH",
+      "legacy-team-id": "KM3W5N4WXF",
       "build-phases": [
         "compile-sources",
         "resources",
@@ -952,7 +952,7 @@
       "id": "1733B5643A3F36F258ABBE85",
       "product": "Products/LLMChatUnitTests.xctest",
       "product-type": "bundle.unit-test",
-      "legacy-team-id": "5UA94R9MZH",
+      "legacy-team-id": "KM3W5N4WXF",
       "dependencies": [
         "LLMChat",
       ],
@@ -987,7 +987,7 @@
       "id": "5E1ECF316C0D35F981CFB954",
       "product": "Products/LLMChatUITests.xctest",
       "product-type": "bundle.ui-testing",
-      "legacy-team-id": "5UA94R9MZH",
+      "legacy-team-id": "KM3W5N4WXF",
       "test-host-target": "LLMChat",
       "dependencies": [
         "LLMChat",
@@ -1021,7 +1021,7 @@
       "id": "F5EA46DD7C20B6B4DBEAAA71",
       "product": "Products/LLMChatIntegrationTests.xctest",
       "product-type": "bundle.unit-test",
-      "legacy-team-id": "5UA94R9MZH",
+      "legacy-team-id": "KM3W5N4WXF",
       "dependencies": [
         "LLMChat",
       ],
@@ -1056,7 +1056,7 @@
       "id": "F26FA6663CBD1359A24A97A1",
       "product": "Products/LLMChatMacUnitTests.xctest",
       "product-type": "bundle.unit-test",
-      "legacy-team-id": "5UA94R9MZH",
+      "legacy-team-id": "KM3W5N4WXF",
       "dependencies": [
         "LLMChat",
       ],
@@ -1092,7 +1092,7 @@
       "id": "7AE0BD89E2F2BCF8405F2699",
       "product": "Products/LLMChatMacIntegrationTests.xctest",
       "product-type": "bundle.unit-test",
-      "legacy-team-id": "5UA94R9MZH",
+      "legacy-team-id": "KM3W5N4WXF",
       "dependencies": [
         "LLMChat",
       ],
@@ -1129,7 +1129,7 @@
       "product": "Products/LLMChatMacUITests.xctest",
       "product-type": "bundle.ui-testing",
       "legacy-provisioning-style": "manual",
-      "legacy-team-id": "5UA94R9MZH",
+      "legacy-team-id": "KM3W5N4WXF",
       "test-host-target": "LLMChat",
       "dependencies": [
         "LLMChat",

@@ -106,16 +106,15 @@ xcrun devicectl list devices        # must show the device as "available (paired
 
 Signing traps, in the order you will hit them:
 
-- **Do not use `-destination 'generic/platform=iOS'`.** With no Apple Account signed into Xcode
-  it fails with `No profiles for 'plus.agility.llmchat' were found`. Always build against the
-  specific paired device.
-- **`-allowProvisioningUpdates` cannot help** — it fails with `No Account for Team "5UA94R9MZH"`
-  because this machine has no Xcode account (nothing under a `Xcode-Token` keychain entry).
-- **What works is the personal-team wildcard profile**: team `KM3W5N4WXF`, `XC Wildcard`,
-  UUID `eefe37f3-128c-4e90-85b4-b269d03d9a2e` (expires 2027-08-11, includes this iPhone).
-  Pass the team override on the command line and leave signing *automatic* — the profile is
-  Xcode managed, so `CODE_SIGN_STYLE=Manual` fails with "is Xcode managed, but signing settings
-  require a manually managed profile".
+- **Do not use `-destination 'generic/platform=iOS'`.** Always build against the specific paired
+  device.
+- **The project sets `DEVELOPMENT_TEAM=""`** (matching the sibling apps), so no team
+  override is needed on the command line. Leave signing *automatic* — the profile is Xcode
+  managed, so `CODE_SIGN_STYLE=Manual` fails with "is Xcode managed, but signing settings require
+  a manually managed profile".
+- **Registering a new device**: if the phone isn't in the profile yet, add
+  `-allowProvisioningUpdates -allowProvisioningDeviceRegistration` (requires an Apple ID signed
+  into Xcode).
 
 ```bash
 # make sure the wildcard profile is in the standard location
@@ -125,7 +124,7 @@ cp ~/Library/Developer/Xcode/UserData/Provisioning\ Profiles/eefe37f3-128c-4e90-
 xcodebuild -project LLMChat.xcodeproj -scheme LLMChat -configuration Release \
   -destination "platform=iOS,id=00008150-00047C620A00401C" \
   -derivedDataPath /tmp/rel-ios \
-  CODE_SIGN_STYLE=Automatic DEVELOPMENT_TEAM="" build
+  CODE_SIGN_STYLE=Automatic build
 
 xcrun devicectl device install app --device 00008150-00047C620A00401C \
   /tmp/rel-ios/Build/Products/Release-iphoneos/LLMChat.app
