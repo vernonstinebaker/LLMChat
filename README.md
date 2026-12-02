@@ -97,7 +97,7 @@ codesign --force --deep -s - /Applications/LLMChat.app && codesign -v /Applicati
 
 ### 3. iOS device
 
-The device is **`an iPhone`** (iPhone 17 Pro Max, UDID `00008150-00047C620A00401C`), paired to
+The device is **`an iPhone`** (iPhone 18 Pro Max, UDID `00008160-001578D93A800036`), paired to
 this Mac. Confirm it before building:
 
 ```bash
@@ -122,14 +122,14 @@ cp ~/Library/Developer/Xcode/UserData/Provisioning\ Profiles/eefe37f3-128c-4e90-
    ~/Library/MobileDevice/Provisioning\ Profiles/
 
 xcodebuild -project LLMChat.xcodeproj -scheme LLMChat -configuration Release \
-  -destination "platform=iOS,id=00008150-00047C620A00401C" \
+  -destination "platform=iOS,id=00008160-001578D93A800036" \
   -derivedDataPath /tmp/rel-ios \
   CODE_SIGN_STYLE=Automatic build
 
-xcrun devicectl device install app --device 00008150-00047C620A00401C \
+xcrun devicectl device install app --device 00008160-001578D93A800036 \
   /tmp/rel-ios/Build/Products/Release-iphoneos/LLMChat.app
 
-xcrun devicectl device info apps --device 00008150-00047C620A00401C | grep -i llmchat
+xcrun devicectl device info apps --device 00008160-001578D93A800036 | grep -i llmchat
 # → LLMChat  plus.agility.llmchat  <version>  <build>
 ```
 
