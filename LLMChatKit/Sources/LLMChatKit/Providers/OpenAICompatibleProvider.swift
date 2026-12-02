@@ -121,9 +121,10 @@ public final class OpenAICompatibleProvider: ChatProvider, @unchecked Sendable {
                             byteBuffer = []
 
                             if lineBuffer.isEmpty {
-                                // SSE event boundary
-                                if sseBuffer.hasPrefix("data: ") {
-                                    let data = String(sseBuffer.dropFirst(6))
+                                // SSE event boundary: dispatch the accumulated
+                                // data payload.
+                                if !sseBuffer.isEmpty {
+                                    let data = sseBuffer
                                     sseBuffer = ""
                                     if data == "[DONE]" {
                                         continuation.finish()
@@ -135,29 +136,38 @@ public final class OpenAICompatibleProvider: ChatProvider, @unchecked Sendable {
                                         continuation: continuation
                                     )
                                 }
-                                sseBuffer = ""
-                            } else {
-                                sseBuffer = lineBuffer
-                                lineBuffer = ""
+                            } else if lineBuffer.hasPrefix(":") {
+                                // SSE comment (e.g. `: keep-alive` keep-ups a
+                                // local server emits while a model loads) —
+                                // never touches the buffered event.
+                            } else if lineBuffer.hasPrefix("data: ") {
+                                let payload = String(lineBuffer.dropFirst(6))
+                                // Multiple data lines in one event join with
+                                // \n per the SSE spec.
+                                sseBuffer = sseBuffer.isEmpty ? payload : sseBuffer + "\n" + payload
                             }
+                            // Other field lines (event:, id:, retry:) carry
+                            // nothing this client consumes.
                         } else {
                             byteBuffer.append(byte)
                         }
                     }
 
                     // Flush any remaining bytes
-                    if !byteBuffer.isEmpty, let line = String(bytes: byteBuffer, encoding: .utf8) {
-                        sseBuffer = line
+                    if
+                        !byteBuffer.isEmpty,
+                        let line = String(bytes: byteBuffer, encoding: .utf8),
+                        line.hasPrefix("data: ")
+                    {
+                        let payload = String(line.dropFirst(6))
+                        sseBuffer = sseBuffer.isEmpty ? payload : sseBuffer + "\n" + payload
                     }
-                    if sseBuffer.hasPrefix("data: ") {
-                        let data = String(sseBuffer.dropFirst(6))
-                        if data != "[DONE]" {
-                            Self.process(
-                                data: data,
-                                accumulator: &accumulator,
-                                continuation: continuation
-                            )
-                        }
+                    if !sseBuffer.isEmpty, sseBuffer != "[DONE]" {
+                        Self.process(
+                            data: sseBuffer,
+                            accumulator: &accumulator,
+                            continuation: continuation
+                        )
                     }
                     continuation.finish()
                 } catch {

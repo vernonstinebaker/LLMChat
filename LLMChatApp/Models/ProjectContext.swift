@@ -42,10 +42,9 @@ enum ProjectContext {
         var files: [String] = []
         for case let url as URL in enumerator {
             guard files.count < maxFiles else { break }
-            guard let isDirectory = try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory else {
-                continue
-            }
-            guard isDirectory != true else { continue }
+            guard
+                let isDirectory = try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory,
+                isDirectory != true else { continue }
 
             let relativePath = url.path.replacingOccurrences(of: rootURL.path + "/", with: "")
             files.append(relativePath)

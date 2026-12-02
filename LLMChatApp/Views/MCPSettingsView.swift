@@ -364,7 +364,6 @@ struct MCPServerEditView: View {
         }
     }
 
-    @ViewBuilder
     private var transportPicker: some View {
         #if os(macOS)
             Picker("Type", selection: $server.transportType) {

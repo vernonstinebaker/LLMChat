@@ -171,8 +171,9 @@ final class KeychainStore: @unchecked Sendable {
             kSecReturnData as String: true
         ]
         var items: CFTypeRef?
-        guard SecItemCopyMatching(query as CFDictionary, &items) == errSecSuccess else { return [:] }
-        guard let list = items as? [[String: Any]] else { return [:] }
+        guard
+            SecItemCopyMatching(query as CFDictionary, &items) == errSecSuccess,
+            let list = items as? [[String: Any]] else { return [:] }
 
         var result: [String: String] = [:]
         for item in list {

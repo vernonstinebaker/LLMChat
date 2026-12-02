@@ -12,8 +12,7 @@ public enum ModelAutoCorrector {
         available: [String],
         favorites: [String]
     ) -> String? {
-        guard !available.isEmpty else { return nil }
-        guard !available.contains(selected) else { return nil }
+        guard !available.isEmpty, !available.contains(selected) else { return nil }
         if let favorite = favorites.first(where: { available.contains($0) }) {
             return favorite
         }

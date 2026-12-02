@@ -55,7 +55,14 @@
       "path": "LLMChatTests/Integration",
       "children": [
         {
-          "path": "AgentRuntimeIntegrationTests.swift",
+          "path": "KeepAliveStreamIntegrationTests.swift",
+              "target-membership": [
+                "LLMChatUnitTests/compile-sources",
+                "LLMChatIntegrationTests/compile-sources",
+                "LLMChatMacUnitTests/compile-sources",
+                "LLMChatMacIntegrationTests/compile-sources",
+              ],
+            }, {"path": "AgentRuntimeIntegrationTests.swift",
           "target-membership": [
             "LLMChatIntegrationTests/compile-sources",
             "LLMChatMacIntegrationTests/compile-sources",

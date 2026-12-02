@@ -284,16 +284,10 @@ struct WorkspaceToolExecutor: ToolExecutor {
                 guard matches.count < maxResults else { break }
                 guard
                     let isDirectory = try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory,
-                    isDirectory != true else
+                    isDirectory != true,
+                    fileSize(at: url) <= Self.maximumSearchableFileBytes,
+                    let content = try? String(contentsOf: url, encoding: .utf8) else
                 {
-                    continue
-                }
-
-                guard fileSize(at: url) <= Self.maximumSearchableFileBytes else {
-                    continue
-                }
-
-                guard let content = try? String(contentsOf: url, encoding: .utf8) else {
                     continue
                 }
 

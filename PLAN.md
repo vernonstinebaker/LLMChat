@@ -88,6 +88,7 @@ Liquid Glass design system).
 | 63 | Honest timeouts and error surfacing (LLMChat) | done | `724fde9` |
 | 64 | Absolute outbound context ceiling (LLMChat) | done | `7e8b830` |
 | 65 | Trim blank lines from model output in transcript bubbles | done | `cb93986` |
+| 66 | Fix SSE keep-alive event loss (cold-load blank transcripts) | done | `pending` |
 
 ## Global execution rules
 
@@ -1587,6 +1588,43 @@ xcodebuild test -project LLMChat.xcodeproj -scheme LLMChat-Mac \
 - [x] If UI-impacting, run the relevant UI tests on both platforms where the feature applies.
 - [x] Run full validation; review the diff for accidental unrelated changes.
 - [x] Update this plan's checkboxes **and** Progress Ledger (status + commit hash) as part of the phase commit; push; only then start the next phase.
+
+## Phase 66: Fix SSE Keep-Alive Event Loss (Cold-Load Blank Transcripts)
+
+**Status: done.** Repo: LLMChat. macOS report; defect is platform-agnostic.
+
+Report: on macOS, a conversation with `Inkling-2-Mini-4bit` selected appeared to show no reply
+text. Investigation found every layer healthy — the server streams reasoning and content deltas
+(verified over curl), replies persist (SQLite), the app restores both messages into the view
+model (`RESTORE … messages=2`), and the production bubbles render the exact stored content on
+macOS (verified with `RenderPreview` on the macOS destination). The one model-shaped difference
+is the cold-load window: LLMServerPlus emits `: keep-alive` SSE comment lines while a local
+model loads, and a freshly selected model can think for 25–45 s before its first content token.
+
+- [x] Root cause: the SSE line loop treated any non-empty line as the event payload, so a
+      comment line landing inside an event's line window (`data: {…}\n` + `: keep-alive\n` +
+      `\n`) **overwrote the buffered data line** and the event was silently dropped — up to and
+      including turns that produce nothing but `⚠️ No response received from server.`
+- [x] Fix (`OpenAICompatibleProvider`): `:`-prefixed lines are ignored (SSE comments), `data:`
+      lines accumulate into one payload joined with `\n` per the SSE spec, other field lines
+      (`event:`, `id:`, `retry:`) carry nothing this client consumes, and the `[DONE]`/EOF
+      flush paths use the same accumulation.
+- [x] Tests first (`LLMChatTests/Integration/KeepAliveStreamIntegrationTests.swift`): comments
+      before and between events are ignored (was green, pins the contract); a comment inside an
+      event window must not drop the data (was red — the exact loss case).
+- [x] Hardening found while investigating: a conversation switch with an equal message count
+      fires no `messages.count` change, leaving the macOS `LazyVStack` scroll parked where the
+      previous conversation ended; `ChatView` now also scrolls to the latest message on
+      `currentConversationID` changes. Kept the `RESTORE` debug log (same level as `LOAD`) —
+      it is what proved the restore path healthy.
+- [x] Docs: `AGENTS.md` now records that macOS UI tests run on **a MacBook Air** (SSH
+      key-enabled), never on headless **this Mac** (the scheme carries `LLMChatMacUITests`, so
+      local gate runs use `-skip-testing:LLMChatMacUITests`).
+
+Tests: 2 new integration tests; iOS simulator suite substituted iPhone 18 Pro Max (17 Pro Max
+sim absent after the OS update, per AGENTS.md); macOS suite 357 unit + 19 integration; macOS UI
+suite run on a MacBook Air; `swiftlint --strict` clean; `swiftformat --lint` clean; Periphery
+clean (Xcode quit during the scan).
 
 ## Final reminder
 

@@ -252,8 +252,10 @@ extension AppState {
     }
 
     static func loadUITestSelectedModel() -> String? {
-        guard CommandLine.arguments.contains("--uitesting") else { return nil }
-        guard let model = ProcessInfo.processInfo.environment[uiTestSelectedModelKey] else {
+        guard
+            CommandLine.arguments.contains("--uitesting"),
+            let model = ProcessInfo.processInfo.environment[uiTestSelectedModelKey] else
+        {
             return nil
         }
 
@@ -262,8 +264,7 @@ extension AppState {
     }
 
     func applyUITestWorkspaceOverridesIfNeeded() {
-        guard CommandLine.arguments.contains("--uitesting") else { return }
-        guard let conversation = currentConversation else { return }
+        guard CommandLine.arguments.contains("--uitesting"), let conversation = currentConversation else { return }
 
         if let projectRootPath = Self.loadUITestProjectRootPath() {
             conversationStore.setProjectRootPath(projectRootPath, for: conversation)
@@ -279,8 +280,10 @@ extension AppState {
     }
 
     static func loadUITestProjectRootPath() -> String? {
-        guard CommandLine.arguments.contains("--uitesting") else { return nil }
-        guard let path = ProcessInfo.processInfo.environment[uiTestProjectRootPathKey] else {
+        guard
+            CommandLine.arguments.contains("--uitesting"),
+            let path = ProcessInfo.processInfo.environment[uiTestProjectRootPathKey] else
+        {
             return nil
         }
 
@@ -289,8 +292,9 @@ extension AppState {
     }
 
     static func loadUITestBool(_ key: String) -> Bool? {
-        guard CommandLine.arguments.contains("--uitesting") else { return nil }
-        guard let value = ProcessInfo.processInfo.environment[key] else { return nil }
+        guard
+            CommandLine.arguments.contains("--uitesting"),
+            let value = ProcessInfo.processInfo.environment[key] else { return nil }
 
         switch value.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
         case "1", "true", "yes", "on":

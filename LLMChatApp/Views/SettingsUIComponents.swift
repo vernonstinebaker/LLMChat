@@ -187,7 +187,6 @@ struct SettingsSheetContent<Content: View>: View {
 }
 
 extension View {
-    @ViewBuilder
     func appSheetPresentation() -> some View {
         #if os(iOS)
             presentationDetents([.large])

@@ -254,6 +254,12 @@ struct ChatView: View {
             .onChange(of: viewModel.messages.count) { _, _ in
                 scrollToLastMessage(proxy: proxy)
             }
+            .onChange(of: appState.currentConversationID) { _, _ in
+                // A switch with an equal message count fires no count change,
+                // leaving the scroll parked where the previous conversation
+                // ended (a blank transcript on macOS LazyVStack).
+                scrollToLastMessage(proxy: proxy)
+            }
             .onChange(of: viewModel.streamingContent) { _, _ in
                 scrollToStreaming(proxy: proxy)
             }

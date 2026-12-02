@@ -10,7 +10,7 @@ final class CompactionBudgetTests: XCTestCase {
     }
 
     func testSmallerWindowIsHonoured() {
-        XCTAssertEqual(CompactionBudget.tokenBudget(window: 8_192), 8_192)
+        XCTAssertEqual(CompactionBudget.tokenBudget(window: 8192), 8192)
     }
 
     func testUnknownWindowUsesCappedFallback() {
@@ -18,7 +18,7 @@ final class CompactionBudgetTests: XCTestCase {
     }
 
     func testBudgetIsNeverLargerThanTheCeiling() {
-        for window in [1, 4_096, 32_000, 32_001, 128_000, 1_000_000] {
+        for window in [1, 4096, 32000, 32001, 128_000, 1_000_000] {
             XCTAssertLessThanOrEqual(
                 CompactionBudget.tokenBudget(window: window),
                 CompactionBudget.absoluteCeiling,
@@ -28,7 +28,7 @@ final class CompactionBudgetTests: XCTestCase {
     }
 
     func testCeilingIsUsableForALocalModel() {
-        XCTAssertLessThanOrEqual(CompactionBudget.absoluteCeiling, 32_768)
+        XCTAssertLessThanOrEqual(CompactionBudget.absoluteCeiling, 32768)
         XCTAssertGreaterThan(CompactionBudget.absoluteCeiling, 0)
     }
 }

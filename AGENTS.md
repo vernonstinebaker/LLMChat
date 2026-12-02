@@ -87,11 +87,22 @@ xcodebuild test \
   -project LLMChat.xcodeproj \
   -scheme LLMChat \
   -destination 'platform=iOS Simulator,name=iPhone 17 Pro Max'
-# macOS tests (unit + integration)
+# macOS tests (unit + integration). The scheme also contains
+# LLMChatMacUITests — those take over the host's UI session, so on
+# **this Mac** (headless; shares the machine with services and other agents)
+# they MUST be skipped here and run on **a MacBook Air** instead:
 xcodebuild test \
   -project LLMChat.xcodeproj \
   -scheme LLMChat-Mac \
-  -destination 'platform=macOS'
+  -destination 'platform=macOS' \
+  -skip-testing:LLMChatMacUITests
+# macOS UI tests — run on a MacBook Air only (SSH is key-enabled):
+#   rsync -a --delete ./ a MacBook Air.example.com:~/Programming/Swift/LLMChat/ \
+#     --exclude .git --exclude '.build' --exclude DerivedData
+#   ssh a MacBook Air.example.com \
+#     'cd ~/Programming/Swift/LLMChat && xcodebuild test \
+#      -project LLMChat.xcodeproj -scheme LLMChat-Mac \
+#      -destination "platform=macOS" -only-testing:LLMChatMacUITests'
 # periphery: periphery's own build-for-testing breaks under Xcode 27's module
 # scanner — build both platform indexes ourselves, then scan their union.
 # A single-platform index flags the other platform's #if-gated code as unused.

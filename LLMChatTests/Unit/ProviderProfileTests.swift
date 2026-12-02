@@ -33,7 +33,7 @@ final class ProviderProfileTests: XCTestCase {
 
     func testStoreDoesNotPersistAPIKeysInUserDefaults() throws {
         let suiteName = "ProviderProfileTests.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suiteName)!
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
         let profile = ProviderProfile(name: "Private", type: .anthropic, apiKey: "secret-value")
 

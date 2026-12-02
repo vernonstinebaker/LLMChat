@@ -16,8 +16,8 @@ final class SidebarSelectionUITests: XCTestCase {
             "seeded conversations did not appear"
         )
 
-        /// Row order depends on the active sort preference, so resolve rows by
-        /// vertical position and read each row's title from its label.
+        // Row order depends on the active sort preference, so resolve rows by
+        // vertical position and read each row's title from its label.
         func rowElements() -> [XCUIElement] {
             app.staticTexts
                 .matching(NSPredicate(format: "identifier == 'sidebar.conversation.row'"))

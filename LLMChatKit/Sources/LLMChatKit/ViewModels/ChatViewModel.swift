@@ -139,8 +139,8 @@ public final class ChatViewModel {
     /// after it (including any tool turns, keeping the transcript pair-safe),
     /// and resend using `runtime`.
     public func editUserMessage(id: UUID, content: String, runtime: any ChatRuntime) {
-        guard !isStreaming else { return }
         guard
+            !isStreaming,
             let index = messages.firstIndex(where: { $0.id == id }),
             messages[index].role == "user" else { return }
 
@@ -152,11 +152,11 @@ public final class ChatViewModel {
     /// Drop everything from the nearest preceding user turn through `id` and
     /// resend that turn using `runtime`.
     public func regenerateAssistantMessage(id: UUID, runtime: any ChatRuntime) {
-        guard !isStreaming else { return }
         guard
+            !isStreaming,
             let index = messages.firstIndex(where: { $0.id == id }),
-            messages[index].role == "assistant" else { return }
-        guard let userIdx = messages[..<index].lastIndex(where: { $0.role == "user" }) else { return }
+            messages[index].role == "assistant",
+            let userIdx = messages[..<index].lastIndex(where: { $0.role == "user" }) else { return }
 
         let userContent = messages[userIdx].content
         messages.removeSubrange(userIdx...)
@@ -168,8 +168,7 @@ public final class ChatViewModel {
     /// deletes its tool results, and deleting a tool result also deletes its
     /// assistant tool-call message, so the transcript never holds orphans.
     public func deleteMessage(id: UUID) {
-        guard !isStreaming else { return }
-        guard let index = messages.firstIndex(where: { $0.id == id }) else { return }
+        guard !isStreaming, let index = messages.firstIndex(where: { $0.id == id }) else { return }
 
         var range = index ..< messages.index(after: index)
         if messages[index].role == "assistant", messages[index].toolCalls != nil {

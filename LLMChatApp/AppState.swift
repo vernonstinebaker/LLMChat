@@ -236,6 +236,10 @@ final class AppState {
             let msgs = conv.messages
                 .sorted { $0.order < $1.order }
                 .map(\.asChatMessage)
+            AppState.appLogger
+                .debug(
+                    "RESTORE conv id=\(conversationID.uuidString.prefix(6), privacy: .public) title[\(conv.title, privacy: .public)] messages=\(msgs.count, privacy: .public)"
+                )
             vm.loadMessages(
                 msgs,
                 selectedModel: conv.selectedModel.isEmpty ? nil : conv.selectedModel
@@ -504,8 +508,10 @@ final class AppState {
     }
 
     private func makeWorkspaceToolCatalogs() -> [any ToolCatalog] {
-        guard currentConversationWorkspaceToolsEnabled else { return [] }
-        guard let projectRootPath = currentConversationProjectRootPath, !projectRootPath.isEmpty else {
+        guard
+            currentConversationWorkspaceToolsEnabled, let projectRootPath = currentConversationProjectRootPath,
+            !projectRootPath.isEmpty else
+        {
             return []
         }
 

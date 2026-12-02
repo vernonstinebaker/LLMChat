@@ -63,8 +63,9 @@ extension AppState {
     }
 
     func resolveToolApproval(_ pending: PendingToolApproval, approved: Bool, alwaysAllow: Bool = false) {
-        guard var queue = pendingToolApprovals[pending.conversationID] else { return }
-        guard let index = queue.firstIndex(where: { $0.id == pending.id }) else { return }
+        guard
+            var queue = pendingToolApprovals[pending.conversationID],
+            let index = queue.firstIndex(where: { $0.id == pending.id }) else { return }
         queue.remove(at: index)
         pendingToolApprovals[pending.conversationID] = queue.isEmpty ? nil : queue
         if
