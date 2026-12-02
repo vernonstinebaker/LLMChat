@@ -88,7 +88,7 @@ Liquid Glass design system).
 | 63 | Honest timeouts and error surfacing (LLMChat) | done | `724fde9` |
 | 64 | Absolute outbound context ceiling (LLMChat) | done | `7e8b830` |
 | 65 | Trim blank lines from model output in transcript bubbles | done | `cb93986` |
-| 66 | Fix SSE keep-alive event loss (cold-load blank transcripts) | done | `pending` |
+| 66 | Fix SSE keep-alive event loss (cold-load blank transcripts) | done | `514fb99` |
 
 ## Global execution rules
 
