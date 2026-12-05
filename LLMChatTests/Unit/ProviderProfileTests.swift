@@ -49,7 +49,7 @@ final class ProviderProfileTests: XCTestCase {
     @MainActor
     func testMigrationSeedsProfilesFromLegacyConfig() {
         let config = ServerConnectionConfig(
-            serverURL: "http://10.0.0.5:5801/v1",
+            serverURL: "http://192.0.2.5:5801/v1",
             authToken: "relay-token",
             providerType: .openAICompatible
         )
@@ -62,7 +62,7 @@ final class ProviderProfileTests: XCTestCase {
 
         XCTAssertEqual(profiles.count, 3)
         XCTAssertEqual(profiles[0].name, "OpenAI-Compatible")
-        XCTAssertEqual(profiles[0].baseURL, "http://10.0.0.5:5801/v1")
+        XCTAssertEqual(profiles[0].baseURL, "http://192.0.2.5:5801/v1")
         XCTAssertEqual(profiles[0].apiKey, "relay-token")
         XCTAssertTrue(profiles[0].isEnabled)
         XCTAssertEqual(profiles[1].name, "Anthropic")

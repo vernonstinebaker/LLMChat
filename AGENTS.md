@@ -1,12 +1,12 @@
 # AGENTS.md — Guidance for AI Coding Agents
 
 ## Project identity
-- Repo: `vds/LLMChat` on `orangepi:3000`
+- Repo: `vds/LLMChat` (self-hosted remote)
 - Bundle ID prefix: `plus.agility`
 - Swift 6 language mode, strict concurrency
 - Built with Xcode 27 / SDK 27; **iOS 27 and macOS 27 deployment targets**
 - The app target also builds on macOS (`SUPPORTED_PLATFORMS` includes `macosx` — an iPad-style Mac build with `#if os(macOS)` enhancements)
-- DEVELOPMENT_TEAM: `KM3W5N4WXF` (matches the sibling apps; was mis-set to the personal team `5UA94R9MZH`)
+- DEVELOPMENT_TEAM: `TEAMID`
 - `.xcodeproj` uses the Xcode 27.2 JSON format (`project.xcproj`) — **edit it directly**, then run `xcprojformatter --update LLMChat.xcodeproj` (see "Xcode project file" below)
 
 ## Skills
@@ -89,17 +89,17 @@ xcodebuild test \
   -destination 'platform=iOS Simulator,name=iPhone 17 Pro Max'
 # macOS tests (unit + integration). The scheme also contains
 # LLMChatMacUITests — those take over the host's UI session, so on
-# **this Mac** (headless; shares the machine with services and other agents)
-# they MUST be skipped here and run on **a MacBook Air** instead:
+# **the headless build host** (shares the machine with services and other agents)
+# they MUST be skipped here and run on **a desktop Mac** instead:
 xcodebuild test \
   -project LLMChat.xcodeproj \
   -scheme LLMChat-Mac \
   -destination 'platform=macOS' \
   -skip-testing:LLMChatMacUITests
-# macOS UI tests — run on a MacBook Air only (SSH is key-enabled):
-#   rsync -a --delete ./ a MacBook Air.example.com:~/Programming/Swift/LLMChat/ \
+# macOS UI tests — run on a desktop Mac only (SSH is key-enabled):
+#   rsync -a --delete ./ desktop-mac:~/Programming/Swift/LLMChat/ \
 #     --exclude .git --exclude '.build' --exclude DerivedData
-#   ssh a MacBook Air.example.com \
+#   ssh desktop-mac \
 #     'cd ~/Programming/Swift/LLMChat && xcodebuild test \
 #      -project LLMChat.xcodeproj -scheme LLMChat-Mac \
 #      -destination "platform=macOS" -only-testing:LLMChatMacUITests'
@@ -134,7 +134,7 @@ The full procedure (version bump, macOS install + ad-hoc re-sign, iOS device bui
 - **macOS needs an ad-hoc re-sign after install** (`codesign --force --deep -s -`); the Release
   build has no bundle seal.
 - **iOS device builds need the paired device id**, never `generic/platform=iOS`. The project
-  sets `DEVELOPMENT_TEAM=""` directly (matching the sibling apps), so no team override
+  sets `DEVELOPMENT_TEAM=TEAMID` directly, so no team override
   is needed on the command line. The profile is Xcode managed, so `CODE_SIGN_STYLE=Manual` fails
   — leave signing automatic. If the device isn't in the profile yet, add
   `-allowProvisioningUpdates -allowProvisioningDeviceRegistration` (requires an Apple ID signed
@@ -169,7 +169,7 @@ Work must be resumable by any agent in a fresh session:
 ## Commit conventions
 - One commit per completed phase after all gates pass
 - Format: `phase N: <summary>`
-- Push to `orangepi:3000` with `git push origin main`
+- Push to the configured remote with `git push origin main`
 
 ## Test server safety
 The `MockLLMServer` (NWListener-based) **must never** bind to port 5801 — a real local

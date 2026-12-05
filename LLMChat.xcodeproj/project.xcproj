@@ -920,7 +920,7 @@
       "product": "Products/LLMChat.app",
       "product-type": "application",
       "legacy-provisioning-style": "automatic",
-      "legacy-team-id": "KM3W5N4WXF",
+      "legacy-team-id": "TEAMID",
       "build-phases": [
         "compile-sources",
         "resources",
@@ -959,7 +959,7 @@
       "id": "1733B5643A3F36F258ABBE85",
       "product": "Products/LLMChatUnitTests.xctest",
       "product-type": "bundle.unit-test",
-      "legacy-team-id": "KM3W5N4WXF",
+      "legacy-team-id": "TEAMID",
       "dependencies": [
         "LLMChat",
       ],
@@ -994,7 +994,7 @@
       "id": "5E1ECF316C0D35F981CFB954",
       "product": "Products/LLMChatUITests.xctest",
       "product-type": "bundle.ui-testing",
-      "legacy-team-id": "KM3W5N4WXF",
+      "legacy-team-id": "TEAMID",
       "test-host-target": "LLMChat",
       "dependencies": [
         "LLMChat",
@@ -1028,7 +1028,7 @@
       "id": "F5EA46DD7C20B6B4DBEAAA71",
       "product": "Products/LLMChatIntegrationTests.xctest",
       "product-type": "bundle.unit-test",
-      "legacy-team-id": "KM3W5N4WXF",
+      "legacy-team-id": "TEAMID",
       "dependencies": [
         "LLMChat",
       ],
@@ -1063,7 +1063,7 @@
       "id": "F26FA6663CBD1359A24A97A1",
       "product": "Products/LLMChatMacUnitTests.xctest",
       "product-type": "bundle.unit-test",
-      "legacy-team-id": "KM3W5N4WXF",
+      "legacy-team-id": "TEAMID",
       "dependencies": [
         "LLMChat",
       ],
@@ -1099,7 +1099,7 @@
       "id": "7AE0BD89E2F2BCF8405F2699",
       "product": "Products/LLMChatMacIntegrationTests.xctest",
       "product-type": "bundle.unit-test",
-      "legacy-team-id": "KM3W5N4WXF",
+      "legacy-team-id": "TEAMID",
       "dependencies": [
         "LLMChat",
       ],
@@ -1136,7 +1136,7 @@
       "product": "Products/LLMChatMacUITests.xctest",
       "product-type": "bundle.ui-testing",
       "legacy-provisioning-style": "manual",
-      "legacy-team-id": "KM3W5N4WXF",
+      "legacy-team-id": "TEAMID",
       "test-host-target": "LLMChat",
       "dependencies": [
         "LLMChat",
@@ -1149,7 +1149,7 @@
         "CODE_SIGN_IDENTITY": "-",
         "CODE_SIGN_STYLE": "Manual",
         "COMBINE_HIDPI_IMAGES": "YES",
-        "DEVELOPMENT_TEAM": "",
+        "DEVELOPMENT_TEAM": "TEAMID",
         "GENERATE_INFOPLIST_FILE": "YES",
         "LD_RUNPATH_SEARCH_PATHS": [
           "$(inherited)",
@@ -1197,7 +1197,7 @@
     "COPY_PHASE_STRIP": "NO",
     "DEBUG_INFORMATION_FORMAT[config=Debug]": "dwarf",
     "DEBUG_INFORMATION_FORMAT[config=Release]": "dwarf-with-dsym",
-    "DEVELOPMENT_TEAM": "",
+    "DEVELOPMENT_TEAM": "TEAMID",
     "ENABLE_NS_ASSERTIONS[config=Release]": "NO",
     "ENABLE_STRICT_OBJC_MSGSEND": "YES",
     "ENABLE_TESTABILITY[config=Debug]": "YES",

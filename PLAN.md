@@ -1617,13 +1617,13 @@ model loads, and a freshly selected model can think for 25–45 s before its fir
       previous conversation ended; `ChatView` now also scrolls to the latest message on
       `currentConversationID` changes. Kept the `RESTORE` debug log (same level as `LOAD`) —
       it is what proved the restore path healthy.
-- [x] Docs: `AGENTS.md` now records that macOS UI tests run on **a MacBook Air** (SSH
-      key-enabled), never on headless **this Mac** (the scheme carries `LLMChatMacUITests`, so
+- [x] Docs: `AGENTS.md` now records that macOS UI tests run on **a desktop Mac** (SSH
+      key-enabled), never on the headless build host (the scheme carries `LLMChatMacUITests`, so
       local gate runs use `-skip-testing:LLMChatMacUITests`).
 
 Tests: 2 new integration tests; iOS simulator suite substituted iPhone 18 Pro Max (17 Pro Max
 sim absent after the OS update, per AGENTS.md); macOS suite 357 unit + 19 integration; macOS UI
-suite run on a MacBook Air; `swiftlint --strict` clean; `swiftformat --lint` clean; Periphery
+suite run on a desktop Mac; `swiftlint --strict` clean; `swiftformat --lint` clean; Periphery
 clean (Xcode quit during the scan).
 
 ## Final reminder

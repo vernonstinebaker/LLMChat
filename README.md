@@ -86,55 +86,25 @@ indicates they must be present".
 xcodebuild -project LLMChat.xcodeproj -scheme LLMChat-Mac -configuration Release \
   -derivedDataPath /tmp/rel-mac build
 
-# install on each Mac (this machine, then a MacBook Air)
 rsync -a --delete /tmp/rel-mac/Build/Products/Release/LLMChat.app/ /Applications/LLMChat.app/
-rsync -a --delete /tmp/rel-mac/Build/Products/Release/LLMChat.app/ \
-  a MacBook Air.example.com:/Applications/LLMChat.app/
-
-# on each Mac: seal and verify
 codesign --force --deep -s - /Applications/LLMChat.app && codesign -v /Applications/LLMChat.app
 ```
 
 ### 3. iOS device
 
-The device is **`an iPhone`** (iPhone 18 Pro Max, UDID `00008160-001578D93A800036`), paired to
-this Mac. Confirm it before building:
+Build against a paired physical device (not `generic/platform=iOS`). Leave signing automatic with your development team set in the project. If the device is new to the profile, add `-allowProvisioningUpdates -allowProvisioningDeviceRegistration`.
 
 ```bash
-xcrun devicectl list devices        # must show the device as "available (paired)"
-```
-
-Signing traps, in the order you will hit them:
-
-- **Do not use `-destination 'generic/platform=iOS'`.** Always build against the specific paired
-  device.
-- **The project sets `DEVELOPMENT_TEAM=""`** (matching the sibling apps), so no team
-  override is needed on the command line. Leave signing *automatic* — the profile is Xcode
-  managed, so `CODE_SIGN_STYLE=Manual` fails with "is Xcode managed, but signing settings require
-  a manually managed profile".
-- **Registering a new device**: if the phone isn't in the profile yet, add
-  `-allowProvisioningUpdates -allowProvisioningDeviceRegistration` (requires an Apple ID signed
-  into Xcode).
-
-```bash
-# make sure the wildcard profile is in the standard location
-cp ~/Library/Developer/Xcode/UserData/Provisioning\ Profiles/eefe37f3-128c-4e90-85b4-b269d03d9a2e.mobileprovision \
-   ~/Library/MobileDevice/Provisioning\ Profiles/
+xcrun devicectl list devices
 
 xcodebuild -project LLMChat.xcodeproj -scheme LLMChat -configuration Release \
-  -destination "platform=iOS,id=00008160-001578D93A800036" \
+  -destination "platform=iOS,id=<DEVICE_UDID>" \
   -derivedDataPath /tmp/rel-ios \
   CODE_SIGN_STYLE=Automatic build
 
-xcrun devicectl device install app --device 00008160-001578D93A800036 \
+xcrun devicectl device install app --device <DEVICE_UDID> \
   /tmp/rel-ios/Build/Products/Release-iphoneos/LLMChat.app
-
-xcrun devicectl device info apps --device 00008160-001578D93A800036 | grep -i llmchat
-# → LLMChat  plus.agility.llmchat  <version>  <build>
 ```
-
-If the wildcard profile is ever missing or expired, the recovery is to sign in to
-Xcode → Settings → Accounts on this machine and let Xcode recreate it.
 
 ## Roadmap
 
@@ -149,3 +119,7 @@ iOS 27 SDK adoption.
 - Xcode 27 / SDK 27 (iOS 27 + macOS 27 deployment targets)
 - A local OpenAI-compatible endpoint (for example a locally served MLX model) for OpenAI-compatible chats;
   Anthropic / Gemini API keys for direct cloud providers
+
+## License and support
+
+This project is licensed under the MIT License (see LICENSE). The software is provided "as is", without warranty of any kind, including merchantability or fitness for a particular purpose. There is no guarantee of ongoing development, maintenance, or support.

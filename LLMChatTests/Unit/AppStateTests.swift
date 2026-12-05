@@ -508,7 +508,7 @@ final class AppStateTests: XCTestCase {
         let profile = ProviderProfile(
             name: "Relay",
             type: .openAICompatible,
-            baseURL: "http://10.0.0.9:5801/v1",
+            baseURL: "http://192.0.2.9:5801/v1",
             apiKey: ""
         )
         appState.providerProfiles = [profile]
