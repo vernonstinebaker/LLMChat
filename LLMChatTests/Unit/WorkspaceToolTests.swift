@@ -412,10 +412,84 @@ final class WorkspaceToolTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: outsideURL.appendingPathComponent("escape.txt").path))
     }
 
+    // MARK: - Tool Name Enumeration & Unknown Tools
+
+    func testWorkspaceToolNameEnumeratesAllFiveTools() {
+        XCTAssertEqual(
+            WorkspaceToolName.allCases.map(\.rawValue),
+            ["list_files", "read_file", "search_files", "write_file", "edit_file"]
+        )
+    }
+
+    func testUnknownToolReturnsToolNotFoundError() async throws {
+        let rootURL = try makeWorkspace()
+        defer { try? FileManager.default.removeItem(at: rootURL) }
+
+        let executor = WorkspaceToolExecutor(projectRootPath: rootURL.path)
+        let result = try await executor.executeToolCall(
+            ToolCall(id: "call_1", name: "definitely_not_a_tool", argumentsJSON: "{}")
+        )
+
+        XCTAssertEqual(result, #"{"error":"Tool not found: definitely_not_a_tool"}"#)
+    }
+
     private func makeWorkspace(prefix: String = "LLMChatWorkspaceTests_") throws -> URL {
         let rootURL = FileManager.default.temporaryDirectory
             .appendingPathComponent("\(prefix)\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: rootURL, withIntermediateDirectories: true)
         return rootURL
+    }
+}
+
+// MARK: - MCP Server Config Tests
+
+final class MCPServerConfigTests: XCTestCase {
+    func testTransportPropertyForHTTP() {
+        let config = MCPServerConfig(transportType: .http, url: "https://example.com/mcp")
+        XCTAssertEqual(config.transport, .http(url: "https://example.com/mcp"))
+    }
+
+    func testTransportPropertyForStdio() {
+        let config = MCPServerConfig(
+            transportType: .stdio,
+            command: "/usr/bin/node",
+            args: ["server.js", "--port", "8080"],
+            environment: ["KEY": "VALUE"]
+        )
+        XCTAssertEqual(
+            config.transport,
+            .stdio(
+                command: "/usr/bin/node",
+                args: ["server.js", "--port", "8080"],
+                environment: ["KEY": "VALUE"]
+            )
+        )
+    }
+
+    func testCodableRoundTripPreservesAllFields() throws {
+        let config = MCPServerConfig(
+            id: UUID(),
+            label: "round-trip",
+            transportType: .stdio,
+            url: "",
+            command: "/usr/bin/node",
+            args: ["a", "b"],
+            environment: ["K": "V"]
+        )
+        let data = try JSONEncoder().encode(config)
+        let decoded = try JSONDecoder().decode(MCPServerConfig.self, from: data)
+        XCTAssertEqual(decoded, config)
+    }
+
+    func testDecodeWithoutTransportTypeDefaultsToHTTP() throws {
+        let json = #"{"label":"legacy","url":"https://example.com"}"#
+        let decoded = try JSONDecoder().decode(MCPServerConfig.self, from: Data(json.utf8))
+        XCTAssertEqual(decoded.transportType, .http)
+        XCTAssertEqual(decoded.transport, .http(url: "https://example.com"))
+    }
+
+    func testMakeClientUsesHTTPTransport() {
+        XCTAssertNotNil(MCPServerConfig(transportType: .http, url: "https://example.com/mcp").makeClient())
+        XCTAssertNil(MCPServerConfig(transportType: .http, url: "").makeClient())
     }
 }

@@ -120,4 +120,37 @@ final class CodeBlockParserTests: XCTestCase {
             ContentBlock(kind: .code("swift"), content: "let x = 42")
         ])
     }
+
+    func testEmptyInputProducesNoBlocks() {
+        let result = CodeBlockParser.parse("")
+
+        XCTAssertEqual(result.blocks, [])
+    }
+
+    func testFenceWithoutTrailingNewlineProducesEmptyCodeBlock() {
+        let result = CodeBlockParser.parse("```swift")
+
+        XCTAssertEqual(result.blocks, [
+            ContentBlock(kind: .code("swift"), content: "")
+        ])
+    }
+
+    func testAdjacentInlineCodeSpansParseSeparately() {
+        let result = CodeBlockParser.parse("`a` `b`")
+
+        XCTAssertEqual(result.blocks, [
+            ContentBlock(kind: .inlineCode, content: "a"),
+            ContentBlock(kind: .text, content: " "),
+            ContentBlock(kind: .inlineCode, content: "b")
+        ])
+    }
+
+    func testImmediatelyAdjacentInlineCodeTreatsDoubleBacktickAsLiteral() {
+        let result = CodeBlockParser.parse("`a``b`")
+
+        XCTAssertEqual(result.blocks, [
+            ContentBlock(kind: .inlineCode, content: "a"),
+            ContentBlock(kind: .text, content: "`b`")
+        ])
+    }
 }

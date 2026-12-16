@@ -74,6 +74,24 @@ final class ConversationExportImportTests: XCTestCase {
         XCTAssertTrue(markdown.hasPrefix("# Empty"))
     }
 
+    func testMarkdownExportRendersSystemAndUnknownRolesAsGenericHeaders() {
+        let messages = [
+            ChatMessage(role: "system", content: "You are a helpful assistant."),
+            ChatMessage(role: "custom", content: "A custom role message.")
+        ]
+        let markdown = ConversationMarkdownExporter.export(
+            title: "T",
+            model: "m",
+            date: Date(),
+            messages: messages
+        )
+
+        XCTAssertTrue(markdown.contains("## System"))
+        XCTAssertTrue(markdown.contains("You are a helpful assistant."))
+        XCTAssertTrue(markdown.contains("## Custom"))
+        XCTAssertTrue(markdown.contains("A custom role message."))
+    }
+
     // MARK: - Archive Round Trip
 
     func testArchiveEncodeDecodeRoundTrip() throws {
