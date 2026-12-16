@@ -120,4 +120,120 @@ final class OpenAICompatibleProviderTimeoutTests: XCTestCase {
         }
         XCTAssertEqual(text, "ok")
     }
+
+    func testHTTPErrorPropagatesBodyOnStream() async {
+        respond(status: 502, body: "upstream overloaded")
+
+        let provider = makeProvider()
+        let request = ChatCompletionRequest(
+            model: "mlx-community/Qwen3.8-27B-4bit",
+            messages: [ChatMessage(role: "user", content: "hi")]
+        )
+
+        do {
+            for try await _ in provider.stream(request) {
+                XCTFail("expected no chunks")
+            }
+            XCTFail("expected httpError")
+        } catch let error as ProviderError {
+            guard case let .httpError(code, message) = error else {
+                return XCTFail("expected .httpError, got \(error)")
+            }
+            XCTAssertEqual(code, 502)
+            XCTAssertEqual(message, "upstream overloaded")
+        } catch {
+            XCTFail("expected ProviderError, got \(error)")
+        }
+    }
+
+    func testFetchModelsHTTPErrorPropagatesBody() async {
+        respond(status: 401, body: "unauthorized")
+
+        let provider = makeProvider()
+        do {
+            _ = try await provider.fetchModels()
+            XCTFail("expected httpError")
+        } catch let error as ProviderError {
+            guard case let .httpError(code, message) = error else {
+                return XCTFail("expected .httpError, got \(error)")
+            }
+            XCTAssertEqual(code, 401)
+            XCTAssertEqual(message, "unauthorized")
+        } catch {
+            XCTFail("expected ProviderError, got \(error)")
+        }
+    }
+
+    func testInvalidBaseURLThrowsError() async {
+        let provider = OpenAICompatibleProvider(
+            baseURL: URL(string: "not-a-valid-url")!, // swiftlint:disable:this force_unwrapping
+            sessionConfiguration: .ephemeral
+        )
+        let request = ChatCompletionRequest(
+            model: "test-model",
+            messages: [ChatMessage(role: "user", content: "hi")]
+        )
+
+        do {
+            for try await _ in provider.stream(request) {
+                XCTFail("expected no chunks")
+            }
+            XCTFail("expected URL error")
+        } catch {
+            XCTAssertTrue(error is URLError || error is ProviderError)
+        }
+    }
+
+    func testMultiLineDataPayloadJoinsWithNewlines() async throws {
+        respond(body: """
+        data: {"choices":[{"delta":
+        data: {"content":"split"},"finish_reason":"stop"}]}
+
+        data: [DONE]
+
+        """)
+
+        let provider = makeProvider()
+        let request = ChatCompletionRequest(
+            model: "test-model",
+            messages: [ChatMessage(role: "user", content: "hi")]
+        )
+
+        var text = ""
+        for try await chunk in provider.stream(request) {
+            text += chunk.deltaContent ?? ""
+        }
+        XCTAssertEqual(text, "split")
+    }
+
+    func testStreamCancellationStopsEarly() async throws {
+        respond(body: """
+        data: {"choices":[{"delta":{"content":"one"}}]}
+
+        data: {"choices":[{"delta":{"content":"two"},"finish_reason":"stop"}]}
+
+        data: [DONE]
+
+        """)
+
+        let provider = makeProvider()
+        let request = ChatCompletionRequest(
+            model: "test-model",
+            messages: [ChatMessage(role: "user", content: "hi")]
+        )
+
+        let task = Task {
+            var collected: [String] = []
+            for try await chunk in provider.stream(request) {
+                if let text = chunk.deltaContent {
+                    collected.append(text)
+                    break
+                }
+            }
+            return collected
+        }
+
+        let result = try await task.value
+        XCTAssertEqual(result, ["one"])
+    }
 }

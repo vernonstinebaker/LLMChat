@@ -146,19 +146,174 @@ final class AnthropicProviderTests: XCTestCase {
     // MARK: - HTTP Error
 
     func testHTTPErrorThrows() async {
-        respond(status: 401, body: """
+        let errorBody = """
         {"type":"error","error":{"type":"authentication_error","message":"Invalid API key"}}
-        """)
+        """
+        respond(status: 401, body: errorBody)
 
         do {
             _ = try await collectChunks(from: makeProvider(), request: makeRequest())
             XCTFail("Expected ProviderError.httpError to be thrown")
         } catch let error as ProviderError {
-            if case let .httpError(code, _) = error {
+            if case let .httpError(code, message) = error {
                 XCTAssertEqual(code, 401)
+                XCTAssertTrue(message.contains("Invalid API key"), "Expected error body in message, got: \(message)")
             } else {
                 XCTFail("Expected httpError, got \(error)")
             }
+        } catch {
+            XCTFail("Unexpected error: \(error)")
+        }
+    }
+
+    func testFetchModelsHTTPErrorPropagatesBody() async {
+        let response = MockURLProtocol.makeResponse(
+            urlString: Self.baseURLString + "/models",
+            status: 429
+        )
+        MockURLProtocol.requestHandler = { _ in (response, Data("rate limited".utf8)) }
+
+        do {
+            _ = try await makeProvider().fetchModels()
+            XCTFail("Expected ProviderError.httpError to be thrown")
+        } catch let error as ProviderError {
+            guard case let .httpError(code, message) = error else {
+                return XCTFail("Expected httpError, got \(error)")
+            }
+            XCTAssertEqual(code, 429)
+            XCTAssertEqual(message, "rate limited")
+        } catch {
+            XCTFail("Unexpected error: \(error)")
+        }
+    }
+
+    // MARK: - SSE Event Lifecycle & Edge Cases
+
+    func testStreamStopsAtMessageStopAndIgnoresTrailingEvents() async throws {
+        respond(body: """
+        event: message_start
+        data: {"type":"message_start","message":{"id":"m1","usage":{"input_tokens":4,"output_tokens":0}}}
+
+        event: content_block_delta
+        data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"First"}}
+
+        event: message_stop
+        data: {"type":"message_stop"}
+
+        event: content_block_delta
+        data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Trailing"}}
+
+        """)
+
+        let chunks = try await collectChunks(from: makeProvider(), request: makeRequest())
+        XCTAssertEqual(chunks.compactMap(\.deltaContent), ["First"])
+    }
+
+    func testStreamYieldsErrorChunkAndFinishesOnSSEErrorEvent() async throws {
+        respond(body: """
+        event: message_start
+        data: {"type":"message_start","message":{"id":"m1","usage":{"input_tokens":4,"output_tokens":0}}}
+
+        event: error
+        data: {"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}
+
+        event: content_block_delta
+        data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Ignored"}}
+
+        """)
+
+        let chunks = try await collectChunks(from: makeProvider(), request: makeRequest())
+        XCTAssertEqual(chunks.compactMap(\.errorMessage), ["Overloaded"])
+        XCTAssertTrue(chunks.compactMap(\.deltaContent).isEmpty)
+    }
+
+    func testStreamIgnoresUnknownSSEEventTypes() async throws {
+        respond(body: """
+        event: ping
+        data: {"type":"ping"}
+
+        event: message_start
+        data: {"type":"message_start","message":{"id":"m1","usage":{"input_tokens":8,"output_tokens":0}}}
+
+        event: future_event
+        data: {"foo":"bar"}
+
+        event: content_block_start
+        data: {"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}
+
+        event: content_block_delta
+        data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"OK"}}
+
+        event: content_block_stop
+        data: {"type":"content_block_stop","index":0}
+
+        event: message_delta
+        data: {"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":3}}
+
+        event: message_stop
+        data: {"type":"message_stop"}
+
+        """)
+
+        let chunks = try await collectChunks(from: makeProvider(), request: makeRequest())
+        XCTAssertEqual(chunks.compactMap(\.deltaContent), ["OK"])
+        XCTAssertEqual(chunks.compactMap(\.usage).first, ChatUsage(promptTokens: 8, completionTokens: 3, totalTokens: 11))
+    }
+
+    // MARK: - Invalid URL & Cancellation
+
+    func testInvalidBaseURLThrowsError() async {
+        let provider = AnthropicProvider(
+            apiKey: "test-key",
+            baseURL: URL(string: "not-a-valid-url"),
+            sessionConfiguration: .ephemeral
+        )
+
+        do {
+            _ = try await collectChunks(from: provider, request: makeRequest())
+            XCTFail("Expected URL error")
+        } catch {
+            XCTAssertTrue(error is URLError || error is ProviderError)
+        }
+    }
+
+    func testStreamCancellationStopsEarly() async throws {
+        respond(body: """
+        event: content_block_delta
+        data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"One"}}
+
+        event: content_block_delta
+        data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Two"}}
+
+        event: message_stop
+        data: {"type":"message_stop"}
+
+        """)
+
+        let provider = makeProvider()
+        let task = Task {
+            var collected: [String] = []
+            for try await chunk in provider.stream(makeRequest()) {
+                if let text = chunk.deltaContent {
+                    collected.append(text)
+                    break
+                }
+            }
+            return collected
+        }
+
+        let result = try await task.value
+        XCTAssertEqual(result, ["One"])
+    }
+
+    func testTransportCancellationPropagates() async {
+        MockURLProtocol.requestHandler = { _ in throw URLError(.cancelled) }
+
+        do {
+            _ = try await collectChunks(from: makeProvider(), request: makeRequest())
+            XCTFail("Expected cancellation error")
+        } catch let error as URLError {
+            XCTAssertEqual(error.code, .cancelled)
         } catch {
             XCTFail("Unexpected error: \(error)")
         }
