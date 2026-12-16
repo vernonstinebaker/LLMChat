@@ -52,7 +52,7 @@ extension AppState {
             return openAIProvider
         }
         let url = URL(string: profile.resolvedBaseURL) ??
-            URL(string: "http://127.0.0.1:5801")! // swiftlint:disable:this force_unwrapping
+            URL(string: "http://127.0.0.1:5801")!
         let apiKey = providerAPIKey(for: profile)
         let configuration = profile.sessionConfiguration
         switch profile.type {
@@ -177,7 +177,7 @@ extension AppState {
     }
 
     static func makeOpenAIProvider(from config: ServerConnectionConfig) -> OpenAICompatibleProvider {
-        let url = config.baseURL ?? URL(string: "http://127.0.0.1:5801")! // swiftlint:disable:this force_unwrapping
+        let url = config.baseURL ?? URL(string: "http://127.0.0.1:5801")!
         return OpenAICompatibleProvider(baseURL: url, authToken: config.authToken)
     }
 }

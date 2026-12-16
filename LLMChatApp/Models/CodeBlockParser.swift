@@ -49,7 +49,7 @@ enum CodeBlockParser {
             }
 
             if inFencedBlock {
-                fenceContent.append(remaining.first!)
+                fenceContent.append(input[index])
             } else {
                 let previousCharacterIsBacktick = index > input.startIndex
                     && input[input.index(before: index)] == "`"
@@ -69,7 +69,7 @@ enum CodeBlockParser {
                     }
                 }
 
-                currentText.append(remaining.first!)
+                currentText.append(input[index])
             }
 
             index = input.index(after: index)

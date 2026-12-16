@@ -1,0 +1,4 @@
+# TEMPORARY RATCHET — remove in Wave 2 (Slice 2C)
+type_body_length:
+  warning: 225
+  error: 250

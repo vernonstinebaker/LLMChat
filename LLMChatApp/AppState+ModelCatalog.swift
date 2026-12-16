@@ -54,7 +54,7 @@ extension AppState {
 
     func fetchModels(for profile: ProviderProfile) async throws -> [ModelInfo] {
         let url = URL(string: profile.resolvedBaseURL) ??
-            URL(string: "http://127.0.0.1:5801")! // swiftlint:disable:this force_unwrapping
+            URL(string: "http://127.0.0.1:5801")!
         // OpenAI-compatible servers vary: some serve /models at the root,
         // others under /v1. Try the configured base first, then /v1.
         var candidates = [url]

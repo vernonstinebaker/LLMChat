@@ -10,7 +10,6 @@ import Foundation
 public final class AnthropicProvider: ChatProvider, @unchecked Sendable {
     // MARK: - Public API
 
-    // swiftlint:disable:next force_unwrapping
     public static let defaultBaseURL = URL(string: "https://api.anthropic.com/v1")!
     public static let anthropicVersion = "2023-06-01"
 

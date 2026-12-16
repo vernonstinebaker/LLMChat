@@ -1,0 +1,13 @@
+# TEMPORARY RATCHET — remove in Waves 3 & 4
+file_length:
+  warning: 650
+  error: 700
+type_body_length:
+  warning: 390
+  error: 420
+function_body_length:
+  warning: 75
+  error: 100
+cyclomatic_complexity:
+  warning: 13
+  error: 16

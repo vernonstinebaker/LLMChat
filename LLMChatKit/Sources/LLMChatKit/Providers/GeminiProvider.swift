@@ -10,14 +10,23 @@ import Foundation
 public final class GeminiProvider: ChatProvider, @unchecked Sendable {
     // MARK: - Public API
 
-    // swiftlint:disable:next force_unwrapping
     public static let defaultBaseURL = URL(string: "https://generativelanguage.googleapis.com/v1beta")!
 
     /// Live model catalog from `GET /v1beta/models`.
     public func fetchModels() async throws -> [ModelInfo] {
-        var components = URLComponents(url: baseURL.appendingPathComponent("models"), resolvingAgainstBaseURL: false)!
+        guard
+            var components = URLComponents(
+                url: baseURL.appendingPathComponent("models"),
+                resolvingAgainstBaseURL: false
+            ) else
+        {
+            throw ProviderError.invalidURL
+        }
         components.queryItems = [URLQueryItem(name: "pageSize", value: "200")]
-        var urlRequest = URLRequest(url: components.url!)
+        guard let url = components.url else {
+            throw ProviderError.invalidURL
+        }
+        var urlRequest = URLRequest(url: url)
         urlRequest.setValue(apiKey, forHTTPHeaderField: "x-goog-api-key")
         let (data, response) = try await session.data(for: urlRequest)
         guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {

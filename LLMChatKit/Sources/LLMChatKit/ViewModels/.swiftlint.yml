@@ -1,0 +1,13 @@
+# TEMPORARY RATCHET — remove in Wave 2 (Slice 2A)
+file_length:
+  warning: 540
+  error: 600
+type_body_length:
+  warning: 300
+  error: 350
+function_body_length:
+  warning: 145
+  error: 160
+cyclomatic_complexity:
+  warning: 30
+  error: 35

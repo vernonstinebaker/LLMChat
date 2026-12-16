@@ -10,8 +10,6 @@ excluded:
 
 disabled_rules:
   - trailing_whitespace
-  - cyclomatic_complexity
-  - function_body_length
   - identifier_name
   - opening_brace
 
@@ -21,10 +19,17 @@ opt_in_rules:
   - first_where
   - flatmap_over_map_reduce
   - force_cast
+  - force_unwrapping
+  - implicitly_unwrapped_optional
+  - untyped_error_in_catch
+  - fatal_error_message
   - redundant_nil_coalescing
+  - implicit_optional_initialization
   - sorted_first_last
   - toggle_bool
   - unneeded_parentheses_in_closure_argument
+  - modifier_order
+  - sorted_imports
 
 line_length:
   warning: 120
@@ -32,12 +37,40 @@ line_length:
   ignores_comments: true
   ignores_interpolated_strings: true
 
-type_body_length:
-  warning: 400
-  error: 500
+cyclomatic_complexity:
+  warning: 10
+  error: 15
+
+nesting:
+  type_level: 2
+  function_level: 3
 
 file_length:
-  warning: 750
-  error: 900
+  warning: 350
+  error: 500
+
+type_body_length:
+  warning: 200
+  error: 300
+
+function_body_length:
+  warning: 60
+  error: 100
+
+function_parameter_count:
+  warning: 5
+  error: 6
+
+force_unwrapping: error
+force_cast: error
+force_try: error
+implicitly_unwrapped_optional: error
+
+custom_rules:
+  disable_requires_reason:
+    name: "SwiftLint Disable Requires Reason"
+    regex: 'swiftlint:disable(?![^\n]*//\s*reason:)'
+    message: "Every swiftlint:disable must include a '// reason: ...' justification comment."
+    severity: error
 
 reporter: "xcode"
