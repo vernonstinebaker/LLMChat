@@ -118,11 +118,100 @@ final class GeminiProviderTests: XCTestCase {
             _ = try await collectChunks(from: makeProvider(), request: makeRequest())
             XCTFail("Expected ProviderError.httpError to be thrown")
         } catch let error as ProviderError {
-            if case let .httpError(code, _) = error {
+            if case let .httpError(code, message) = error {
                 XCTAssertEqual(code, 403)
+                XCTAssertTrue(message.contains("API key not valid"), "Expected error body in message, got: \(message)")
             } else {
                 XCTFail("Expected httpError, got \(error)")
             }
+        } catch {
+            XCTFail("Unexpected error: \(error)")
+        }
+    }
+
+    func testFetchModelsHTTPErrorPropagatesBody() async {
+        let response = MockURLProtocol.makeResponse(
+            urlString: Self.baseURLString + "/v1beta/models",
+            status: 500
+        )
+        MockURLProtocol.requestHandler = { _ in (response, Data("internal error".utf8)) }
+
+        do {
+            _ = try await makeProvider().fetchModels()
+            XCTFail("Expected ProviderError.httpError to be thrown")
+        } catch let error as ProviderError {
+            guard case let .httpError(code, message) = error else {
+                return XCTFail("Expected httpError, got \(error)")
+            }
+            XCTAssertEqual(code, 500)
+            XCTAssertEqual(message, "internal error")
+        } catch {
+            XCTFail("Unexpected error: \(error)")
+        }
+    }
+
+    // MARK: - Invalid URL & Cancellation
+
+    func testInvalidBaseURLThrowsError() async {
+        let provider = GeminiProvider(
+            apiKey: "test-key",
+            baseURL: URL(string: "not-a-valid-url"),
+            sessionConfiguration: .ephemeral
+        )
+
+        do {
+            _ = try await collectChunks(from: provider, request: makeRequest())
+            XCTFail("Expected URL error")
+        } catch {
+            XCTAssertTrue(error is URLError || error is ProviderError)
+        }
+    }
+
+    func testBadURLErrorFromTransportPropagates() async {
+        MockURLProtocol.requestHandler = { _ in throw URLError(.badURL) }
+
+        do {
+            _ = try await collectChunks(from: makeProvider(), request: makeRequest())
+            XCTFail("Expected URLError(.badURL)")
+        } catch let error as URLError {
+            XCTAssertEqual(error.code, .badURL)
+        } catch {
+            XCTFail("Unexpected error: \(error)")
+        }
+    }
+
+    func testStreamCancellationStopsEarly() async throws {
+        respond(body: """
+        data: {"candidates":[{"content":{"parts":[{"text":"First"}],"role":"model"}}]}
+
+        data: {"candidates":[{"content":{"parts":[{"text":"Second"}],"role":"model"},"finishReason":"STOP"}]}
+
+        """)
+
+        let provider = makeProvider()
+        let task = Task {
+            var collected: [String] = []
+            for try await chunk in provider.stream(makeRequest()) {
+                if let text = chunk.deltaContent {
+                    collected.append(text)
+                    break
+                }
+            }
+            return collected
+        }
+
+        let result = try await task.value
+        XCTAssertEqual(result, ["First"])
+    }
+
+    func testTransportCancellationPropagates() async {
+        MockURLProtocol.requestHandler = { _ in throw URLError(.cancelled) }
+
+        do {
+            _ = try await collectChunks(from: makeProvider(), request: makeRequest())
+            XCTFail("Expected cancellation error")
+        } catch let error as URLError {
+            XCTAssertEqual(error.code, .cancelled)
         } catch {
             XCTFail("Unexpected error: \(error)")
         }
