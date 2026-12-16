@@ -7,7 +7,7 @@ import SwiftUI
         }
 
         var modelSelectorBar: some View {
-            Button { showModelPicker = true } label: {
+            Button { activeSheet = .modelPicker } label: {
                 HStack(spacing: 10) {
                     Label {
                         Text(viewModel.selectedModel.isEmpty ? "Select Model" : shortModelName(viewModel.selectedModel))

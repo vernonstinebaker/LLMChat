@@ -72,7 +72,7 @@ struct ConversationHistoryView: View {
                     allowsMultipleSelection: false
                 ) { result in
                     if case let .success(urls) = result, let url = urls.first {
-                        try? appState.importConversationArchive(from: url)
+                        _ = try? appState.importConversationArchive(from: url)
                     }
                 }
                 .sheet(isPresented: Binding(

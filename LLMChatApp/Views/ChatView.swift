@@ -3,6 +3,27 @@ import PhotosUI
 import SwiftUI
 import UniformTypeIdentifiers
 
+enum ChatSheet: Identifiable {
+    case editMessage(ChatMessage)
+    case fillTemplate(PromptTemplateRecord)
+    #if !os(macOS)
+        case modelPicker
+    #endif
+
+    var id: String {
+        switch self {
+        case let .editMessage(message):
+            "editMessage-\(message.id.uuidString)"
+        case let .fillTemplate(template):
+            "fillTemplate-\(template.id.uuidString)"
+        #if !os(macOS)
+            case .modelPicker:
+                "modelPicker"
+        #endif
+        }
+    }
+}
+
 @MainActor
 struct ChatView: View {
     @Environment(AppState.self) var appState
@@ -12,52 +33,11 @@ struct ChatView: View {
     var onShowSettings: (() -> Void)?
     var onShowChatSettings: (() -> Void)?
 
-    #if !os(macOS)
-        @State var showModelPicker = false
-    #endif
-    @State private var editingMessage: ChatMessage?
+    @State var activeSheet: ChatSheet?
     @State private var pendingPhotoItems: [PhotosPickerItem] = []
     @State private var showFilePicker = false
-    @State private var templateBeingFilled: PromptTemplateRecord?
     @State private var transcriptSearchText = ""
     @State private var currentMatchIndex = 0
-
-    private var searchMatches: [ChatMessage] {
-        let query = transcriptSearchText.trimmingCharacters(in: .whitespaces)
-        guard !query.isEmpty else { return [] }
-        return viewModel.messages.filter { message in
-            message.content.localizedCaseInsensitiveContains(query)
-                || (message.reasoningContent ?? "").localizedCaseInsensitiveContains(query)
-        }
-    }
-
-    private var searchMatchIDs: Set<UUID> {
-        Set(searchMatches.map(\.id))
-    }
-
-    private var currentSearchMatch: ChatMessage? {
-        let matches = searchMatches
-        guard !matches.isEmpty else { return nil }
-        return matches[min(currentMatchIndex, matches.count - 1)]
-    }
-
-    #if os(macOS)
-        private var platformBody: some View {
-            macChatBody
-        }
-
-        private var searchPlacement: SearchFieldPlacement {
-            .toolbar
-        }
-    #else
-        private var platformBody: some View {
-            iosChatBody
-        }
-
-        private var searchPlacement: SearchFieldPlacement {
-            .navigationBarDrawer(displayMode: .automatic)
-        }
-    #endif
 
     var body: some View {
         platformBody
@@ -87,6 +67,9 @@ struct ChatView: View {
                     importTextFiles(urls)
                 }
             }
+            .sheet(item: $activeSheet) { sheet in
+                sheetContent(for: sheet)
+            }
             .sheet(item: Binding(
                 get: { appState.pendingToolApproval },
                 set: { _ in }
@@ -96,8 +79,39 @@ struct ChatView: View {
                 }
             }
     }
+}
+
+// MARK: - Subviews & Sheet Routing
+
+extension ChatView {
+    private var searchMatches: [ChatMessage] {
+        let query = transcriptSearchText.trimmingCharacters(in: .whitespaces)
+        guard !query.isEmpty else { return [] }
+        return viewModel.messages.filter { message in
+            message.content.localizedCaseInsensitiveContains(query)
+                || (message.reasoningContent ?? "").localizedCaseInsensitiveContains(query)
+        }
+    }
+
+    private var searchMatchIDs: Set<UUID> {
+        Set(searchMatches.map(\.id))
+    }
+
+    private var currentSearchMatch: ChatMessage? {
+        let matches = searchMatches
+        guard !matches.isEmpty else { return nil }
+        return matches[min(currentMatchIndex, matches.count - 1)]
+    }
 
     #if os(macOS)
+        private var platformBody: some View {
+            macChatBody
+        }
+
+        private var searchPlacement: SearchFieldPlacement {
+            .toolbar
+        }
+
         private var macChatBody: some View {
             VStack(spacing: 0) {
                 ModelSelectorBar(viewModel: viewModel)
@@ -109,20 +123,6 @@ struct ChatView: View {
             }
             .background(macChatBackground)
             .navigationTitle(conversationTitle)
-            .sheet(item: $templateBeingFilled) { template in
-                TemplateFillSheet(template: template) { filled in
-                    insertTemplate(filled)
-                }
-            }
-            .sheet(item: $editingMessage) { message in
-                EditUserMessageSheet(message: message) { content in
-                    viewModel.editUserMessage(
-                        id: message.id,
-                        content: content,
-                        runtime: appState.makeChatRuntime()
-                    )
-                }
-            }
         }
 
         private var macChatBackground: some View {
@@ -143,12 +143,39 @@ struct ChatView: View {
                 .title ?? "LLMChat"
         }
     #else
+        private var platformBody: some View {
+            iosChatBody
+        }
+
+        private var searchPlacement: SearchFieldPlacement {
+            .navigationBarDrawer(displayMode: .automatic)
+        }
+
         private var iosChatBody: some View {
             VStack(spacing: 0) {
                 messagesArea
                 inputArea
             }
-            .sheet(isPresented: $showModelPicker) {
+        }
+    #endif
+
+    @ViewBuilder
+    private func sheetContent(for sheet: ChatSheet) -> some View {
+        switch sheet {
+        case let .editMessage(message):
+            EditUserMessageSheet(message: message) { content in
+                viewModel.editUserMessage(
+                    id: message.id,
+                    content: content,
+                    runtime: appState.makeChatRuntime()
+                )
+            }
+        case let .fillTemplate(template):
+            TemplateFillSheet(template: template) { filled in
+                insertTemplate(filled)
+            }
+        #if !os(macOS)
+            case .modelPicker:
                 ModelPickerSheet(
                     models: appState.availableModels,
                     modelPreferences: appState.modelPreferences,
@@ -157,18 +184,9 @@ struct ChatView: View {
                     onRefresh: refreshModels,
                     selectedModel: $viewModel.selectedModel
                 )
-            }
-            .sheet(item: $editingMessage) { message in
-                EditUserMessageSheet(message: message) { content in
-                    viewModel.editUserMessage(
-                        id: message.id,
-                        content: content,
-                        runtime: appState.makeChatRuntime()
-                    )
-                }
-            }
+        #endif
         }
-    #endif
+    }
 
     private var messagesArea: some View {
         ScrollViewReader { proxy in
@@ -181,10 +199,10 @@ struct ChatView: View {
                     ForEach(viewModel.messages) { message in
                         FinalMessageBubble(
                             message: message,
-                            onRetry: message.role == "assistant" && !viewModel.isStreaming
+                            onRetry: message.messageRole == .assistant && !viewModel.isStreaming
                                 ? { retryMessage(message) } : nil,
-                            onEdit: message.role == "user" && !viewModel.isStreaming
-                                ? { editingMessage = message } : nil,
+                            onEdit: message.messageRole == .user && !viewModel.isStreaming
+                                ? { activeSheet = .editMessage(message) } : nil,
                             onDelete: viewModel.isStreaming ? nil : {
                                 viewModel.deleteMessage(id: message.id)
                             },
@@ -281,7 +299,7 @@ extension ChatView {
     }
 
     private func shouldAnchorToTop(_ message: ChatMessage) -> Bool {
-        guard message.role == "assistant" else { return false }
+        guard message.messageRole == .assistant else { return false }
         if let reasoning = message.reasoningContent, !reasoning.isEmpty {
             return true
         }
@@ -540,7 +558,7 @@ extension ChatView {
                     if placeholders.isEmpty {
                         insertTemplate(template.body)
                     } else {
-                        templateBeingFilled = template
+                        activeSheet = .fillTemplate(template)
                     }
                 } label: {
                     Text(template.name)
