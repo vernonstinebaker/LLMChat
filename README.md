@@ -92,27 +92,18 @@ override that with the Developer ID identity, hardened runtime, and
 Do not ad-hoc re-sign released copies.
 
 ```bash
-xcodebuild -project LLMChat.xcodeproj -scheme LLMChat-Mac -configuration Release \
-  -derivedDataPath /tmp/rel-mac build
-
-rsync -a --delete /tmp/rel-mac/Build/Products/Release/LLMChat.app/ /Applications/LLMChat.app/
-codesign --force --deep -s - /Applications/LLMChat.app && codesign -v /Applications/LLMChat.app
+Scripts/release.sh mac
+ditto /tmp/rel-mac/Build/Products/Release/LLMChat.app /Applications/LLMChat.app
+codesign --verify --deep --strict /Applications/LLMChat.app
 ```
 
 ### 3. iOS device
 
-Build against a paired physical device (not `generic/platform=iOS`). Leave signing automatic with your development team set in the project. If the device is new to the profile, add `-allowProvisioningUpdates -allowProvisioningDeviceRegistration`.
+Build against a paired physical device (not `generic/platform=iOS`). Signing uses `DEVELOPMENT_TEAM` from `~/Config/Local.xcconfig` (since `project.xcproj` carries placeholder `TEAMID`) with automatic provisioning updates.
 
 ```bash
 xcrun devicectl list devices
-
-xcodebuild -project LLMChat.xcodeproj -scheme LLMChat -configuration Release \
-  -destination "platform=iOS,id=<DEVICE_UDID>" \
-  -derivedDataPath /tmp/rel-ios \
-  CODE_SIGN_STYLE=Automatic build
-
-xcrun devicectl device install app --device <DEVICE_UDID> \
-  /tmp/rel-ios/Build/Products/Release-iphoneos/LLMChat.app
+Scripts/release.sh ios <DEVICE_UDID>
 ```
 
 ## Roadmap

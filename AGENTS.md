@@ -113,21 +113,9 @@ xcodebuild test \
 #      -project LLMChat.xcodeproj -scheme LLMChat-Mac \
 #      -destination "platform=macOS" -only-testing:LLMChatMacUITests'
 # periphery: periphery's own build-for-testing breaks under Xcode 27's module
-# scanner — build both platform indexes ourselves, then scan their union.
-# A single-platform index flags the other platform's #if-gated code as unused.
-xcodebuild build-for-testing \
-  -project LLMChat.xcodeproj \
-  -scheme LLMChat \
-  -destination 'platform=iOS Simulator,name=iPhone 17 Pro Max' \
-  -derivedDataPath /tmp/llmchat-dd COMPILER_INDEX_STORE_ENABLE="YES"
-xcodebuild build-for-testing \
-  -project LLMChat.xcodeproj \
-  -scheme LLMChat-Mac \
-  -destination 'platform=macOS' \
-  -derivedDataPath /tmp/llmchat-mac-dd COMPILER_INDEX_STORE_ENABLE="YES"
-periphery scan --skip-build \
-  --index-store-path /tmp/llmchat-dd/Index.noindex/DataStore \
-  --index-store-path /tmp/llmchat-mac-dd/Index.noindex/DataStore
+# scanner — Scripts/periphery-isolated.sh builds both platform indexes and scans
+# their union via --generic-project-config (required for JSON project.xcproj).
+make dead-code
 ```
 If the named simulator does not exist on the machine, pick an available iPhone sim from
 `xcrun simctl list devices available` and note the substitution. Run focused tests first,
@@ -135,21 +123,19 @@ then the full gates, before each phase commit.
 
 ## Deploying a release
 
-The full procedure (version bump, macOS install + ad-hoc re-sign, iOS device build/install) is in
-`README.md` → **Releasing**. Follow it there; this section only records the traps that cost time:
+The full procedure is in `README.md` → **Releasing** (`Scripts/release.sh mac` / `Scripts/release.sh ios <UDID>`). Signing values (`DEVELOPMENT_TEAM`, `RELEASE_CODE_SIGN_IDENTITY`, `NOTARIZATION_KEYCHAIN_PROFILE`) come from the environment or `~/Config/Local.xcconfig` because `project.xcproj` carries placeholder `TEAMID`. Traps that cost time:
 
 - **The version is in `LLMChatApp/Resources/Info.plist`**. Bumping only
   `MARKETING_VERSION` ships the previous version, because `GENERATE_INFOPLIST_FILE` is `NO`.
-- **macOS needs an ad-hoc re-sign after install** (`codesign --force --deep -s -`); the Release
-  build has no bundle seal.
-- **iOS device builds need the paired device id**, never `generic/platform=iOS`. The project
-  sets `DEVELOPMENT_TEAM=TEAMID` directly, so no team override
-  is needed on the command line. The profile is Xcode managed, so `CODE_SIGN_STYLE=Manual` fails
-  — leave signing automatic. If the device isn't in the profile yet, add
-  `-allowProvisioningUpdates -allowProvisioningDeviceRegistration` (requires an Apple ID signed
-  into Xcode).
-- **Battery on the device**: bump `CFBundleVersion`, or the install will not replace the build
-  already on the phone.
+- **macOS Developer ID signing & notarization**: use `CODE_SIGN_STYLE=Manual`,
+  `CODE_SIGNING_ALLOWED=YES`, `ENABLE_HARDENED_RUNTIME=YES`, and
+  `CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO` (otherwise notarization rejects `get-task-allow`);
+  never ad-hoc re-sign released macOS copies, and copy with `ditto` (not `cp -R`).
+- **iOS device builds need the paired device id**, never `generic/platform=iOS`. Pass
+  `DEVELOPMENT_TEAM=<TEAM>` with `CODE_SIGN_STYLE=Automatic` and `-allowProvisioningUpdates`
+  (add `-allowProvisioningDeviceRegistration` if the device is new to the profile).
+- **Replace installed build on device**: bump `CFBundleVersion`, or the install will not replace
+  the build already on the phone.
 
 ## Xcode project file
 `LLMChat.xcodeproj` was migrated off XcodeGen to the Xcode 27.2 JSON format. `project.xcproj` is
