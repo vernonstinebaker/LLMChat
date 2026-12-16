@@ -1,6 +1,5 @@
 #if os(macOS)
     import LLMChatKit
-    import OSLog
     import SwiftUI
     import UniformTypeIdentifiers
 
@@ -11,18 +10,11 @@
         @Environment(AppState.self) private var appState
         @State private var searchText = ""
         @State private var renamingConversation: ConversationRecord?
-        @State private var renameText = ""
+        @State private var exportTarget: ConversationRecord?
+        @State private var exportKind: ConversationTransferKind = .markdown
+        @State private var showImporter = false
         let onNewConversation: () -> Void
         let onSettings: () -> Void
-
-        private var filteredConversations: [ConversationRecord] {
-            appState.conversationStore.search(query: searchText)
-        }
-
-        private var currentConversation: ConversationRecord? {
-            guard let id = appState.currentConversationID else { return nil }
-            return appState.conversationStore.conversations.first(where: { $0.id == id })
-        }
 
         var body: some View {
             VStack(spacing: 0) {
@@ -59,7 +51,7 @@
                                 conversation: conv,
                                 isSelected: appState.currentConversationID == conv.id,
                                 isStreaming: appState.chatViewModelCache[conv.id]?.isStreaming ?? false,
-                                onRename: { beginRename(conv) },
+                                onRename: { renamingConversation = conv },
                                 onTogglePin: { appState.togglePinned(for: conv) },
                                 onDelete: { appState.deleteConversation(conv) },
                                 exportTarget: $exportTarget,
@@ -129,37 +121,39 @@
                 allowsMultipleSelection: false
             ) { result in
                 if case let .success(urls) = result, let url = urls.first {
-                    try? appState.importConversationArchive(from: url)
+                    _ = try? appState.importConversationArchive(from: url)
                 }
             }
         }
+    }
 
-        @State private var exportTarget: ConversationRecord?
-        @State private var exportKind: ConversationTransferKind = .markdown
-        @State private var showImporter = false
+    private extension MacSidebarView {
+        var filteredConversations: [ConversationRecord] {
+            appState.conversationStore.search(query: searchText)
+        }
 
-        private var markdownDocument: MarkdownExportDocument? {
+        var currentConversation: ConversationRecord? {
+            guard let id = appState.currentConversationID else { return nil }
+            return appState.conversationStore.conversations.first(where: { $0.id == id })
+        }
+
+        var markdownDocument: MarkdownExportDocument? {
             guard let target = exportTarget else { return nil }
             return MarkdownExportDocument(text: appState.markdownExport(for: target))
         }
 
-        private var archiveDocument: ArchiveExportDocument? {
+        var archiveDocument: ArchiveExportDocument? {
             guard let target = exportTarget else { return nil }
             return ArchiveExportDocument(data: (try? appState.archive(for: target).encodedData()) ?? Data())
         }
 
-        private func sanitizedFilename(_ title: String) -> String {
+        func sanitizedFilename(_ title: String) -> String {
             let invalid = CharacterSet(charactersIn: "/\\:?%*|\"<>")
             let cleaned = title.components(separatedBy: invalid).joined(separator: "-")
             return cleaned.isEmpty ? "conversation" : cleaned
         }
 
-        private func beginRename(_ conv: ConversationRecord) {
-            renameText = conv.title
-            renamingConversation = conv
-        }
-
-        private var settingsGear: some View {
+        var settingsGear: some View {
             HStack {
                 Button {
                     onSettings()
@@ -184,7 +178,7 @@
             .padding(.top, 6)
         }
 
-        private var sidebarHeader: some View {
+        var sidebarHeader: some View {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 4) {
@@ -198,9 +192,7 @@
                                 if !currentConversation.selectedModel.isEmpty {
                                     Text(shortModelName(currentConversation.selectedModel))
                                         .lineLimit(1)
-                                }
 
-                                if !currentConversation.selectedModel.isEmpty {
                                     Circle()
                                         .fill(.tertiary)
                                         .frame(width: 3, height: 3)
@@ -263,7 +255,7 @@
             .background(.bar)
         }
 
-        private func shortModelName(_ id: String) -> String {
+        func shortModelName(_ id: String) -> String {
             id.components(separatedBy: "/").last ?? id
         }
     }
