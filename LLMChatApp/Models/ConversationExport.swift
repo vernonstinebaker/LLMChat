@@ -14,12 +14,12 @@ enum ConversationMarkdownExporter {
         lines.append("")
 
         for message in messages {
-            switch message.role {
-            case "user":
+            switch message.messageRole {
+            case .user:
                 lines.append("## User")
                 lines.append("")
                 lines.append(message.content)
-            case "assistant":
+            case .assistant:
                 lines.append("## Assistant")
                 lines.append("")
                 if let reasoning = message.reasoningContent, !reasoning.isEmpty {
@@ -39,13 +39,13 @@ enum ConversationMarkdownExporter {
                         lines.append("```")
                     }
                 }
-            case "tool":
+            case .tool:
                 lines.append("### Tool result: `\(message.toolName ?? "unknown")`")
                 lines.append("")
                 lines.append("```")
                 lines.append(message.content)
                 lines.append("```")
-            default:
+            case .system, .none:
                 lines.append("## \(message.role.capitalized)")
                 lines.append("")
                 lines.append(message.content)

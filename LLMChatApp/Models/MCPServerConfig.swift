@@ -16,6 +16,15 @@ enum MCPTransportType: String, Codable, CaseIterable {
     }
 }
 
+// MARK: - MCP Server Transport
+
+/// The resolved transport for an MCP server, derived from its `transportType`
+/// plus the relevant connection fields.
+enum MCPServerTransport: Equatable, Sendable {
+    case http(url: String)
+    case stdio(command: String, args: [String], environment: [String: String])
+}
+
 // MARK: - MCP Server Config
 
 /// Reusable configuration for a single MCP server.
@@ -79,16 +88,25 @@ struct MCPServerConfig: Codable, Identifiable, Equatable {
 
     // MARK: - Conversion
 
+    /// The resolved transport for this config, built from `transportType` and
+    /// the matching connection fields.
+    var transport: MCPServerTransport {
+        switch transportType {
+        case .http: .http(url: url)
+        case .stdio: .stdio(command: command, args: args, environment: environment)
+        }
+    }
+
     /// Build an `MCPClient` from this config, or `nil` if the config is invalid.
     func makeClient(sessionConfiguration: URLSessionConfiguration? = nil) -> LLMChatKit.MCPClient? {
-        switch transportType {
-        case .http:
+        switch transport {
+        case let .http(url):
             guard let parsedURL = URL(string: url), !url.isEmpty else { return nil }
             return LLMChatKit.MCPClient(
                 transport: .http(url: parsedURL),
                 sessionConfiguration: sessionConfiguration
             )
-        case .stdio:
+        case let .stdio(command, args, environment):
             #if os(macOS)
                 guard !command.isEmpty else { return nil }
                 return LLMChatKit.MCPClient(
