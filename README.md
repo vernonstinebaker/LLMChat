@@ -69,6 +69,11 @@ xcodebuild test -project LLMChat.xcodeproj -scheme LLMChat-Mac \
 
 ## Releasing
 
+`Scripts/release.sh mac` Developer ID signs, notarizes, and staples the macOS app;
+`Scripts/release.sh ios <udid>` builds and installs on a paired device. Signing values
+(team, identity, notary profile) are read from `~/Config/Local.xcconfig`, never committed.
+The manual steps below are the underlying commands.
+
 ### 1. Bump the version
 
 The version lives in **`LLMChatApp/Resources/Info.plist`** — `CFBundleShortVersionString`
@@ -81,9 +86,10 @@ The build number must increase for a device install to replace the previous buil
 
 ### 2. macOS
 
-Released unsigned by design (`CODE_SIGNING_ALLOWED[sdk=macosx*]: NO`), so each installed copy is
-ad-hoc re-signed — without it `codesign -v` fails with "code has no resources but signature
-indicates they must be present".
+The project builds unsigned by default (`CODE_SIGNING_ALLOWED[sdk=macosx*]: NO`); releases
+override that with the Developer ID identity, hardened runtime, and
+`CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO` (otherwise notarization rejects `get-task-allow`).
+Do not ad-hoc re-sign released copies.
 
 ```bash
 xcodebuild -project LLMChat.xcodeproj -scheme LLMChat-Mac -configuration Release \
