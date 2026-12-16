@@ -64,6 +64,26 @@ public enum TokenEstimator {
 /// server-learned windows (parsed from provider errors), user overrides, and
 /// model-family heuristics.
 public struct ContextWindowResolver: Codable, Sendable, Equatable {
+    private static let windowRules: [(needle: String, window: Int)] = [
+        ("gemini", 1_000_000),
+        ("claude", 200_000),
+        ("gpt-4o", 128_000),
+        ("gpt-4.1", 128_000),
+        ("gpt-5", 128_000),
+        ("llama-3", 131_072),
+        ("llama3", 131_072),
+        ("qwen", 131_072),
+        ("deepseek", 131_072),
+        ("glm", 131_072),
+        ("kimi", 262_144),
+        ("moonshot", 262_144),
+        ("minimax", 1_000_000),
+        ("mistral", 32768),
+        ("mixtral", 32768),
+        ("phi", 131_072),
+        ("gemma", 131_072)
+    ]
+
     public var learnedWindows: [String: Int] = [:]
     public var userOverrides: [String: Int] = [:]
 
@@ -87,43 +107,7 @@ public struct ContextWindowResolver: Codable, Sendable, Equatable {
     /// family is unknown.
     public static func defaultWindow(forModel model: String) -> Int? {
         let name = model.lowercased()
-        if name.contains("gemini") {
-            return 1_000_000
-        }
-        if name.contains("claude") {
-            return 200_000
-        }
-        if name.contains("gpt-4o") || name.contains("gpt-4.1") || name.contains("gpt-5") {
-            return 128_000
-        }
-        if name.contains("llama-3") || name.contains("llama3") {
-            return 131_072
-        }
-        if name.contains("qwen") {
-            return 131_072
-        }
-        if name.contains("deepseek") {
-            return 131_072
-        }
-        if name.contains("glm") {
-            return 131_072
-        }
-        if name.contains("kimi") || name.contains("moonshot") {
-            return 262_144
-        }
-        if name.contains("minimax") {
-            return 1_000_000
-        }
-        if name.contains("mistral") || name.contains("mixtral") {
-            return 32768
-        }
-        if name.contains("phi") {
-            return 131_072
-        }
-        if name.contains("gemma") {
-            return 131_072
-        }
-        return nil
+        return windowRules.first { name.contains($0.needle) }?.window
     }
 
     /// Extract a server-reported context window from a provider error message.
@@ -133,31 +117,17 @@ public struct ContextWindowResolver: Codable, Sendable, Equatable {
         let lowered = message.lowercased()
         guard lowered.contains("context length") || lowered.contains("too long") else { return nil }
 
-        // "maximum context length is 8192 tokens"
-        if let range = lowered.range(of: "maximum context length is ") {
-            let tail = lowered[range.upperBound...]
-            let number = tail.prefix { $0.isNumber }
-            if let value = Int(number) {
-                return value
-            }
-        }
-        // "… 250000 tokens > 200000 maximum"
-        if let range = lowered.range(of: "> ") {
-            let tail = lowered[range.upperBound...]
-            let number = tail.prefix { $0.isNumber }
-            if let value = Int(number) {
-                return value
-            }
-        }
-        // "maximum of 200000 tokens"
-        if let range = lowered.range(of: "maximum of ") {
-            let tail = lowered[range.upperBound...]
-            let number = tail.prefix { $0.isNumber }
-            if let value = Int(number) {
+        for marker in ["maximum context length is ", "> ", "maximum of "] {
+            if let value = number(after: marker, in: lowered) {
                 return value
             }
         }
         return nil
+    }
+
+    private static func number(after marker: String, in text: String) -> Int? {
+        guard let range = text.range(of: marker) else { return nil }
+        return Int(text[range.upperBound...].prefix { $0.isNumber })
     }
 }
 

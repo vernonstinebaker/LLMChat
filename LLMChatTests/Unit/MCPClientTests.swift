@@ -81,6 +81,56 @@ final class MCPClientTests: XCTestCase {
         XCTAssertEqual(tools[1].name, "echo")
     }
 
+    func testEnsureInitializedIsIdempotentAcrossCalls() async throws {
+        let counter = Counter()
+        let url = Self.serverURL.absoluteString
+        let response = MockURLProtocol.makeResponse(urlString: url, status: 200)
+        let bodies = [
+            #"{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2024-11-05","capabilities":{}}}"#,
+            #"{"jsonrpc":"2.0","id":2,"result":{"tools":[{"name":"ping","description":"Ping","inputSchema":{}}]}}"#,
+            #"{"jsonrpc":"2.0","id":3,"result":{"content":[{"type":"text","text":"pong"}]}}"#
+        ]
+        MockURLProtocol.requestHandler = { _ in
+            let body = bodies[min(counter.next(), bodies.count - 1)]
+            return (response, body.data(using: .utf8))
+        }
+
+        let client = makeClient()
+        try await client.ensureInitialized()
+        try await client.ensureInitialized()
+        let tools = try await client.listTools()
+        XCTAssertEqual(tools.map(\.name), ["ping"])
+        let result = try await client.callTool(name: "ping", argumentsJSON: "{}")
+        XCTAssertEqual(result, "pong")
+        XCTAssertEqual(counter.value, 3, "handshake must run only once")
+    }
+
+    func testFailedInitializationCanBeRetried() async throws {
+        let counter = Counter()
+        let url = Self.serverURL.absoluteString
+        let response = MockURLProtocol.makeResponse(urlString: url, status: 200)
+        let bodies = [
+            #"{"jsonrpc":"2.0","id":1,"error":{"code":-32000,"message":"temporary failure"}}"#,
+            #"{"jsonrpc":"2.0","id":2,"result":{"protocolVersion":"2024-11-05","capabilities":{}}}"#,
+            #"{"jsonrpc":"2.0","id":3,"result":{"tools":[{"name":"ping","description":"Ping","inputSchema":{}}]}}"#
+        ]
+        MockURLProtocol.requestHandler = { _ in
+            let body = bodies[min(counter.next(), bodies.count - 1)]
+            return (response, body.data(using: .utf8))
+        }
+
+        let client = makeClient()
+        do {
+            _ = try await client.listTools()
+            XCTFail("Expected ProviderError.mcpError")
+        } catch let ProviderError.mcpError(msg) {
+            XCTAssertTrue(msg.contains("temporary failure"))
+        }
+        let tools = try await client.listTools()
+        XCTAssertEqual(tools.map(\.name), ["ping"])
+        XCTAssertEqual(counter.value, 3)
+    }
+
     func testListToolsCachesAfterFirstCall() async throws {
         let counter = Counter()
         let url = Self.serverURL.absoluteString
@@ -117,6 +167,48 @@ final class MCPClientTests: XCTestCase {
         XCTAssertEqual(tools[1].description, "")
     }
 
+    func testListToolsTreatsEmptyNextCursorAsPaginationEnd() async throws {
+        respondSequence([
+            #"{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2024-11-05","capabilities":{}}}"#,
+            #"{"jsonrpc":"2.0","id":2,"result":{"tools":[{"name":"only","inputSchema":{}}],"nextCursor":""}}"#
+        ])
+
+        let client = makeClient()
+        let tools = try await client.listTools()
+
+        XCTAssertEqual(tools.map(\.name), ["only"])
+    }
+
+    func testListToolsThrowsOnRepeatedPaginationCursor() async throws {
+        respondSequence([
+            #"{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2024-11-05","capabilities":{}}}"#,
+            #"{"jsonrpc":"2.0","id":2,"result":{"tools":[{"name":"first","inputSchema":{}}],"nextCursor":"loop"}}"#,
+            #"{"jsonrpc":"2.0","id":3,"result":{"tools":[{"name":"second","inputSchema":{}}],"nextCursor":"loop"}}"#
+        ])
+
+        let client = makeClient()
+        do {
+            _ = try await client.listTools()
+            XCTFail("Expected ProviderError.mcpError")
+        } catch let ProviderError.mcpError(msg) {
+            XCTAssertTrue(msg.contains("repeated cursor"))
+        }
+    }
+
+    func testListToolsDeduplicatesRepeatedToolNamesAcrossPages() async throws {
+        respondSequence([
+            #"{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2024-11-05","capabilities":{}}}"#,
+            #"{"jsonrpc":"2.0","id":2,"result":{"tools":[{"name":"dup","description":"first","inputSchema":{}}],"nextCursor":"page-2"}}"#,
+            #"{"jsonrpc":"2.0","id":3,"result":{"tools":[{"name":"dup","description":"second","inputSchema":{}},{"name":"other","description":"other","inputSchema":{}}]}}"#
+        ])
+
+        let client = makeClient()
+        let tools = try await client.listTools()
+
+        XCTAssertEqual(tools.map(\.name), ["dup", "other"])
+        XCTAssertEqual(tools[0].description, "first")
+    }
+
     // MARK: - Call Tool
 
     func testCallToolReturnsParsedText() async throws {
@@ -143,8 +235,44 @@ final class MCPClientTests: XCTestCase {
 
         let client = makeClient()
         let result = try await client.callTool(name: "search", argumentsJSON: "{}")
-        XCTAssertTrue(result.contains("Result 1"))
-        XCTAssertTrue(result.contains("Result 2"))
+        XCTAssertEqual(result, "Result 1\nResult 2")
+    }
+
+    func testCallToolSkipsNonTextContentBlocks() async throws {
+        respondSequence([
+            #"{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2024-11-05","capabilities":{}}}"#,
+            #"{"jsonrpc":"2.0","id":2,"result":{"tools":[{"name":"render","inputSchema":{}}]}}"#,
+            #"{"jsonrpc":"2.0","id":3,"result":{"content":[{"type":"image","data":"abc"},{"type":"text","text":"caption"}]}}"#
+        ])
+
+        let client = makeClient()
+        let result = try await client.callTool(name: "render", argumentsJSON: "{}")
+        XCTAssertEqual(result, "caption")
+    }
+
+    func testCallToolFallsBackToStringRepresentationWithoutContent() async throws {
+        respondSequence([
+            #"{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2024-11-05","capabilities":{}}}"#,
+            #"{"jsonrpc":"2.0","id":2,"result":{"tools":[{"name":"raw","inputSchema":{}}]}}"#,
+            #"{"jsonrpc":"2.0","id":3,"result":{"ok":true}}"#
+        ])
+
+        let client = makeClient()
+        let result = try await client.callTool(name: "raw", argumentsJSON: "{}")
+        XCTAssertTrue(result.contains("ok"))
+        XCTAssertTrue(result.contains("true"))
+    }
+
+    func testCallToolFallsBackToStringRepresentationForNonObjectResult() async throws {
+        respondSequence([
+            #"{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2024-11-05","capabilities":{}}}"#,
+            #"{"jsonrpc":"2.0","id":2,"result":{"tools":[{"name":"raw","inputSchema":{}}]}}"#,
+            #"{"jsonrpc":"2.0","id":3,"result":"plain text"}"#
+        ])
+
+        let client = makeClient()
+        let result = try await client.callTool(name: "raw", argumentsJSON: "{}")
+        XCTAssertTrue(result.contains("plain text"))
     }
 
     // MARK: - Error Handling

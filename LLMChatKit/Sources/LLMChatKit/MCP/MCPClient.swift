@@ -7,23 +7,23 @@ import Foundation
 /// Initialisation is lazy: `ensureInitialized()` sends the `initialize` +
 /// `tools/list` handshake on first use and caches the results.
 public actor MCPClient {
+    private enum ConnectionState {
+        case uninitialized
+        case initialized(tools: [ToolDefinition])
+    }
+
     // MARK: - Public API
 
     public let transport: MCPTransportConfig
 
     // MARK: - Private State
 
-    private var isInitialized = false
-    private var cachedTools: [ToolDefinition] = []
+    private var connectionState = ConnectionState.uninitialized
     private var nextRequestID = 1
-
     private let session: URLSession
 
     #if os(macOS)
-        private var stdioProcess: Process?
-        private var stdioInput: Pipe?
-        private var stdioOutput: Pipe?
-        private var stdioBuffer = Data()
+        private var stdioSession: StdioSession?
     #endif
 
     // MARK: - Init
@@ -34,10 +34,10 @@ public actor MCPClient {
     ) {
         self.transport = transport
         let config = sessionConfiguration ?? {
-            let c = URLSessionConfiguration.default
-            c.timeoutIntervalForRequest = 30
-            c.timeoutIntervalForResource = 60
-            return c
+            let config = URLSessionConfiguration.default
+            config.timeoutIntervalForRequest = 30
+            config.timeoutIntervalForResource = 60
+            return config
         }()
         session = URLSession(configuration: config)
     }
@@ -48,37 +48,12 @@ public actor MCPClient {
     ///
     /// Safe to call multiple times — subsequent calls are no-ops.
     public func ensureInitialized() async throws {
-        guard !isInitialized else { return }
-
-        // 1. Send initialize
-        let initParams: JSONValue = .object([
-            "protocolVersion": "2024-11-05",
-            "capabilities": .object([:]),
-            "clientInfo": .object([
-                "name": "LLMChat",
-                "version": "0.1"
-            ])
-        ])
-        _ = try await sendRPC(method: "initialize", params: initParams)
-
-        // 2. For stdio: send initialized notification (fire-and-forget)
-        #if os(macOS)
-            if case .stdio = transport {
-                try sendStdioNotification(method: "notifications/initialized")
-            }
-        #endif
-
-        // 3. Fetch every page of the tool list. MCP servers may paginate this
-        // response, and descriptions are optional in practice even though the
-        // SDK's ToolDefinition always exposes one.
-        cachedTools = try await fetchAllTools()
-        isInitialized = true
+        _ = try await initializedTools()
     }
 
     /// Returns the list of tools advertised by this server.
     public func listTools() async throws -> [ToolDefinition] {
-        try await ensureInitialized()
-        return cachedTools
+        try await initializedTools()
     }
 
     /// Invoke a tool and return its result as a plain string.
@@ -94,6 +69,34 @@ public actor MCPClient {
         return Self.parseToolResult(from: result)
     }
 
+    // MARK: - Private: Initialization
+
+    private func initializedTools() async throws -> [ToolDefinition] {
+        if case let .initialized(tools) = connectionState {
+            return tools
+        }
+
+        let initParams: JSONValue = .object([
+            "protocolVersion": "2024-11-05",
+            "capabilities": .object([:]),
+            "clientInfo": .object([
+                "name": "LLMChat",
+                "version": "0.1"
+            ])
+        ])
+        _ = try await sendRPC(method: "initialize", params: initParams)
+
+        #if os(macOS)
+            if case .stdio = transport, let stdioSession {
+                try stdioSession.sendNotification(method: "notifications/initialized")
+            }
+        #endif
+
+        let tools = try await fetchAllTools()
+        connectionState = .initialized(tools: tools)
+        return tools
+    }
+
     // MARK: - Private: JSON-RPC
 
     private func sendRPC(method: String, params: JSONValue) async throws -> JSONValue {
@@ -105,10 +108,17 @@ public actor MCPClient {
             return try await sendHTTPRPC(url: url, method: method, params: params, id: id)
         #if os(macOS)
             case let .stdio(command, arguments, environment):
-                if stdioProcess == nil {
-                    try startStdioProcess(command: command, arguments: arguments, environment: environment)
+                if stdioSession == nil {
+                    stdioSession = try StdioSession(
+                        command: command,
+                        arguments: arguments,
+                        environment: environment
+                    )
                 }
-                return try sendStdioRPC(method: method, params: params, id: id)
+                guard let result = try stdioSession?.sendRPC(method: method, params: params, id: id) else {
+                    throw ProviderError.mcpError("Stdio session not started")
+                }
+                return result
         #endif
         }
     }
@@ -162,87 +172,12 @@ public actor MCPClient {
         }
         return rpc.result ?? .null
     }
+}
 
-    // MARK: - Stdio Transport (macOS only)
+// MARK: - Result Parsing
 
-    #if os(macOS)
-        private func startStdioProcess(
-            command: String,
-            arguments: [String],
-            environment: [String: String]?
-        ) throws {
-            let proc = Process()
-            proc.executableURL = URL(fileURLWithPath: command)
-            proc.arguments = arguments
-            if let environment, !environment.isEmpty {
-                proc.environment = ProcessInfo.processInfo.environment.merging(environment) { _, new in new }
-            }
-
-            let stdin = Pipe()
-            let stdout = Pipe()
-            proc.standardInput = stdin
-            proc.standardOutput = stdout
-            // Discard stderr
-            proc.standardError = Pipe()
-
-            try proc.run()
-            stdioProcess = proc
-            stdioInput = stdin
-            stdioOutput = stdout
-        }
-
-        private func sendStdioRPC(method: String, params: JSONValue, id: Int) throws -> JSONValue {
-            let payload = JSONRPCRequest(id: id, method: method, params: params)
-            var line = try JSONEncoder().encode(payload)
-            line.append(UInt8(ascii: "\n"))
-            stdioInput?.fileHandleForWriting.write(line)
-
-            return try readStdioLine()
-        }
-
-        private func sendStdioNotification(method: String) throws {
-            let notification = JSONRPCNotification(method: method)
-            var line = try JSONEncoder().encode(notification)
-            line.append(UInt8(ascii: "\n"))
-            stdioInput?.fileHandleForWriting.write(line)
-        }
-
-        private func readStdioLine() throws -> JSONValue {
-            guard let handle = stdioOutput?.fileHandleForReading else {
-                throw ProviderError.mcpError("Stdio output not available")
-            }
-
-            // Read until we find a newline
-            while true {
-                if let newlineRange = stdioBuffer.range(of: Data([UInt8(ascii: "\n")])) {
-                    let lineData = stdioBuffer[..<newlineRange.lowerBound]
-                    stdioBuffer = stdioBuffer[newlineRange.upperBound...]
-
-                    // Skip server notifications (no "id" field)
-                    if
-                        let rpc = try? JSONDecoder().decode(JSONRPCResponse.self, from: lineData),
-                        rpc.id != nil
-                    {
-                        if let error = rpc.error {
-                            throw ProviderError.mcpError("JSON-RPC error \(error.code): \(error.message)")
-                        }
-                        return rpc.result ?? .null
-                    }
-                    // Otherwise loop and read more (it was a notification)
-                } else {
-                    let chunk = handle.availableData
-                    if chunk.isEmpty {
-                        throw ProviderError.mcpError("Stdio stream ended unexpectedly")
-                    }
-                    stdioBuffer.append(chunk)
-                }
-            }
-        }
-    #endif
-
-    // MARK: - Result Parsing
-
-    private static func parseToolsPage(from result: JSONValue) -> (tools: [ToolDefinition], nextCursor: String?) {
+private extension MCPClient {
+    static func parseToolsPage(from result: JSONValue) -> (tools: [ToolDefinition], nextCursor: String?) {
         guard
             case let .object(obj) = result,
             case let .array(arr) = obj["tools"] else { return ([], nil) }
@@ -273,7 +208,7 @@ public actor MCPClient {
         return (tools, nextCursor)
     }
 
-    private static func parseToolResult(from result: JSONValue) -> String {
+    static func parseToolResult(from result: JSONValue) -> String {
         guard case let .object(obj) = result else {
             return result.stringRepresentation
         }
@@ -296,6 +231,79 @@ public actor MCPClient {
         return result.stringRepresentation
     }
 }
+
+// MARK: - Stdio Transport (macOS only)
+
+#if os(macOS)
+    private struct StdioSession {
+        let process: Process
+        let input: Pipe
+        let output: Pipe
+        var buffer = Data()
+
+        init(command: String, arguments: [String], environment: [String: String]?) throws {
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: command)
+            process.arguments = arguments
+            if let environment, !environment.isEmpty {
+                process.environment = ProcessInfo.processInfo.environment.merging(environment) { _, new in new }
+            }
+
+            let input = Pipe()
+            let output = Pipe()
+            process.standardInput = input
+            process.standardOutput = output
+            // Discard stderr
+            process.standardError = Pipe()
+
+            try process.run()
+            self.process = process
+            self.input = input
+            self.output = output
+        }
+
+        func sendNotification(method: String) throws {
+            let notification = JSONRPCNotification(method: method)
+            var line = try JSONEncoder().encode(notification)
+            line.append(UInt8(ascii: "\n"))
+            input.fileHandleForWriting.write(line)
+        }
+
+        mutating func sendRPC(method: String, params: JSONValue, id: Int) throws -> JSONValue {
+            let payload = JSONRPCRequest(id: id, method: method, params: params)
+            var line = try JSONEncoder().encode(payload)
+            line.append(UInt8(ascii: "\n"))
+            input.fileHandleForWriting.write(line)
+            return try readLine()
+        }
+
+        private mutating func readLine() throws -> JSONValue {
+            while true {
+                if let newlineRange = buffer.range(of: Data([UInt8(ascii: "\n")])) {
+                    let lineData = buffer[..<newlineRange.lowerBound]
+                    buffer = buffer[newlineRange.upperBound...]
+
+                    // Skip server notifications (no "id" field)
+                    if
+                        let rpc = try? JSONDecoder().decode(JSONRPCResponse.self, from: lineData),
+                        rpc.id != nil
+                    {
+                        if let error = rpc.error {
+                            throw ProviderError.mcpError("JSON-RPC error \(error.code): \(error.message)")
+                        }
+                        return rpc.result ?? .null
+                    }
+                } else {
+                    let chunk = output.fileHandleForReading.availableData
+                    if chunk.isEmpty {
+                        throw ProviderError.mcpError("Stdio stream ended unexpectedly")
+                    }
+                    buffer.append(chunk)
+                }
+            }
+        }
+    }
+#endif
 
 // MARK: - JSONValue Extension
 
