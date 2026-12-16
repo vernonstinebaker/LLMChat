@@ -12,7 +12,7 @@ LLMChat/
 ├── LLMChatKit/            Swift Package — pure Foundation + Swift Concurrency (no SwiftUI/UIKit)
 │   └── Sources/LLMChatKit/
 │       ├── Models/        ChatMessage, ChatCompletionRequest, Tool, JSONValue
-│       ├── Providers/     ChatProvider seam + OpenAI-compatible / Anthropic / Gemini SSE providers
+│       ├── Providers/     ChatProvider seam, shared ProviderHTTP transport, typed per-provider SSE parsing
 │       ├── Runtime/       ChatRuntime, AgentRuntime tool loop, ToolCatalog / ToolExecutor seams
 │       ├── MCP/           MCP client (HTTP + macOS stdio transports), tool catalog/executor bridges
 │       └── ViewModels/    ChatViewModel, AssistantStreamState (streaming + reasoning handling)
@@ -23,7 +23,7 @@ LLMChat/
 │   └── Views/             Chat, history/sidebar, model picker, settings, MCP management,
 │                          macOS inspector panes (Integrations / Parameters / Trace)
 ├── LLMChatTests/          Unit / Integration / UI suites (iOS) + macOS unit/integration scheme
-└── project.yml            XcodeGen spec — the .xcodeproj is generated, never edited
+└── LLMChat.xcodeproj      JSON project.xcproj (source of truth)
 ```
 
 Key seams: `ChatProvider` (never pass concrete providers into views), `ChatRuntime` /
@@ -52,8 +52,11 @@ compose through these). See `AGENTS.md` for the full architecture rules.
 
 ```bash
 # Quality gates (see AGENTS.md for the full list)
-swiftlint --strict
-swiftformat --lint LLMChatKit/Sources LLMChatApp
+make lint        # swiftlint --strict + swiftformat --lint
+make check       # build macOS + iOS Simulator
+make test        # macOS + iOS unit/integration tests
+make test-ui     # iOS UI tests
+make dead-code   # Periphery over iOS + macOS index stores (Scripts/periphery-isolated.sh)
 
 # iOS tests (unit + integration + UI)
 xcodebuild test -project LLMChat.xcodeproj -scheme LLMChat \

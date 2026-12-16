@@ -1,0 +1,4 @@
+# RESIDUAL RATCHET: WorkspaceTools.swift (380 LOC) awaits a file split.
+file_length:
+  warning: 400
+  error: 500

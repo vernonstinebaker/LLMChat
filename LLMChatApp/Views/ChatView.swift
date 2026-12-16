@@ -41,80 +41,60 @@ struct ChatView: View {
         return matches[min(currentMatchIndex, matches.count - 1)]
     }
 
-    var body: some View {
-        #if os(macOS)
+    #if os(macOS)
+        private var platformBody: some View {
             macChatBody
-                .persistsChatParameters(appState, viewModel)
-                .onChange(of: viewModel.lastError) { _, error in
-                    if let error, !error.isEmpty {
-                        appState.learnContextWindow(fromError: error, model: viewModel.selectedModel)
-                    }
-                }
-                .searchable(
-                    text: $transcriptSearchText,
-                    placement: .toolbar,
-                    prompt: "Search in conversation…"
-                )
-                .onChange(of: transcriptSearchText) { _, _ in
-                    currentMatchIndex = 0
-                }
-                .onChange(of: pendingPhotoItems) { _, _ in
-                    importPendingPhotos()
-                }
-                .fileImporter(
-                    isPresented: $showFilePicker,
-                    allowedContentTypes: [.text, .json, .yaml],
-                    allowsMultipleSelection: true
-                ) { result in
-                    if case let .success(urls) = result {
-                        importTextFiles(urls)
-                    }
-                }
-                .sheet(item: Binding(
-                    get: { appState.pendingToolApproval },
-                    set: { _ in }
-                )) { pending in
-                    ToolApprovalSheet(toolCall: pending.toolCall) { approved, alwaysAllow in
-                        appState.resolveToolApproval(pending, approved: approved, alwaysAllow: alwaysAllow)
-                    }
-                }
-        #else
+        }
+
+        private var searchPlacement: SearchFieldPlacement {
+            .toolbar
+        }
+    #else
+        private var platformBody: some View {
             iosChatBody
-                .persistsChatParameters(appState, viewModel)
-                .onChange(of: viewModel.lastError) { _, error in
-                    if let error, !error.isEmpty {
-                        appState.learnContextWindow(fromError: error, model: viewModel.selectedModel)
-                    }
+        }
+
+        private var searchPlacement: SearchFieldPlacement {
+            .navigationBarDrawer(displayMode: .automatic)
+        }
+    #endif
+
+    var body: some View {
+        platformBody
+            .persistsChatParameters(appState, viewModel)
+            .onChange(of: viewModel.lastError) { _, error in
+                if let error, !error.isEmpty {
+                    appState.learnContextWindow(fromError: error, model: viewModel.selectedModel)
                 }
-                .searchable(
-                    text: $transcriptSearchText,
-                    placement: .navigationBarDrawer(displayMode: .automatic),
-                    prompt: "Search in conversation…"
-                )
-                .onChange(of: transcriptSearchText) { _, _ in
-                    currentMatchIndex = 0
+            }
+            .searchable(
+                text: $transcriptSearchText,
+                placement: searchPlacement,
+                prompt: "Search in conversation…"
+            )
+            .onChange(of: transcriptSearchText) { _, _ in
+                currentMatchIndex = 0
+            }
+            .onChange(of: pendingPhotoItems) { _, _ in
+                importPendingPhotos()
+            }
+            .fileImporter(
+                isPresented: $showFilePicker,
+                allowedContentTypes: [.text, .json, .yaml],
+                allowsMultipleSelection: true
+            ) { result in
+                if case let .success(urls) = result {
+                    importTextFiles(urls)
                 }
-                .onChange(of: pendingPhotoItems) { _, _ in
-                    importPendingPhotos()
+            }
+            .sheet(item: Binding(
+                get: { appState.pendingToolApproval },
+                set: { _ in }
+            )) { pending in
+                ToolApprovalSheet(toolCall: pending.toolCall) { approved, alwaysAllow in
+                    appState.resolveToolApproval(pending, approved: approved, alwaysAllow: alwaysAllow)
                 }
-                .fileImporter(
-                    isPresented: $showFilePicker,
-                    allowedContentTypes: [.text, .json, .yaml],
-                    allowsMultipleSelection: true
-                ) { result in
-                    if case let .success(urls) = result {
-                        importTextFiles(urls)
-                    }
-                }
-                .sheet(item: Binding(
-                    get: { appState.pendingToolApproval },
-                    set: { _ in }
-                )) { pending in
-                    ToolApprovalSheet(toolCall: pending.toolCall) { approved, alwaysAllow in
-                        appState.resolveToolApproval(pending, approved: approved, alwaysAllow: alwaysAllow)
-                    }
-                }
-        #endif
+            }
     }
 
     #if os(macOS)

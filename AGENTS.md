@@ -78,6 +78,15 @@ Every change includes tests appropriate to its tier:
   harness (launch args/env overrides); prefer view-level behavioral tests when full UI
   automation is awkward, but say so in the phase notes.
 
+## Strict typing & lint bar
+- Root `.swiftlint.yml` is the strict bar: complexity 10/15, file 350/500, type body 200/300,
+  function body 60/100, params 5/6, nesting 2/3, `force_*` and IUO errors, and every
+  `swiftlint:disable` needs a `// reason:` comment.
+- Only `LLMChatApp/Views/.swiftlint.yml` and `LLMChatApp/Models/.swiftlint.yml` hold residual
+  length-only ratchets; lower them when those files are split. Do not add new ones.
+- Model state as `enum`s with associated values and exhaustive `switch` (no catch-all `default:`).
+- Gates as make targets: `make lint check test test-ui dead-code`.
+
 ## Quality gates (all must pass before every commit)
 ```bash
 swiftlint --strict

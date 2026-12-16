@@ -89,6 +89,7 @@ Liquid Glass design system).
 | 64 | Absolute outbound context ceiling (LLMChat) | done | `7e8b830` |
 | 65 | Trim blank lines from model output in transcript bubbles | done | `cb93986` |
 | 66 | Fix SSE keep-alive event loss (cold-load blank transcripts) | done | `514fb99` |
+| 67 | Ruthless simplification: strict SwiftLint ratchet, make/Periphery gates, typed state enums, ProviderHTTP, AppState/tools/MCP cleanup | done | see `git log refactor/ruthless-simplification` (tag `baseline/pre-simplification-2026-12-16`) |
 
 ## Global execution rules
 
