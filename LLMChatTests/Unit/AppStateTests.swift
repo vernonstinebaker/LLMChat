@@ -460,6 +460,61 @@ final class AppStateTests: XCTestCase {
         XCTAssertTrue(toolNames.contains("edit_file"))
     }
 
+    func testMakeChatRuntimeWorkspaceReadOnlyExcludesMutatingTools() async throws {
+        let appState = AppState()
+        appState.updateProjectRootPath("/tmp/MyProject")
+        appState.updateWorkspaceToolsEnabled(true)
+
+        let runtime = appState.makeChatRuntime()
+        let agentRuntime = try XCTUnwrap(unwrapToAgentRuntime(runtime))
+        let compositeCatalog = try XCTUnwrap(agentRuntime.toolCatalog as? CompositeToolCatalog)
+        let compositeExecutor = try XCTUnwrap(agentRuntime.toolExecutor as? CompositeToolExecutor)
+
+        let toolNames = try await compositeCatalog.listTools().map(\.name)
+        XCTAssertEqual(Set(toolNames), Set(WorkspaceToolCatalog.toolNames))
+        XCTAssertFalse(toolNames.contains("write_file"))
+        XCTAssertFalse(toolNames.contains("edit_file"))
+        XCTAssertEqual(compositeExecutor.routes.count, 1)
+        XCTAssertTrue(compositeExecutor.routes.first?.executor is ApprovingToolExecutor)
+    }
+
+    func testMakeChatRuntimeWorkspaceReadWriteGatesApprovalWhenNotYetGranted() throws {
+        let appState = AppState()
+        appState.updateProjectRootPath("/tmp/MyProject")
+        appState.updateWorkspaceMutatingToolsEnabled(true)
+
+        let runtime = appState.makeChatRuntime()
+        let agentRuntime = try XCTUnwrap(unwrapToAgentRuntime(runtime))
+        let compositeExecutor = try XCTUnwrap(agentRuntime.toolExecutor as? CompositeToolExecutor)
+
+        XCTAssertEqual(compositeExecutor.routes.count, 1)
+        XCTAssertTrue(compositeExecutor.routes.first?.executor is ApprovingToolExecutor)
+    }
+
+    func testMakeChatRuntimeWorkspaceReadWriteSkipsApprovalGateWhenAlreadyGranted() throws {
+        let appState = AppState()
+        appState.updateProjectRootPath("/tmp/MyProject")
+        appState.updateWorkspaceMutatingToolsEnabled(true)
+        appState.currentConversation?.mutatingToolApprovalGranted = true
+
+        let runtime = appState.makeChatRuntime()
+        let agentRuntime = try XCTUnwrap(unwrapToAgentRuntime(runtime))
+        let compositeExecutor = try XCTUnwrap(agentRuntime.toolExecutor as? CompositeToolExecutor)
+
+        XCTAssertEqual(compositeExecutor.routes.count, 1)
+        XCTAssertTrue(compositeExecutor.routes.first?.executor is WorkspaceToolExecutor)
+    }
+
+    func testMakeChatRuntimeWithBaseOverrideWithoutProjectReturnsOverrideDirectly() {
+        let appState = AppState()
+        let recorder = RuntimeRequestRecorder()
+        let override = RecordingRuntime(onStream: recorder.record)
+
+        let runtime = appState.makeChatRuntime(baseOverride: override)
+
+        XCTAssertTrue(runtime is RecordingRuntime)
+    }
+
     func testMakeChatRuntimeInjectsProjectContextIntoSystemPrompt() async throws {
         let appState = AppState()
         let projectRoot = FileManager.default.temporaryDirectory
