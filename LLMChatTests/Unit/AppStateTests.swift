@@ -320,6 +320,93 @@ final class AppStateTests: XCTestCase {
         XCTAssertEqual(appState.currentConversationMCPServers, [server])
     }
 
+    // MARK: - MCP Server CRUD
+
+    func testUpsertMCPServerInsertsNewServer() {
+        let appState = AppState()
+        let server = MCPServerConfig(label: "Weather", transportType: .http, url: "http://localhost:9000")
+
+        appState.upsertMCPServer(server)
+
+        XCTAssertEqual(appState.configuredMCPServers, [server])
+    }
+
+    func testUpsertMCPServerUpdatesExistingServerInPlace() {
+        let appState = AppState()
+        let serverID = UUID()
+        let original = MCPServerConfig(
+            id: serverID,
+            label: "Weather",
+            transportType: .http,
+            url: "http://localhost:9000"
+        )
+        appState.upsertMCPServer(original)
+
+        let updated = MCPServerConfig(
+            id: serverID,
+            label: "Weather v2",
+            transportType: .http,
+            url: "http://localhost:9001"
+        )
+        appState.upsertMCPServer(updated)
+
+        XCTAssertEqual(appState.configuredMCPServers.count, 1)
+        XCTAssertEqual(appState.configuredMCPServers, [updated])
+    }
+
+    func testUpsertMCPServerPreservesUnrelatedServers() {
+        let appState = AppState()
+        let first = MCPServerConfig(label: "Weather", transportType: .http, url: "http://localhost:9000")
+        let second = MCPServerConfig(label: "Search", transportType: .http, url: "http://localhost:7777")
+        appState.upsertMCPServer(first)
+        appState.upsertMCPServer(second)
+
+        let updatedFirst = MCPServerConfig(
+            id: first.id,
+            label: "Weather v2",
+            transportType: .http,
+            url: "http://localhost:9001"
+        )
+        appState.upsertMCPServer(updatedFirst)
+
+        XCTAssertEqual(appState.configuredMCPServers, [updatedFirst, second])
+    }
+
+    func testDeleteMCPServerRemovesServer() {
+        let appState = AppState()
+        let first = MCPServerConfig(label: "Weather", transportType: .http, url: "http://localhost:9000")
+        let second = MCPServerConfig(label: "Search", transportType: .http, url: "http://localhost:7777")
+        appState.upsertMCPServer(first)
+        appState.upsertMCPServer(second)
+
+        appState.deleteMCPServer(id: first.id)
+
+        XCTAssertEqual(appState.configuredMCPServers, [second])
+    }
+
+    func testDeleteMCPServerUnknownIDIsNoOp() {
+        let appState = AppState()
+        let server = MCPServerConfig(label: "Weather", transportType: .http, url: "http://localhost:9000")
+        appState.upsertMCPServer(server)
+
+        appState.deleteMCPServer(id: UUID())
+
+        XCTAssertEqual(appState.configuredMCPServers, [server])
+    }
+
+    func testDeleteMCPServerPrunesConversationSelection() {
+        let appState = AppState()
+        let server = MCPServerConfig(label: "Weather", transportType: .http, url: "http://localhost:9000")
+        appState.upsertMCPServer(server)
+        appState.updateMCPServerSelection([server.id])
+
+        appState.deleteMCPServer(id: server.id)
+
+        XCTAssertTrue(appState.configuredMCPServers.isEmpty)
+        XCTAssertTrue(appState.currentConversationMCPServerIDs.isEmpty)
+        XCTAssertTrue(appState.currentConversationMCPServers.isEmpty)
+    }
+
     func testMakeChatRuntimeReturnsProviderRuntimeWhenNoActiveMCPServers() {
         let appState = AppState()
 
