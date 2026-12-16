@@ -1,5 +1,20 @@
 import Foundation
 
+public enum ChatMessageRole: String, Codable, Sendable, Equatable, Hashable {
+    case system
+    case user
+    case assistant
+    case tool
+}
+
+public enum ChatMessagePayload: Equatable, Sendable {
+    case system(String)
+    case user(text: String, attachments: [MessageAttachment])
+    case assistant(text: String, reasoning: String?, toolCalls: [ToolCall]?)
+    case toolResult(callID: String, name: String?, output: String)
+    case other(role: String, content: String)
+}
+
 /// A single chat message with optional reasoning content and tool-call data.
 ///
 /// Used both as an in-memory model (with `id` for `Identifiable`) and
@@ -27,6 +42,25 @@ public struct ChatMessage: Codable, Hashable, Identifiable, Sendable {
     /// multipart content parts.
     public var attachments: [MessageAttachment]?
 
+    public var messageRole: ChatMessageRole? {
+        ChatMessageRole(rawValue: role)
+    }
+
+    public var payload: ChatMessagePayload {
+        switch messageRole {
+        case .system:
+            .system(content)
+        case .user:
+            .user(text: content, attachments: attachments ?? [])
+        case .assistant:
+            .assistant(text: content, reasoning: reasoningContent, toolCalls: toolCalls)
+        case .tool:
+            .toolResult(callID: toolCallId ?? "", name: toolName, output: content)
+        case nil:
+            .other(role: role, content: content)
+        }
+    }
+
     enum CodingKeys: String, CodingKey {
         case role, content
         case reasoningContent = "reasoning_content"
@@ -53,6 +87,28 @@ public struct ChatMessage: Codable, Hashable, Identifiable, Sendable {
         self.toolCallId = toolCallId
         self.toolName = toolName
         self.attachments = attachments
+    }
+
+    public init(
+        id: UUID = UUID(),
+        role: ChatMessageRole,
+        content: String,
+        reasoningContent: String? = nil,
+        toolCalls: [ToolCall]? = nil,
+        toolCallId: String? = nil,
+        toolName: String? = nil,
+        attachments: [MessageAttachment]? = nil
+    ) {
+        self.init(
+            id: id,
+            role: role.rawValue,
+            content: content,
+            reasoningContent: reasoningContent,
+            toolCalls: toolCalls,
+            toolCallId: toolCallId,
+            toolName: toolName,
+            attachments: attachments
+        )
     }
 
     public init(from decoder: Decoder) throws {
