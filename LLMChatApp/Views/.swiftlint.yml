@@ -1,9 +1,6 @@
 # RESIDUAL RATCHET: view files cannot be split without adding files to
-# LLMChat.xcodeproj, which is not edited directly. Only length rules are
-# relaxed; every other strict rule applies. Lower these as views are split.
+# LLMChat.xcodeproj, which is not edited directly. Only file_length is
+# relaxed; type_body_length and every other strict rule apply.
 file_length:
   warning: 650
   error: 700
-type_body_length:
-  warning: 260
-  error: 300
