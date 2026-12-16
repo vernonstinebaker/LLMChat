@@ -1,3 +1,4 @@
+@testable import LLMChat
 @testable import LLMChatKit
 import XCTest
 
@@ -109,5 +110,104 @@ final class ModelAutoCorrectorTests: XCTestCase {
             favorites: ["x"]
         )
         XCTAssertNil(corrected)
+    }
+}
+
+// MARK: - ModelCatalogState Status Tests
+
+@MainActor
+final class ModelCatalogStateTests: XCTestCase {
+    func testStatusTransitionsSynchronizeCatalogsAndHealth() {
+        let state = ModelCatalogState()
+        let profileID = UUID()
+        let models = [ModelInfo(id: "gpt-4o"), ModelInfo(id: "claude-sonnet-4-5")]
+
+        XCTAssertEqual(state.status(for: profileID), .idle)
+        XCTAssertNil(state.catalogs[profileID])
+        XCTAssertNil(state.health[profileID])
+
+        state.statuses[profileID] = .loading
+        XCTAssertEqual(state.status(for: profileID), .loading)
+        XCTAssertNil(state.catalogs[profileID])
+        XCTAssertNil(state.health[profileID])
+
+        state.statuses[profileID] = .loaded(models)
+        XCTAssertEqual(state.status(for: profileID), .loaded(models))
+        XCTAssertEqual(state.catalogs[profileID], models)
+        XCTAssertEqual(state.health[profileID], true)
+
+        state.statuses[profileID] = .failed("Connection refused")
+        XCTAssertEqual(state.status(for: profileID), .failed("Connection refused"))
+        XCTAssertNil(state.catalogs[profileID])
+        XCTAssertEqual(state.health[profileID], false)
+
+        state.statuses[profileID] = .idle
+        XCTAssertEqual(state.status(for: profileID), .idle)
+        XCTAssertNil(state.catalogs[profileID])
+        XCTAssertNil(state.health[profileID])
+    }
+
+    func testLegacyCatalogsAndHealthWritersUpdateStatuses() {
+        let state = ModelCatalogState()
+        let profileID = UUID()
+        let models = [ModelInfo(id: "local-model")]
+
+        state.catalogs[profileID] = models
+        XCTAssertEqual(state.status(for: profileID), .loaded(models))
+        XCTAssertEqual(state.health[profileID], true)
+
+        state.health[profileID] = true
+        XCTAssertEqual(state.status(for: profileID), .loaded(models))
+
+        state.health[profileID] = false
+        XCTAssertEqual(state.health[profileID], false)
+        if case .failed = state.status(for: profileID) {
+            // expected
+        } else {
+            XCTFail("Expected .failed status after health = false")
+        }
+
+        state.catalogs[profileID] = nil
+        state.health[profileID] = nil
+        XCTAssertEqual(state.status(for: profileID), .idle)
+    }
+
+    func testCatalogsSetterPreservesOtherProviderLoadingAndFailedStatuses() {
+        let state = ModelCatalogState()
+        let loadingID = UUID()
+        let failedID = UUID()
+        let loadedID = UUID()
+
+        state.statuses[loadingID] = .loading
+        state.statuses[failedID] = .failed("timeout")
+        state.catalogs[loadedID] = [ModelInfo(id: "m1")]
+
+        XCTAssertEqual(state.status(for: loadingID), .loading)
+        XCTAssertEqual(state.status(for: failedID), .failed("timeout"))
+        XCTAssertEqual(state.status(for: loadedID), .loaded([ModelInfo(id: "m1")]))
+    }
+
+    func testFetchModelsFailureRecordsFailedStatus() async {
+        let appState = AppState()
+        let profile = ProviderProfile(
+            name: "Unreachable",
+            type: .openAICompatible,
+            baseURL: "http://127.0.0.1:1"
+        )
+        appState.providerProfiles = [profile]
+
+        do {
+            _ = try await appState.fetchModels(for: profile)
+            XCTFail("Expected fetchModels to fail for unreachable port")
+        } catch {
+            // expected
+        }
+
+        if case let .failed(message) = appState.modelCatalogState.status(for: profile.id) {
+            XCTAssertFalse(message.isEmpty)
+        } else {
+            XCTFail("Expected .failed status")
+        }
+        XCTAssertEqual(appState.providerHealthForActiveProfile, false)
     }
 }

@@ -2,38 +2,117 @@ import Foundation
 import LLMChatKit
 import SwiftUI
 
+// MARK: - Provider Catalog Status
+
+enum ProviderCatalogStatus: Equatable, Sendable {
+    case idle
+    case loading
+    case loaded([ModelInfo])
+    case failed(String)
+}
+
 // MARK: - Model Catalog State
 
 /// Live model catalogs and provider reachability, keyed by provider profile.
 @MainActor
 @Observable
 final class ModelCatalogState {
-    var catalogs: [UUID: [ModelInfo]] = [:]
-    var health: [UUID: Bool] = [:]
+    var statuses: [UUID: ProviderCatalogStatus] = [:]
+
+    func status(for providerID: UUID) -> ProviderCatalogStatus {
+        statuses[providerID] ?? .idle
+    }
+
+    var catalogs: [UUID: [ModelInfo]] {
+        get {
+            var result: [UUID: [ModelInfo]] = [:]
+            for (id, status) in statuses {
+                if case let .loaded(models) = status {
+                    result[id] = models
+                }
+            }
+            return result
+        }
+        set {
+            for (id, models) in newValue {
+                statuses[id] = .loaded(models)
+            }
+            for (id, status) in statuses where newValue[id] == nil {
+                if case .loaded = status {
+                    statuses[id] = nil
+                }
+            }
+        }
+    }
+
+    var health: [UUID: Bool] {
+        get {
+            var result: [UUID: Bool] = [:]
+            for (id, status) in statuses {
+                switch status {
+                case .loaded:
+                    result[id] = true
+                case .failed:
+                    result[id] = false
+                case .idle, .loading:
+                    break
+                }
+            }
+            return result
+        }
+        set {
+            for (id, isHealthy) in newValue {
+                if isHealthy {
+                    if case .loaded = statuses[id] { continue }
+                    statuses[id] = .loaded([])
+                } else {
+                    if case .failed = statuses[id] { continue }
+                    statuses[id] = .failed("Unavailable")
+                }
+            }
+            for (id, status) in statuses where newValue[id] == nil {
+                switch status {
+                case .loaded, .failed:
+                    statuses[id] = nil
+                case .idle, .loading:
+                    break
+                }
+            }
+        }
+    }
 }
 
 // MARK: - AppState Catalog Refresh & Auto-Correct
 
 extension AppState {
+    private static let fallbackServerURL = URL(string: "http://127.0.0.1:5801")!
+
+    var providerHealthForActiveProfile: Bool? {
+        guard let profile = activeProviderProfile else { return nil }
+        return modelCatalogState.health[profile.id]
+    }
+
+    static func resolveServerURL(_ raw: String) -> URL {
+        URL(string: raw) ?? fallbackServerURL
+    }
+
+    func loadModels() async {
+        isLoadingModels = true
+        modelsError = nil
+        defer { isLoadingModels = false }
+
+        await refreshCloudModelCatalogsAndAutoCorrect()
+        chatViewModel.loadModels(from: availableModels)
+    }
+
     /// Fetch live model lists for every enabled provider profile, record
     /// reachability, and repair a stale selected model.
     func refreshCloudModelCatalogsAndAutoCorrect() async {
         for profile in providerProfiles where profile.isEnabled {
-            await refreshCatalog(for: profile)
+            _ = try? await fetchModels(for: profile)
         }
         refreshAvailableModels()
         autoCorrectSelectedModel()
-    }
-
-    private func refreshCatalog(for profile: ProviderProfile) async {
-        do {
-            let models = try await fetchModels(for: profile)
-            guard !models.isEmpty else { return }
-            modelCatalogState.catalogs[profile.id] = models
-            modelCatalogState.health[profile.id] = true
-        } catch {
-            modelCatalogState.health[profile.id] = false
-        }
     }
 
     /// Aggregates models across enabled provider profiles (deduplicated by id,
@@ -53,8 +132,8 @@ extension AppState {
     }
 
     func fetchModels(for profile: ProviderProfile) async throws -> [ModelInfo] {
-        let url = URL(string: profile.resolvedBaseURL) ??
-            URL(string: "http://127.0.0.1:5801")!
+        modelCatalogState.statuses[profile.id] = .loading
+        let url = Self.resolveServerURL(profile.resolvedBaseURL)
         // OpenAI-compatible servers vary: some serve /models at the root,
         // others under /v1. Try the configured base first, then /v1.
         var candidates = [url]
@@ -66,14 +145,13 @@ extension AppState {
         for candidate in candidates {
             do {
                 let models = try await fetchModels(profile: profile, baseURL: candidate)
-                modelCatalogState.catalogs[profile.id] = models
-                modelCatalogState.health[profile.id] = true
+                modelCatalogState.statuses[profile.id] = .loaded(models)
                 return models
             } catch {
                 lastError = error
             }
         }
-        modelCatalogState.health[profile.id] = false
+        modelCatalogState.statuses[profile.id] = .failed(lastError.localizedDescription)
         throw lastError
     }
 
@@ -90,6 +168,61 @@ extension AppState {
         case .gemini:
             return try await GeminiProvider(apiKey: apiKey, baseURL: baseURL).fetchModels()
         }
+    }
+
+    func makeProvider(for profile: ProviderProfile?) -> any ChatProvider {
+        guard let profile else { return openAIProvider }
+        let url = Self.resolveServerURL(profile.resolvedBaseURL)
+        let apiKey = providerAPIKey(for: profile)
+        let configuration = profile.sessionConfiguration
+        switch profile.type {
+        case .openAICompatible:
+            return OpenAICompatibleProvider(
+                baseURL: url,
+                authToken: apiKey.isEmpty ? nil : apiKey,
+                sessionConfiguration: configuration
+            )
+        case .anthropic:
+            return AnthropicProvider(apiKey: apiKey, baseURL: url, sessionConfiguration: configuration)
+        case .gemini:
+            return GeminiProvider(apiKey: apiKey, baseURL: url, sessionConfiguration: configuration)
+        }
+    }
+
+    func rebuildProvider() {
+        openAIProvider = AppState.makeOpenAIProvider(from: config)
+        modelsError = nil
+        Task {
+            await loadModels()
+            chatViewModel.loadModels(from: availableModels)
+        }
+    }
+
+    func makeBaseProvider() -> any ChatProvider {
+        makeProvider(for: providerProfileForCurrentModel())
+    }
+
+    /// Resolve the provider for the current request: conversation's recorded
+    /// profile, else profile whose catalog contains the selected model, else active.
+    func providerProfileForCurrentModel() -> ProviderProfile? {
+        if
+            let id = currentConversation?.providerProfileID,
+            let profile = providerProfiles.first(where: { $0.id == id && $0.isEnabled })
+        {
+            return profile
+        }
+        let model = chatViewModel.selectedModel
+        if !model.isEmpty {
+            let match = providerProfiles.first {
+                $0.isEnabled && modelCatalogState.catalogs[$0.id]?.contains { $0.id == model } == true
+            }
+            if let match { return match }
+        }
+        return activeProviderProfile
+    }
+
+    static func makeOpenAIProvider(from config: ServerConnectionConfig) -> OpenAICompatibleProvider {
+        OpenAICompatibleProvider(baseURL: config.baseURL ?? fallbackServerURL, authToken: config.authToken)
     }
 
     /// Wraps `base` so oversized requests fold old turns into an LLM summary.

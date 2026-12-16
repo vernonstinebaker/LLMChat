@@ -347,4 +347,93 @@ final class ConversationStoreTests: XCTestCase {
         XCTAssertEqual(fetched.maxTokens, 2048)
         XCTAssertEqual(fetched.includeReasoning, false)
     }
+
+    func testDisablingWorkspaceToolsAlsoDisablesMutatingTools() {
+        let conv = store.createConversation(selectedModel: "gpt-4")
+        store.setWorkspaceMutatingToolsEnabled(true, for: conv)
+        XCTAssertTrue(conv.workspaceToolsEnabled)
+        XCTAssertTrue(conv.workspaceMutatingToolsEnabled)
+
+        store.setWorkspaceToolsEnabled(false, for: conv)
+
+        XCTAssertFalse(conv.workspaceToolsEnabled)
+        XCTAssertFalse(conv.workspaceMutatingToolsEnabled)
+    }
+
+    func testSyncMessagesShrinksExcessMessages() {
+        let conv = store.createConversation(selectedModel: "gpt-4")
+        store.syncMessages(
+            [
+                ChatMessage(role: "user", content: "One"),
+                ChatMessage(role: "assistant", content: "Two"),
+                ChatMessage(role: "user", content: "Three")
+            ],
+            tokenCount: nil,
+            to: conv
+        )
+        XCTAssertEqual(conv.messages.count, 3)
+
+        store.syncMessages([ChatMessage(role: "user", content: "Only one")], tokenCount: nil, to: conv)
+
+        let restored = conv.messages.sorted { $0.order < $1.order }.map(\.asChatMessage)
+        XCTAssertEqual(restored.map(\.content), ["Only one"])
+    }
+
+    func testSyncMessagesAppliesUsageByMessageIDAndLastAssistantFallback() {
+        let conv = store.createConversation(selectedModel: "gpt-4")
+        let firstAssistant = ChatMessage(role: "assistant", content: "First")
+        let secondAssistant = ChatMessage(role: "assistant", content: "Second")
+        let explicitTokens = TokenCount(prompt: 100, completion: 20, total: 120)
+        let fallbackTokens = TokenCount(prompt: 50, completion: 10, total: 60)
+
+        store.syncMessages(
+            [firstAssistant, secondAssistant],
+            tokenCount: fallbackTokens,
+            to: conv,
+            usageByMessageID: [firstAssistant.id: explicitTokens]
+        )
+
+        let ordered = conv.messages.sorted { $0.order < $1.order }
+        XCTAssertEqual(ordered[0].totalTokens, 120)
+        XCTAssertEqual(ordered[1].totalTokens, 60)
+    }
+
+    func testSearchMatchesReasoningContent() {
+        let conv = store.createConversation(selectedModel: "m1")
+        store.setTitle("Alpha", for: conv)
+        store.syncMessages(
+            [ChatMessage(role: "assistant", content: "Answer", reasoningContent: "chain-of-thought-clue")],
+            tokenCount: nil,
+            to: conv
+        )
+
+        let results = store.search(query: "thought-clue")
+        XCTAssertEqual(results.map(\.id), [conv.id])
+    }
+
+    func testImportArchiveCreatesConversationWithOrderedMessages() {
+        let archive = ConversationArchive(
+            title: "Imported Chat",
+            selectedModel: "claude-sonnet-4-5",
+            systemPrompt: "Be concise",
+            temperature: 0.4,
+            maxTokens: 1024,
+            includeReasoning: false,
+            messages: [
+                ChatMessage(role: "user", content: "Hello"),
+                ChatMessage(role: "assistant", content: "World")
+            ]
+        )
+
+        let conv = store.importArchive(archive)
+
+        XCTAssertEqual(conv.title, "Imported Chat")
+        XCTAssertEqual(conv.selectedModel, "claude-sonnet-4-5")
+        XCTAssertEqual(conv.systemPrompt, "Be concise")
+        XCTAssertEqual(conv.temperature, 0.4)
+        XCTAssertEqual(conv.maxTokens, 1024)
+        XCTAssertEqual(conv.includeReasoning, false)
+        let ordered = conv.messages.sorted { $0.order < $1.order }
+        XCTAssertEqual(ordered.map(\.content), ["Hello", "World"])
+    }
 }

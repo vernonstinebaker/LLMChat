@@ -105,19 +105,6 @@ final class ConversationStore {
         sortConversations()
     }
 
-    private func sortConversations() {
-        conversations.sort {
-            if $0.isPinned != $1.isPinned {
-                return $0.isPinned
-            }
-            switch sortOrder {
-            case .recentlyUpdated: return $0.updatedAt > $1.updatedAt
-            case .createdAt: return $0.createdAt > $1.createdAt
-            case .title: return $0.title.localizedStandardCompare($1.title) == .orderedAscending
-            }
-        }
-    }
-
     func setChatParameters(_ parameters: ChatParameters, for conversation: ConversationRecord) {
         conversation.systemPrompt = parameters.systemPrompt
         conversation.temperature = parameters.temperature
@@ -215,28 +202,9 @@ final class ConversationStore {
         // Update existing records in place where possible
         for index in 0 ..< commonCount {
             let msg = messages[index]
-            let record = existing[index]
             let msgTokens = usageByMessageID[msg.id]
                 ?? (index == lastAssistantIndex ? tokenCount : nil)
-
-            record.role = msg.role
-            record.content = msg.content
-            record.reasoningContent = msg.reasoningContent
-            record.promptTokens = msgTokens?.prompt ?? 0
-            record.completionTokens = msgTokens?.completion ?? 0
-            record.totalTokens = msgTokens?.total ?? 0
-            record.order = index
-            record.toolCallId = msg.toolCallId
-            record.toolName = msg.toolName
-            record.toolCallsJSON = if
-                let toolCalls = msg.toolCalls,
-                let data = try? JSONEncoder().encode(toolCalls)
-            {
-                String(data: data, encoding: .utf8)
-            } else {
-                nil
-            }
-            record.attachmentsJSON = Self.attachmentsJSON(for: msg)
+            applyMessage(msg, to: existing[index], tokens: msgTokens, order: index)
         }
 
         // Insert new messages if the array grew
@@ -252,10 +220,10 @@ final class ConversationStore {
 
         // Remove excess messages if the array shrank
         if existing.count > targetCount {
-            for index in targetCount ..< existing.count {
-                modelContext.delete(existing[index])
+            for record in existing[targetCount...] {
+                conversation.messages.removeAll { $0 === record }
+                modelContext.delete(record)
             }
-            conversation.messages.removeSubrange(targetCount...)
         }
 
         conversation.updatedAt = Date()
@@ -270,8 +238,49 @@ final class ConversationStore {
             let data = try? JSONEncoder().encode(attachments) else { return nil }
         return String(data: data, encoding: .utf8)
     }
+}
 
-    // MARK: - Private Helpers
+// MARK: - Private Helpers
+
+extension ConversationStore {
+    private func applyMessage(
+        _ msg: ChatMessage,
+        to record: MessageRecord,
+        tokens: TokenCount?,
+        order: Int
+    ) {
+        record.role = msg.role
+        record.content = msg.content
+        record.reasoningContent = msg.reasoningContent
+        record.promptTokens = tokens?.prompt ?? 0
+        record.completionTokens = tokens?.completion ?? 0
+        record.totalTokens = tokens?.total ?? 0
+        record.order = order
+        record.toolCallId = msg.toolCallId
+        record.toolName = msg.toolName
+        record.toolCallsJSON = if
+            let toolCalls = msg.toolCalls,
+            let data = try? JSONEncoder().encode(toolCalls)
+        {
+            String(data: data, encoding: .utf8)
+        } else {
+            nil
+        }
+        record.attachmentsJSON = Self.attachmentsJSON(for: msg)
+    }
+
+    private func sortConversations() {
+        conversations.sort {
+            if $0.isPinned != $1.isPinned {
+                return $0.isPinned
+            }
+            switch sortOrder {
+            case .recentlyUpdated: return $0.updatedAt > $1.updatedAt
+            case .createdAt: return $0.createdAt > $1.createdAt
+            case .title: return $0.title.localizedStandardCompare($1.title) == .orderedAscending
+            }
+        }
+    }
 
     private func fetchConversations() {
         let descriptor = FetchDescriptor<ConversationRecord>(
