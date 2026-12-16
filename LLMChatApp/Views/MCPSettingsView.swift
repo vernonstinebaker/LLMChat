@@ -22,6 +22,24 @@ private struct MCPEnvironmentVariableDraft: Identifiable, Equatable {
     }
 }
 
+/// Discriminated state for a connection test: replaces the old
+/// `isTestingConnection` / `testSucceeded` / `validationMessage` matrix.
+private enum ConnectionTestState: Equatable {
+    case idle
+    case testing
+    case succeeded(String)
+    case failed(String)
+
+    var isTesting: Bool {
+        self == .testing
+    }
+
+    var isSucceeded: Bool {
+        if case .succeeded = self { return true }
+        return false
+    }
+}
+
 // MARK: - MCP Settings View
 
 /// Sheet for managing globally configured MCP servers or per-conversation activation.
@@ -29,29 +47,41 @@ struct MCPSettingsView: View {
     @Environment(AppState.self) private var appState
     @Environment(\.dismiss) private var dismiss
 
-    @State private var servers: [MCPServerConfig] = []
     @State private var activeServerIDs: [UUID] = []
     @State private var editingServer: MCPServerConfig?
-    var storesGlobally: Bool = false
+
+    enum Mode {
+        case manageServers
+        case selectForConversation
+    }
+
+    private let mode: Mode
+
+    init(storesGlobally: Bool = false) {
+        mode = storesGlobally ? .manageServers : .selectForConversation
+    }
 
     var body: some View {
         NavigationStack {
             Group {
-                if storesGlobally, servers.isEmpty {
-                    ContentUnavailableView(
-                        "No MCP Servers",
-                        systemImage: "wrench.and.screwdriver",
-                        description: Text(
-                            "Tap + to configure a reusable MCP server."
+                switch mode {
+                case .manageServers:
+                    if configuredServers.isEmpty {
+                        ContentUnavailableView(
+                            "No MCP Servers",
+                            systemImage: "wrench.and.screwdriver",
+                            description: Text(
+                                "Tap + to configure a reusable MCP server."
+                            )
                         )
-                    )
-                } else if storesGlobally {
-                    serverList
-                } else {
+                    } else {
+                        serverList
+                    }
+                case .selectForConversation:
                     selectionList
                 }
             }
-            .navigationTitle(storesGlobally ? "MCP Servers" : "MCP Tools")
+            .navigationTitle(mode == .manageServers ? "MCP Servers" : "MCP Tools")
             #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)
             #endif
@@ -61,7 +91,7 @@ struct MCPSettingsView: View {
                             Button("Done") { dismiss() }
                         }
                     #endif
-                    if storesGlobally {
+                    if mode == .manageServers {
                         ToolbarItem(placement: .primaryAction) {
                             Button {
                                 editingServer = MCPServerConfig()
@@ -74,29 +104,25 @@ struct MCPSettingsView: View {
                 }
                 .sheet(item: $editingServer) { server in
                     MCPServerEditView(server: server) { saved in
-                        if let index = servers.firstIndex(where: { $0.id == saved.id }) {
-                            servers[index] = saved
-                        } else {
-                            servers.append(saved)
+                        if mode == .manageServers {
+                            appState.upsertMCPServer(saved)
                         }
                     }
                 }
         }
         .onAppear {
-            servers = appState.configuredMCPServers
             activeServerIDs = appState.currentConversationMCPServers.map(\.id)
-        }
-        .onDisappear {
-            if storesGlobally {
-                appState.updateConfiguredMCPServers(servers)
-            }
         }
         .appSheetPresentation()
     }
 
+    private var configuredServers: [MCPServerConfig] {
+        appState.configuredMCPServers
+    }
+
     private var serverList: some View {
         List {
-            ForEach(servers) { server in
+            ForEach(configuredServers) { server in
                 Button {
                     editingServer = server
                 } label: {
@@ -106,7 +132,9 @@ struct MCPSettingsView: View {
                 .accessibilityIdentifier(serverIdentifier(prefix: "mcp.configured", server: server))
             }
             .onDelete { indexSet in
-                servers.remove(atOffsets: indexSet)
+                for id in indexSet.map({ configuredServers[$0].id }) {
+                    appState.deleteMCPServer(id: id)
+                }
             }
         }
     }
@@ -143,7 +171,7 @@ struct MCPSettingsView: View {
             }
 
             if availableServers.isEmpty {
-                if servers.isEmpty {
+                if configuredServers.isEmpty {
                     Section {
                         Text("Configure reusable MCP servers in Settings first.")
                             .font(.caption)
@@ -173,19 +201,21 @@ struct MCPSettingsView: View {
             }
         }
     }
+}
 
-    private var selectedServers: [MCPServerConfig] {
-        let serversByID = Dictionary(uniqueKeysWithValues: servers.map { ($0.id, $0) })
+private extension MCPSettingsView {
+    var selectedServers: [MCPServerConfig] {
+        let serversByID = Dictionary(uniqueKeysWithValues: configuredServers.map { ($0.id, $0) })
         return activeServerIDs.compactMap { serversByID[$0] }
     }
 
-    private var availableServersToActivate: [MCPServerConfig] {
-        servers.filter { server in
+    var availableServersToActivate: [MCPServerConfig] {
+        configuredServers.filter { server in
             !activeServerIDs.contains(server.id)
         }
     }
 
-    private func serverRow(_ server: MCPServerConfig) -> some View {
+    func serverRow(_ server: MCPServerConfig) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack {
                 Text(server.label.isEmpty ? "Untitled" : server.label)
@@ -199,7 +229,7 @@ struct MCPSettingsView: View {
                     .padding(.vertical, 2)
                     .background(.regularMaterial, in: Capsule())
             }
-            Text(server.transportType == .http ? server.url : server.command)
+            Text(transportSummary(for: server))
                 .font(.caption2)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
@@ -208,7 +238,14 @@ struct MCPSettingsView: View {
         .accessibilityElement(children: .combine)
     }
 
-    private func serverIdentifier(prefix: String, server: MCPServerConfig) -> String {
+    func transportSummary(for server: MCPServerConfig) -> String {
+        switch server.transport {
+        case let .http(url): url
+        case let .stdio(command, _, _): command
+        }
+    }
+
+    func serverIdentifier(prefix: String, server: MCPServerConfig) -> String {
         let name = server.label.trimmingCharacters(in: .whitespacesAndNewlines)
         return name.isEmpty ? "\(prefix).\(server.id.uuidString)" : "\(prefix).\(name)"
     }
@@ -222,9 +259,7 @@ struct MCPServerEditView: View {
     @State private var server: MCPServerConfig
     @State private var arguments: [MCPArgumentDraft]
     @State private var environmentVars: [MCPEnvironmentVariableDraft]
-    @State private var validationMessage: String?
-    @State private var isTestingConnection = false
-    @State private var testSucceeded = false
+    @State private var connectionTest: ConnectionTestState = .idle
 
     let onSave: (MCPServerConfig) -> Void
 
@@ -268,7 +303,7 @@ struct MCPServerEditView: View {
                     Button("Save") { save() }
                         .keyboardShortcut(.defaultAction)
                         .buttonStyle(SettingsButtonStyle(isPrimary: true))
-                        .disabled(!isValid || !testSucceeded)
+                        .disabled(!isValid || !connectionTest.isSucceeded)
                         .accessibilityIdentifier("mcp.edit.save")
                 }
                 .padding(.horizontal, 20)
@@ -285,8 +320,10 @@ struct MCPServerEditView: View {
         }
         .appSheetPresentation()
     }
+}
 
-    private var serverSection: some View {
+private extension MCPServerEditView {
+    var serverSection: some View {
         SettingsSubsection(label: "Server") {
             VStack(alignment: .leading, spacing: 12) {
                 SettingsField(label: "Name") {
@@ -299,7 +336,7 @@ struct MCPServerEditView: View {
     }
 
     @ViewBuilder
-    private var transportSection: some View {
+    var transportSection: some View {
         if server.transportType == .http {
             SettingsSubsection(label: "HTTP") {
                 SettingsField(label: "MCP endpoint") {
@@ -325,7 +362,7 @@ struct MCPServerEditView: View {
         }
     }
 
-    private var environmentSection: some View {
+    var environmentSection: some View {
         SettingsSubsection(label: "Environment") {
             VStack(alignment: .leading, spacing: 8) {
                 ForEach($environmentVars) { $variable in environmentRow($variable) }
@@ -339,32 +376,39 @@ struct MCPServerEditView: View {
         }
     }
 
-    private var connectionSection: some View {
+    var connectionSection: some View {
         SettingsSubsection(label: "Connection") {
             VStack(alignment: .leading, spacing: 10) {
                 Button {
                     Task { await testConnection() }
                 } label: {
                     HStack(spacing: 8) {
-                        if isTestingConnection {
+                        if connectionTest.isTesting {
                             ProgressView().controlSize(.small)
                         }
-                        Text(isTestingConnection ? "Testing…" : "Test Connection")
+                        Text(connectionTest.isTesting ? "Testing…" : "Test Connection")
                     }
                 }
                 .buttonStyle(SettingsButtonStyle(isPrimary: false))
-                .disabled(isTestingConnection || !isValid)
+                .disabled(connectionTest.isTesting || !isValid)
 
-                if let validationMessage {
-                    Text(validationMessage)
+                switch connectionTest {
+                case .idle, .testing:
+                    EmptyView()
+                case let .succeeded(message):
+                    Text(message)
                         .font(.system(size: 12))
-                        .foregroundStyle(testSucceeded ? .green : .secondary)
+                        .foregroundStyle(.green)
+                case let .failed(message):
+                    Text(message)
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
                 }
             }
         }
     }
 
-    private var transportPicker: some View {
+    var transportPicker: some View {
         #if os(macOS)
             Picker("Type", selection: $server.transportType) {
                 ForEach(MCPTransportType.allCases, id: \.self) { type in
@@ -379,14 +423,14 @@ struct MCPServerEditView: View {
         #endif
     }
 
-    private func argumentRow(_ argument: Binding<MCPArgumentDraft>) -> some View {
+    func argumentRow(_ argument: Binding<MCPArgumentDraft>) -> some View {
         inputRow(text: argument.value, placeholder: "argument") {
             arguments.removeAll { $0.id == argument.wrappedValue.id }
         }
         .accessibilityIdentifier("mcp.edit.args.\(argument.wrappedValue.id.uuidString)")
     }
 
-    private func environmentRow(_ variable: Binding<MCPEnvironmentVariableDraft>) -> some View {
+    func environmentRow(_ variable: Binding<MCPEnvironmentVariableDraft>) -> some View {
         HStack(spacing: 8) {
             StyledSettingsTextField(text: variable.key, placeholder: "VARIABLE_NAME")
             StyledSettingsTextField(text: variable.value, placeholder: "value")
@@ -394,7 +438,7 @@ struct MCPServerEditView: View {
         }
     }
 
-    private func inputRow(
+    func inputRow(
         text: Binding<String>,
         placeholder: String,
         onRemove: @escaping () -> Void
@@ -405,7 +449,7 @@ struct MCPServerEditView: View {
         }
     }
 
-    private func addButton(_ title: String, action: @escaping () -> Void) -> some View {
+    func addButton(_ title: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Label(title, systemImage: "plus.circle")
         }
@@ -413,7 +457,7 @@ struct MCPServerEditView: View {
         .foregroundStyle(Color.accentColor)
     }
 
-    private func removeButton(action: @escaping () -> Void) -> some View {
+    func removeButton(action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: "minus.circle.fill")
                 .foregroundStyle(.red)
@@ -421,7 +465,7 @@ struct MCPServerEditView: View {
         .buttonStyle(.plain)
     }
 
-    private var isValid: Bool {
+    var isValid: Bool {
         switch server.transportType {
         case .http:
             !server.url.isEmpty && URL(string: server.url) != nil
@@ -430,7 +474,7 @@ struct MCPServerEditView: View {
         }
     }
 
-    private func save() {
+    func save() {
         var toSave = server
         toSave.args = arguments
             .map { $0.value.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -449,10 +493,8 @@ struct MCPServerEditView: View {
         dismiss()
     }
 
-    private func testConnection() async {
-        isTestingConnection = true
-        validationMessage = nil
-        testSucceeded = false
+    func testConnection() async {
+        connectionTest = .testing
 
         let candidate = validatedServerCandidate()
 
@@ -465,18 +507,17 @@ struct MCPServerEditView: View {
                 )
             }
             let tools = try await client.listTools()
-            testSucceeded = true
-            validationMessage = tools.isEmpty
-                ? "Connected successfully. No tools were reported."
-                : "Connected successfully. \(tools.count) tool\(tools.count == 1 ? "" : "s") available."
+            connectionTest = .succeeded(
+                tools.isEmpty
+                    ? "Connected successfully. No tools were reported."
+                    : "Connected successfully. \(tools.count) tool\(tools.count == 1 ? "" : "s") available."
+            )
         } catch {
-            validationMessage = error.localizedDescription
+            connectionTest = .failed(error.localizedDescription)
         }
-
-        isTestingConnection = false
     }
 
-    private func validatedServerCandidate() -> MCPServerConfig {
+    func validatedServerCandidate() -> MCPServerConfig {
         var candidate = server
         candidate.args = arguments
             .map { $0.value.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -494,9 +535,8 @@ struct MCPServerEditView: View {
         return candidate
     }
 
-    private func resetValidationState() {
-        guard !isTestingConnection else { return }
-        testSucceeded = false
-        validationMessage = nil
+    func resetValidationState() {
+        guard !connectionTest.isTesting else { return }
+        connectionTest = .idle
     }
 }

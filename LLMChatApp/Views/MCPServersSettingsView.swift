@@ -8,8 +8,7 @@ import SwiftUI
 struct MCPServersSettingsView: View {
     @Environment(AppState.self) private var appState
 
-    @State private var editingServer: MCPServerConfig?
-    @State private var confirmDeleteID: UUID?
+    @State private var modal: MCPSettingsModal?
     @State private var serverTools: [UUID: [ToolDefinition]] = [:]
     @State private var toolSearchText = ""
     @State private var serverExpansion = MCPServerExpansionState()
@@ -26,22 +25,14 @@ struct MCPServersSettingsView: View {
                 onExpandAll: expandAllTools,
                 onCollapseAll: collapseAllTools,
                 canChangeExpansion: hasDiscoveredTools,
-                onAdd: {
-                    editingServer = MCPServerConfig()
-                },
-                onEdit: { editingServer = $0 },
-                onDelete: { confirmDeleteID = $0 }
+                onAdd: { modal = .edit(MCPServerConfig()) },
+                onEdit: { modal = .edit($0) },
+                onDelete: { modal = .delete($0) }
             )
         }
-        .sheet(item: $editingServer) { server in
+        .sheet(item: editSheetItem) { server in
             MCPServerEditView(server: server) { saved in
-                var servers = appState.configuredMCPServers
-                if let index = servers.firstIndex(where: { $0.id == saved.id }) {
-                    servers[index] = saved
-                } else {
-                    servers.append(saved)
-                }
-                appState.updateConfiguredMCPServers(servers)
+                appState.upsertMCPServer(saved)
             }
         }
         .task {
@@ -52,25 +43,16 @@ struct MCPServersSettingsView: View {
         }
         .confirmationDialog(
             "Delete server?",
-            isPresented: Binding(
-                get: { confirmDeleteID != nil },
-                set: {
-                    if !$0 {
-                        confirmDeleteID = nil
-                    }
-                }
-            ),
+            isPresented: deleteDialogPresented,
             titleVisibility: .visible
         ) {
             Button("Delete", role: .destructive) {
-                if let id = confirmDeleteID {
-                    appState.updateConfiguredMCPServers(
-                        appState.configuredMCPServers.filter { $0.id != id }
-                    )
+                if let id = modal?.deleteServerID {
+                    appState.deleteMCPServer(id: id)
                 }
-                confirmDeleteID = nil
+                modal = nil
             }
-            Button("Cancel") { confirmDeleteID = nil }
+            Button("Cancel", role: .cancel) { modal = nil }
         }
         .searchable(
             text: $toolSearchText,
@@ -81,6 +63,20 @@ struct MCPServersSettingsView: View {
 
     private var hasDiscoveredTools: Bool {
         serverTools.values.contains { !$0.isEmpty }
+    }
+
+    private var editSheetItem: Binding<MCPServerConfig?> {
+        Binding(
+            get: { modal?.editServer },
+            set: { modal = $0.map { .edit($0) } }
+        )
+    }
+
+    private var deleteDialogPresented: Binding<Bool> {
+        Binding(
+            get: { modal?.deleteServerID != nil },
+            set: { if !$0 { modal = nil } }
+        )
     }
 
     private func expandAllTools() {
@@ -95,6 +91,29 @@ struct MCPServersSettingsView: View {
             serverExpansion.setAllExpanded(false)
             toolGroupExpansion.setAllExpanded(false)
         }
+    }
+}
+
+/// Discriminated modal state: editing a server or confirming its deletion.
+private enum MCPSettingsModal: Identifiable {
+    case edit(MCPServerConfig)
+    case delete(UUID)
+
+    var id: String {
+        switch self {
+        case let .edit(server): "edit-\(server.id.uuidString)"
+        case let .delete(id): "delete-\(id.uuidString)"
+        }
+    }
+
+    var editServer: MCPServerConfig? {
+        if case let .edit(server) = self { return server }
+        return nil
+    }
+
+    var deleteServerID: UUID? {
+        if case let .delete(id) = self { return id }
+        return nil
     }
 }
 
@@ -252,7 +271,10 @@ private struct MCPServerSettingsCard: View {
     let onDelete: () -> Void
 
     private var detailText: String {
-        server.transportType == .http ? server.url : server.command
+        switch server.transport {
+        case let .http(url): url
+        case let .stdio(command, _, _): command
+        }
     }
 
     private var matchingTools: [ToolDefinition] {

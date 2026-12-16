@@ -51,4 +51,18 @@ extension AppState {
         configuredMCPServers = servers
         pruneMCPSelections(toConfiguredServerIDs: Set(servers.map(\.id)))
     }
+
+    func upsertMCPServer(_ server: MCPServerConfig) {
+        var servers = configuredMCPServers
+        if let index = servers.firstIndex(where: { $0.id == server.id }) {
+            servers[index] = server
+        } else {
+            servers.append(server)
+        }
+        updateConfiguredMCPServers(servers)
+    }
+
+    func deleteMCPServer(id: UUID) {
+        updateConfiguredMCPServers(configuredMCPServers.filter { $0.id != id })
+    }
 }
