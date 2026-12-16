@@ -1,7 +1,0 @@
-# TEMPORARY RATCHET — remove in Wave 2 (Slice 2A/2C)
-function_body_length:
-  warning: 70
-  error: 100
-cyclomatic_complexity:
-  warning: 21
-  error: 25

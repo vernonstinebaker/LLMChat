@@ -106,3 +106,52 @@ final class ContextWindowResolverTests: XCTestCase {
         XCTAssertEqual(decoded, resolver)
     }
 }
+
+// MARK: - Context Budget Formatting Tests
+
+final class TokenEstimatorFormattingTests: XCTestCase {
+    func testFormattedCountBelowOneThousand() {
+        XCTAssertEqual(TokenEstimator.formattedCount(0), "0")
+        XCTAssertEqual(TokenEstimator.formattedCount(999), "999")
+        XCTAssertEqual(TokenEstimator.formattedCount(-5), "-5")
+    }
+
+    func testFormattedCountThousandsAndMillions() {
+        XCTAssertEqual(TokenEstimator.formattedCount(1000), "1.0k")
+        XCTAssertEqual(TokenEstimator.formattedCount(1200), "1.2k")
+        XCTAssertEqual(TokenEstimator.formattedCount(128_000), "128.0k")
+        XCTAssertEqual(TokenEstimator.formattedCount(999_999), "1000.0k")
+        XCTAssertEqual(TokenEstimator.formattedCount(1_000_000), "1.0M")
+        XCTAssertEqual(TokenEstimator.formattedCount(1_200_000), "1.2M")
+    }
+
+    func testCompactionBudgetClampsInvalidWindowsToOne() {
+        XCTAssertEqual(CompactionBudget.tokenBudget(window: -100), 1)
+        XCTAssertEqual(CompactionBudget.tokenBudget(window: 0), 1)
+        XCTAssertEqual(CompactionBudget.tokenBudget(window: 1), 1)
+    }
+}
+
+// MARK: - Context Window Resolver Edge Cases
+
+final class ContextWindowResolverEdgeCaseTests: XCTestCase {
+    func testMaximumOfErrorFormatAndCaseInsensitivity() {
+        XCTAssertEqual(
+            ContextWindowResolver.parseContextWindow(
+                fromError: "Prompt too long: MAXIMUM OF 32768 TOKENS"
+            ),
+            32768
+        )
+    }
+
+    func testResolverFallsBackToHeuristicWhenNoLearnedOrOverride() {
+        let resolver = ContextWindowResolver()
+        XCTAssertEqual(resolver.window(forModel: "claude-sonnet-4.5"), 200_000)
+        XCTAssertNil(resolver.window(forModel: "custom-model"))
+    }
+
+    func testUnknownFamilyAndEmptyModelReturnNil() {
+        XCTAssertNil(ContextWindowResolver.defaultWindow(forModel: ""))
+        XCTAssertNil(ContextWindowResolver.defaultWindow(forModel: "custom-model"))
+    }
+}

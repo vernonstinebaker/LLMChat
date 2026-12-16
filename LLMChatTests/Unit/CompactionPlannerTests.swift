@@ -61,6 +61,104 @@ final class CompactionPlannerTests: XCTestCase {
         XCTAssertNil(plan)
     }
 
+    func testEmptyMessagesReturnsNil() {
+        XCTAssertNil(CompactionPlanner.split(
+            messages: [],
+            systemPrompt: "",
+            threshold: 0,
+            tokenBudget: 1000
+        ))
+        XCTAssertNil(CompactionPlanner.split(
+            messages: [],
+            systemPrompt: "",
+            threshold: 1,
+            tokenBudget: 1000
+        ))
+    }
+
+    func testThresholdBoundaryIsInclusive() {
+        var messages: [ChatMessage] = [user("setup"), assistant("ok")]
+        for index in 0 ..< 40 {
+            messages.append(user("question \(index) " + String(repeating: "x", count: 400)))
+            messages.append(assistant("answer \(index)"))
+        }
+        let used = TokenEstimator.estimate(
+            messages.map(\.content) + messages.compactMap(\.reasoningContent)
+        )
+
+        XCTAssertNotNil(CompactionPlanner.split(
+            messages: messages,
+            systemPrompt: "",
+            threshold: 1.0,
+            tokenBudget: used
+        ))
+        XCTAssertNil(CompactionPlanner.split(
+            messages: messages,
+            systemPrompt: "",
+            threshold: 1.0,
+            tokenBudget: used + 1
+        ))
+    }
+
+    func testSplitBeforeToolChainKeepsChainIntactInRetainedTail() throws {
+        let messages: [ChatMessage] = [
+            user("q0 " + String(repeating: "x", count: 2000)),
+            assistant("a0"),
+            user("use tools"),
+            assistantWithToolCall("search"),
+            toolResult("search"),
+            assistant("final"),
+            user("q1 " + String(repeating: "x", count: 400)),
+            assistant("a1")
+        ]
+
+        let plan = try XCTUnwrap(CompactionPlanner.split(
+            messages: messages,
+            systemPrompt: "",
+            threshold: 0.5,
+            tokenBudget: 200
+        ))
+
+        XCTAssertEqual(plan.summarySource.map(\.role), ["user", "assistant"])
+        XCTAssertEqual(Array(plan.retained.map(\.role).prefix(4)), ["user", "assistant", "tool", "assistant"])
+        let retainedHasCall = plan.retained.contains { $0.toolCalls?.contains { $0.id == "c-search" } == true }
+        let retainedHasResult = plan.retained.contains { $0.role == "tool" && $0.toolCallId == "c-search" }
+        XCTAssertTrue(retainedHasCall)
+        XCTAssertTrue(retainedHasResult)
+    }
+
+    func testSplitAfterCompletedToolChainEndsOnAssistantReply() throws {
+        let messages: [ChatMessage] = [
+            user("q0"),
+            assistant("a0"),
+            user("use tools " + String(repeating: "x", count: 400)),
+            assistantWithToolCall("search"),
+            ChatMessage(
+                role: "tool",
+                content: String(repeating: "y", count: 400),
+                toolCallId: "c-search",
+                toolName: "search"
+            ),
+            assistant("final"),
+            user("q1 " + String(repeating: "x", count: 400)),
+            assistant("a1")
+        ]
+
+        let plan = try XCTUnwrap(CompactionPlanner.split(
+            messages: messages,
+            systemPrompt: "",
+            threshold: 0.5,
+            tokenBudget: 200
+        ))
+
+        XCTAssertEqual(
+            plan.summarySource.map(\.role),
+            ["user", "assistant", "user", "assistant", "tool", "assistant"]
+        )
+        XCTAssertNil(plan.summarySource.last?.toolCalls)
+        XCTAssertEqual(plan.retained.map(\.role), ["user", "assistant"])
+    }
+
     func testAboveThresholdSplitsAtPairSafeBoundary() {
         var messages: [ChatMessage] = [user("setup"), assistant("ok")]
         for index in 0 ..< 40 {

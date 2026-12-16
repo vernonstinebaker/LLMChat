@@ -65,3 +65,90 @@ final class ProjectContextTests: XCTestCase {
         XCTAssertNil(ProjectAttachmentSelection.selectedPath(from: .failure(SelectionError())))
     }
 }
+
+import LLMChatKit
+
+// MARK: - Text File Inliner Fence Tests
+
+final class TextFileInlinerFenceTests: XCTestCase {
+    func testKnownExtensionsMapToFenceLanguages() {
+        let expected: [String: String] = [
+            "main.swift": "swift",
+            "script.py": "python",
+            "app.js": "javascript",
+            "module.mjs": "javascript",
+            "common.cjs": "javascript",
+            "types.ts": "typescript",
+            "view.tsx": "typescript",
+            "lib.rb": "ruby",
+            "main.go": "go",
+            "lib.rs": "rust",
+            "main.c": "c",
+            "header.h": "c",
+            "main.cpp": "cpp",
+            "unit.cc": "cpp",
+            "header.hpp": "cpp",
+            "view.m": "objectivec",
+            "view.mm": "objectivec",
+            "Main.java": "java",
+            "Main.kt": "kotlin",
+            "build.kts": "kotlin",
+            "run.sh": "bash",
+            "env.zsh": "bash",
+            "profile.bash": "bash",
+            "data.json": "json",
+            "config.yml": "yaml",
+            "config.yaml": "yaml",
+            "README.md": "markdown",
+            "index.html": "html",
+            "page.htm": "html",
+            "style.css": "css",
+            "schema.sql": "sql"
+        ]
+
+        for (filename, language) in expected {
+            XCTAssertEqual(TextFileInliner.languageHint(for: filename), language, filename)
+        }
+    }
+
+    func testUnknownAndMissingExtensionsReturnEmptyHint() {
+        XCTAssertEqual(TextFileInliner.languageHint(for: "notes.txt"), "")
+        XCTAssertEqual(TextFileInliner.languageHint(for: "data.bin"), "")
+        XCTAssertEqual(TextFileInliner.languageHint(for: "noextension"), "")
+        XCTAssertEqual(TextFileInliner.languageHint(for: ""), "")
+    }
+
+    func testLanguageHintIsCaseInsensitiveAndIgnoresDirectories() {
+        XCTAssertEqual(TextFileInliner.languageHint(for: "Sources/MAIN.SWIFT"), "swift")
+        XCTAssertEqual(TextFileInliner.languageHint(for: "docs/Notes.MD"), "markdown")
+        XCTAssertEqual(TextFileInliner.languageHint(for: "archive.tar.gz"), "")
+    }
+
+    func testInlineUsesEmptyFenceForUnknownExtension() {
+        let result = TextFileInliner.inline(filename: "notes.txt", content: "hello", into: "")
+        XCTAssertEqual(result, "Attached `notes.txt`:\n\n```\nhello\n```")
+    }
+
+    func testInlineDoesNotTruncateContentAtExactLimit() {
+        let content = String(repeating: "x", count: 10)
+        let result = TextFileInliner.inline(
+            filename: "notes.md",
+            content: content,
+            into: "",
+            maxContentCharacters: 10
+        )
+        XCTAssertFalse(result.contains("… [truncated]"))
+        XCTAssertTrue(result.contains(content))
+    }
+
+    func testInlineTruncatesContentAboveLimit() {
+        let content = String(repeating: "x", count: 11)
+        let result = TextFileInliner.inline(
+            filename: "notes.md",
+            content: content,
+            into: "",
+            maxContentCharacters: 10
+        )
+        XCTAssertTrue(result.contains("\(String(repeating: "x", count: 10))\n… [truncated]"))
+    }
+}

@@ -8,6 +8,40 @@ import Foundation
 public enum TextFileInliner {
     public static let defaultMaxContentCharacters = 20000
 
+    private static let fenceLanguages: [String: String] = [
+        "swift": "swift",
+        "py": "python",
+        "js": "javascript",
+        "mjs": "javascript",
+        "cjs": "javascript",
+        "ts": "typescript",
+        "tsx": "typescript",
+        "rb": "ruby",
+        "go": "go",
+        "rs": "rust",
+        "c": "c",
+        "h": "c",
+        "cpp": "cpp",
+        "cc": "cpp",
+        "hpp": "cpp",
+        "m": "objectivec",
+        "mm": "objectivec",
+        "java": "java",
+        "kt": "kotlin",
+        "kts": "kotlin",
+        "sh": "bash",
+        "zsh": "bash",
+        "bash": "bash",
+        "json": "json",
+        "yml": "yaml",
+        "yaml": "yaml",
+        "md": "markdown",
+        "html": "html",
+        "htm": "html",
+        "css": "css",
+        "sql": "sql"
+    ]
+
     /// Append `filename` + `content` to a message draft as a fenced block.
     public static func inline(
         filename: String,
@@ -31,27 +65,6 @@ public enum TextFileInliner {
     /// Best-effort markdown language hint from a filename extension.
     public static func languageHint(for filename: String) -> String {
         let ext = (filename as NSString).pathExtension.lowercased()
-        switch ext {
-        case "swift": return "swift"
-        case "py": return "python"
-        case "js", "mjs", "cjs": return "javascript"
-        case "ts", "tsx": return "typescript"
-        case "rb": return "ruby"
-        case "go": return "go"
-        case "rs": return "rust"
-        case "c", "h": return "c"
-        case "cpp", "cc", "hpp": return "cpp"
-        case "m", "mm": return "objectivec"
-        case "java": return "java"
-        case "kt", "kts": return "kotlin"
-        case "sh", "zsh", "bash": return "bash"
-        case "json": return "json"
-        case "yml", "yaml": return "yaml"
-        case "md": return "markdown"
-        case "html", "htm": return "html"
-        case "css": return "css"
-        case "sql": return "sql"
-        default: return ""
-        }
+        return fenceLanguages[ext] ?? ""
     }
 }

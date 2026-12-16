@@ -1,5 +1,4 @@
 import Foundation
-import LLMChatKit
 
 // MARK: - Compaction Planner
 
@@ -25,83 +24,18 @@ public enum CompactionPlanner {
         maxTokens: Int = 8192
     ) -> CompactionPlan? {
         let budget = tokenBudget > 0 ? tokenBudget : maxTokens
-        let systemTokens = TokenEstimator.estimate(systemPrompt)
-        let transcriptTokens = TokenEstimator
-            .estimate(messages.map(\.content) + messages.compactMap(\.reasoningContent))
-        let used = systemTokens + transcriptTokens
+        let used = estimatedTokens(of: messages, systemPrompt: systemPrompt)
         guard Double(used) >= Double(budget) * threshold else { return nil }
 
-        // Candidate split points: right AFTER a completed user turn (i.e. the
-        // next message is a user turn again or the head ends with a final
-        // assistant turn) and never inside an assistant-tool-call chain.
-        var candidates: [Int] = []
-        var index = 0
-        while index < messages.count {
-            let message = messages[index]
-            if message.role == "assistant" {
-                var end = index
-                // Tool results following this assistant call belong to it.
-                var cursor = index + 1
-                while cursor < messages.count, messages[cursor].role == "tool" {
-                    end = cursor
-                    cursor += 1
-                }
-                if message.toolCalls == nil || cursor > index + 1 {
-                    // Completed assistant turn (with or without consumed results)
-                    let next = cursor
-                    if next < messages.count, messages[next].role == "user" {
-                        candidates.append(next - 1)
-                    } else if next >= messages.count {
-                        candidates.append(messages.count - 1)
-                    }
-                }
-                index = cursor
-            } else {
-                index += 1
-            }
-        }
+        let candidates = candidateSplitPoints(in: messages)
+        guard let splitIndex = chosenSplitIndex(
+            in: messages,
+            candidates: candidates,
+            used: used,
+            budget: budget
+        ), let headEnd = pairSafeHeadEnd(in: messages, upTo: splitIndex) else { return nil }
 
-        // Pick the largest candidate whose head stays under (1 - margin) of
-        // the used tokens, guaranteeing the tail keeps recent context — and
-        // keep growing the head until the retained tail fits the budget, so a
-        // successful compaction cannot still leave an oversized prompt.
-        let target = Int(Double(used) * 0.6)
-        var best: Int?
-        var headTokens = 0
-        var cursor = 0
-        for candidate in candidates.sorted() {
-            while cursor <= candidate {
-                headTokens += TokenEstimator.estimate(messages[cursor].content)
-                cursor += 1
-            }
-            best = candidate
-            if headTokens >= target, used - headTokens <= budget {
-                break
-            }
-        }
-        guard let splitIndex = best else { return nil }
-
-        // Pair-safety: the head must not end with an unanswered tool chain.
-        var headEnd = splitIndex
-        while headEnd > 0 {
-            let message = messages[headEnd]
-            if message.role == "tool" {
-                headEnd -= 1
-                continue
-            }
-            if message.role == "assistant", let calls = message.toolCalls, !calls.isEmpty {
-                let nextIndex = headEnd + 1
-                if nextIndex < messages.count, messages[nextIndex].role == "tool" {
-                    headEnd -= 1
-                    continue
-                }
-            }
-            break
-        }
-        guard headEnd > 0, messages[headEnd].role == "assistant" else { return nil }
         let tailStart = messages.index(after: headEnd)
-        guard tailStart < messages.endIndex, messages[tailStart].role == "user" else { return nil }
-
         return CompactionPlan(
             summarySource: Array(messages[...headEnd]),
             retained: Array(messages[tailStart...])
@@ -126,5 +60,104 @@ public enum CompactionPlanner {
             }
         }
         return lines.joined(separator: "\n")
+    }
+
+    private static func estimatedTokens(of messages: [ChatMessage], systemPrompt: String) -> Int {
+        let systemTokens = TokenEstimator.estimate(systemPrompt)
+        let transcriptTokens = TokenEstimator
+            .estimate(messages.map(\.content) + messages.compactMap(\.reasoningContent))
+        return systemTokens + transcriptTokens
+    }
+
+    /// Candidate split points: right AFTER a completed user turn (i.e. the
+    /// next message is a user turn again or the head ends with a final
+    /// assistant turn) and never inside an assistant-tool-call chain.
+    private static func candidateSplitPoints(in messages: [ChatMessage]) -> [Int] {
+        var candidates: [Int] = []
+        var index = 0
+        while index < messages.count {
+            let message = messages[index]
+            if message.role != "assistant" {
+                index += 1
+                continue
+            }
+            let next = toolChainEnd(after: index, in: messages)
+            if message.toolCalls == nil || next > index + 1 {
+                if next < messages.count, messages[next].role == "user" {
+                    candidates.append(next - 1)
+                } else if next >= messages.count {
+                    candidates.append(messages.count - 1)
+                }
+            }
+            index = next
+        }
+        return candidates
+    }
+
+    private static func toolChainEnd(after index: Int, in messages: [ChatMessage]) -> Int {
+        var cursor = index + 1
+        while cursor < messages.count, messages[cursor].role == "tool" {
+            cursor += 1
+        }
+        return cursor
+    }
+
+    /// Pick the largest candidate whose head stays under (1 - margin) of the
+    /// used tokens, guaranteeing the tail keeps recent context — and keep
+    /// growing the head until the retained tail fits the budget, so a
+    /// successful compaction cannot still leave an oversized prompt.
+    private static func chosenSplitIndex(
+        in messages: [ChatMessage],
+        candidates: [Int],
+        used: Int,
+        budget: Int
+    ) -> Int? {
+        let target = Int(Double(used) * 0.6)
+        var best: Int?
+        var headTokens = 0
+        var cursor = 0
+        for candidate in candidates.sorted() {
+            while cursor <= candidate {
+                headTokens += TokenEstimator.estimate(messages[cursor].content)
+                cursor += 1
+            }
+            best = candidate
+            if headTokens >= target, used - headTokens <= budget {
+                break
+            }
+        }
+        return best
+    }
+
+    // Pair-safety: the head must not end with an unanswered tool chain, and
+    // the retained tail must start at a user turn.
+    private static func pairSafeHeadEnd(in messages: [ChatMessage], upTo splitIndex: Int) -> Int? {
+        var headEnd = splitIndex
+        while headEnd > 0 {
+            let message = messages[headEnd]
+            if message.role == "tool" || needsToolResults(message, nextIndex: headEnd + 1, in: messages) {
+                headEnd -= 1
+            } else {
+                break
+            }
+        }
+        guard headEnd > 0, messages[headEnd].role == "assistant" else { return nil }
+        let tailStart = messages.index(after: headEnd)
+        guard tailStart < messages.endIndex, messages[tailStart].role == "user" else { return nil }
+        return headEnd
+    }
+
+    private static func needsToolResults(
+        _ message: ChatMessage,
+        nextIndex: Int,
+        in messages: [ChatMessage]
+    ) -> Bool {
+        guard
+            message.role == "assistant",
+            let calls = message.toolCalls,
+            !calls.isEmpty,
+            nextIndex < messages.count,
+            messages[nextIndex].role == "tool" else { return false }
+        return true
     }
 }
