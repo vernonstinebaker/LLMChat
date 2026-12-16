@@ -587,6 +587,179 @@ final class ChatViewModelUnitTests: XCTestCase {
         XCTAssertEqual(msg.id, customID)
     }
 
+    // MARK: - ChatMessageRole & ChatMessagePayload
+
+    func testChatMessageRoleAndPayloadForAllCases() {
+        let attachment = MessageAttachment(data: Data([0x01, 0x02]), mediaType: .png)
+        let toolCall = ToolCall(id: "call_1", name: "get_weather", argumentsJSON: #"{"city":"SF"}"#)
+
+        let system = ChatMessage(role: "system", content: "Be concise")
+        XCTAssertEqual(system.messageRole, .system)
+        XCTAssertEqual(system.payload, .system("Be concise"))
+
+        let user = ChatMessage(role: "user", content: "Look", attachments: [attachment])
+        XCTAssertEqual(user.messageRole, .user)
+        XCTAssertEqual(user.payload, .user(text: "Look", attachments: [attachment]))
+
+        let assistant = ChatMessage(
+            role: "assistant",
+            content: "Checking",
+            reasoningContent: "Need weather",
+            toolCalls: [toolCall]
+        )
+        XCTAssertEqual(assistant.messageRole, .assistant)
+        XCTAssertEqual(
+            assistant.payload,
+            .assistant(text: "Checking", reasoning: "Need weather", toolCalls: [toolCall])
+        )
+
+        let toolResult = ChatMessage(role: "tool", content: "Sunny", toolCallId: "call_1", toolName: "get_weather")
+        XCTAssertEqual(toolResult.messageRole, .tool)
+        XCTAssertEqual(
+            toolResult.payload,
+            .toolResult(callID: "call_1", name: "get_weather", output: "Sunny")
+        )
+
+        let custom = ChatMessage(role: "developer", content: "Internal rule")
+        XCTAssertNil(custom.messageRole)
+        XCTAssertEqual(custom.payload, .other(role: "developer", content: "Internal rule"))
+    }
+
+    func testChatMessageWireCodableRoundTrip() throws {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        let decoder = JSONDecoder()
+
+        let normal = ChatMessage(role: "user", content: "Hello")
+        let normalData = try encoder.encode(normal)
+        let decodedNormal = try decoder.decode(ChatMessage.self, from: normalData)
+        XCTAssertEqual(decodedNormal.role, "user")
+        XCTAssertEqual(decodedNormal.content, "Hello")
+        XCTAssertNotEqual(decodedNormal.id, normal.id)
+
+        let toolCall = ToolCall(id: "call_1", name: "get_weather", argumentsJSON: "{}")
+        let assistantTools = ChatMessage(role: "assistant", content: "", toolCalls: [toolCall])
+        let assistantData = try encoder.encode(assistantTools)
+        let assistantJSON = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: assistantData) as? [String: Any]
+        )
+        XCTAssertTrue(assistantJSON["content"] is NSNull)
+        XCTAssertNotNil(assistantJSON["tool_calls"])
+
+        let toolResult = ChatMessage(role: "tool", content: "Sunny", toolCallId: "call_1", toolName: "get_weather")
+        let toolData = try encoder.encode(toolResult)
+        let decodedTool = try decoder.decode(ChatMessage.self, from: toolData)
+        XCTAssertEqual(decodedTool.toolCallId, "call_1")
+        XCTAssertEqual(decodedTool.toolName, "get_weather")
+        XCTAssertEqual(decodedTool.content, "Sunny")
+
+        let attachment = MessageAttachment(data: Data([0xFF, 0xD8]), mediaType: .jpeg)
+        let withImage = ChatMessage(role: "user", content: "Describe", attachments: [attachment])
+        let imageData = try encoder.encode(withImage)
+        let imageJSON = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: imageData) as? [String: Any]
+        )
+        let parts = try XCTUnwrap(imageJSON["content"] as? [[String: Any]])
+        XCTAssertEqual(parts.count, 2)
+        XCTAssertEqual(parts[0]["type"] as? String, "text")
+        XCTAssertEqual(parts[1]["type"] as? String, "image_url")
+    }
+
+    // MARK: - Stream Lifecycle & Pair Safety
+
+    func testStreamLifecycleAttachesPendingUsageToFinalizedAssistantMessage() async throws {
+        let vm = makeVM()
+        vm.inputText = "Hi"
+        let usage = ChatUsage(promptTokens: 12, completionTokens: 8, totalTokens: 20)
+        let expectedTokens = TokenCount(prompt: 12, completion: 8, total: 20)
+        let runtime = BlockingMockRuntime(
+            events: [
+                .usage(usage),
+                .contentDelta("Hello")
+            ],
+            holdAfterEventCount: 1
+        )
+
+        vm.send(runtime: runtime)
+        try await waitForCondition { vm.isStreaming && vm.tokenCount == expectedTokens }
+        XCTAssertTrue(vm.usageByMessageID.isEmpty)
+
+        runtime.finish()
+        try await waitForNotStreaming(vm)
+
+        let assistant = try XCTUnwrap(vm.messages.last(where: { $0.role == "assistant" }))
+        XCTAssertEqual(vm.usageByMessageID[assistant.id], expectedTokens)
+        XCTAssertFalse(vm.isStreaming)
+    }
+
+    func testStopWhileIdleDoesNotFireOnTurnEnd() {
+        let vm = makeVM()
+        var fireCount = 0
+        vm.onTurnEnd = { fireCount += 1 }
+
+        vm.stop()
+
+        XCTAssertFalse(vm.isStreaming)
+        XCTAssertEqual(fireCount, 0)
+    }
+
+    func testStopFinalizesStructuredReasoningInProgress() async throws {
+        let vm = makeVM()
+        vm.inputText = "Explain"
+        let runtime = BlockingMockRuntime(
+            events: [
+                .reasoningDelta("step 1"),
+                .contentDelta("partial answer")
+            ],
+            holdAfterEventCount: 2
+        )
+
+        vm.send(runtime: runtime)
+        try await waitForCondition { vm.streamingContent == "partial answer" }
+
+        vm.stop()
+
+        XCTAssertFalse(vm.isStreaming)
+        XCTAssertTrue(vm.streamingContent.isEmpty)
+        XCTAssertEqual(vm.messages.last?.content, "partial answer")
+        XCTAssertEqual(vm.messages.last?.reasoningContent, "step 1")
+    }
+
+    func testDeleteAssistantWithMultipleToolCallsDeletesAllToolResults() throws {
+        let vm = makeVM()
+        let user = ChatMessage(role: "user", content: "q1")
+        let call1 = ToolCall(id: "call_1", name: "t1", argumentsJSON: "{}")
+        let call2 = ToolCall(id: "call_2", name: "t2", argumentsJSON: "{}")
+        let assistant = ChatMessage(role: "assistant", content: "", toolCalls: [call1, call2])
+        let result1 = ChatMessage(role: "tool", content: "r1", toolCallId: "call_1", toolName: "t1")
+        let result2 = ChatMessage(role: "tool", content: "r2", toolCallId: "call_2", toolName: "t2")
+        let trailing = ChatMessage(role: "assistant", content: "done")
+        vm.messages = [user, assistant, result1, result2, trailing]
+
+        vm.deleteMessage(id: assistant.id)
+
+        XCTAssertEqual(vm.messages.map(\.id), [user.id, trailing.id])
+    }
+
+    func testRegenerateIsNoOpWhileStreaming() async throws {
+        let vm = makeVM()
+        vm.inputText = "q1"
+        vm.send(provider: MockProvider(events: [ChatStreamChunk(deltaContent: "a1")]))
+        try await waitForNotStreaming(vm)
+
+        let assistant = try XCTUnwrap(vm.messages.last)
+        let runtime = BlockingMockRuntime(events: [.contentDelta("working")], holdAfterEventCount: 1)
+        vm.inputText = "q2"
+        vm.send(runtime: runtime)
+        try await waitForCondition { vm.isStreaming }
+
+        vm.regenerateAssistantMessage(id: assistant.id, runtime: MockRuntime(events: []))
+
+        XCTAssertTrue(vm.isStreaming)
+        XCTAssertTrue(vm.messages.contains(where: { $0.id == assistant.id }))
+        vm.stop()
+    }
+
     // MARK: - Private Helpers
 
     private func waitForNotStreaming(_ vm: ChatViewModel, timeout: TimeInterval = 5) async throws {

@@ -1,5 +1,32 @@
 import Foundation
 
+private struct AgentTurnCapture {
+    var bufferedEvents: [ChatRuntimeEvent] = []
+    var assistantContent = ""
+    var assistantReasoning = ""
+    var toolCalls: [ToolCall] = []
+    var errorMessage: String?
+
+    mutating func absorb(_ event: ChatRuntimeEvent) {
+        switch event {
+        case let .reasoningDelta(reasoning):
+            assistantReasoning += reasoning
+            bufferedEvents.append(event)
+        case let .contentDelta(content):
+            assistantContent += content
+            bufferedEvents.append(event)
+        case let .toolCalls(calls):
+            toolCalls.append(contentsOf: calls)
+        case .usage:
+            bufferedEvents.append(event)
+        case let .error(message):
+            errorMessage = message
+        case .toolResult:
+            break
+        }
+    }
+}
+
 public struct AgentRuntime: ChatRuntime {
     public static let narratedToolRepairPrompt = [
         "You said you would use a tool. Do not describe the plan again.",
@@ -28,123 +55,7 @@ public struct AgentRuntime: ChatRuntime {
         AsyncThrowingStream { continuation in
             let task = Task {
                 do {
-                    let availableTools = try await toolCatalog.listTools()
-                    if availableTools.isEmpty {
-                        for try await event in ProviderChatRuntime(provider: base).stream(request) {
-                            if Task.isCancelled {
-                                break
-                            }
-                            continuation.yield(event)
-                        }
-                        continuation.finish()
-                        return
-                    }
-
-                    var messages = request.messages
-                    var iteration = 0
-                    var hasAttemptedNarratedToolRepair = false
-
-                    outerLoop: while iteration < maxIterations {
-                        if Task.isCancelled {
-                            break
-                        }
-                        iteration += 1
-
-                        var updatedRequest = request
-                        updatedRequest.messages = messages
-                        updatedRequest.tools = availableTools
-
-                        var bufferedEvents: [ChatRuntimeEvent] = []
-                        var assistantContent = ""
-                        var assistantReasoning = ""
-                        var toolCalls: [ToolCall] = []
-
-                        for try await chunk in base.stream(updatedRequest) {
-                            if Task.isCancelled {
-                                break outerLoop
-                            }
-
-                            if let reasoning = chunk.deltaReasoning, !reasoning.isEmpty {
-                                assistantReasoning += reasoning
-                                bufferedEvents.append(.reasoningDelta(reasoning))
-                            }
-
-                            if let content = chunk.deltaContent, !content.isEmpty {
-                                assistantContent += content
-                                bufferedEvents.append(.contentDelta(content))
-                            }
-
-                            if let usage = chunk.usage {
-                                bufferedEvents.append(.usage(usage))
-                            }
-
-                            if let errorMessage = chunk.errorMessage {
-                                for event in bufferedEvents {
-                                    continuation.yield(event)
-                                }
-                                continuation.yield(.error(errorMessage))
-                                continuation.finish()
-                                return
-                            }
-
-                            if let emittedToolCalls = chunk.toolCalls {
-                                toolCalls.append(contentsOf: emittedToolCalls)
-                            }
-                        }
-
-                        if Task.isCancelled {
-                            break
-                        }
-
-                        if toolCalls.isEmpty {
-                            let trimmedContent = assistantContent.trimmingCharacters(in: .whitespacesAndNewlines)
-                            if
-                                !hasAttemptedNarratedToolRepair,
-                                Self.looksLikeNarratedToolPlan(trimmedContent, knownTools: availableTools)
-                            {
-                                hasAttemptedNarratedToolRepair = true
-                                messages.append(ChatMessage(role: "user", content: Self.narratedToolRepairPrompt))
-                                continue
-                            }
-
-                            for event in bufferedEvents {
-                                continuation.yield(event)
-                            }
-                            break
-                        }
-
-                        for event in bufferedEvents {
-                            if case .usage = event {
-                                continuation.yield(event)
-                            }
-                        }
-
-                        messages.append(ChatMessage(
-                            role: "assistant",
-                            content: assistantContent,
-                            reasoningContent: assistantReasoning.isEmpty ? nil : assistantReasoning,
-                            toolCalls: toolCalls
-                        ))
-                        hasAttemptedNarratedToolRepair = false
-
-                        continuation.yield(.toolCalls(toolCalls))
-
-                        for toolCall in toolCalls {
-                            if Task.isCancelled {
-                                break outerLoop
-                            }
-
-                            let result = try await toolExecutor.executeToolCall(toolCall)
-                            continuation.yield(.toolResult(toolCall, result))
-                            messages.append(ChatMessage(
-                                role: "tool",
-                                content: result,
-                                toolCallId: toolCall.id,
-                                toolName: toolCall.name
-                            ))
-                        }
-                    }
-
+                    try await runStream(request, continuation: continuation)
                     continuation.finish()
                 } catch {
                     continuation.finish(throwing: error)
@@ -154,6 +65,123 @@ public struct AgentRuntime: ChatRuntime {
             continuation.onTermination = { _ in
                 task.cancel()
             }
+        }
+    }
+
+    private func runStream(
+        _ request: ChatCompletionRequest,
+        continuation: AsyncThrowingStream<ChatRuntimeEvent, Error>.Continuation
+    ) async throws {
+        let availableTools = try await toolCatalog.listTools()
+        if availableTools.isEmpty {
+            try await forwardDirectStream(request, continuation: continuation)
+            return
+        }
+
+        var messages = request.messages
+        var hasAttemptedNarratedToolRepair = false
+
+        for _ in 0 ..< maxIterations {
+            if Task.isCancelled { break }
+            let capture = try await captureTurn(request: request, messages: messages, tools: availableTools)
+            if Task.isCancelled { break }
+
+            if let errorMessage = capture.errorMessage {
+                yieldAll(capture.bufferedEvents, to: continuation)
+                continuation.yield(.error(errorMessage))
+                return
+            }
+
+            if capture.toolCalls.isEmpty {
+                let trimmed = capture.assistantContent.trimmingCharacters(in: .whitespacesAndNewlines)
+                if
+                    !hasAttemptedNarratedToolRepair,
+                    Self.looksLikeNarratedToolPlan(trimmed, knownTools: availableTools)
+                {
+                    hasAttemptedNarratedToolRepair = true
+                    messages.append(ChatMessage(
+                        role: ChatMessageRole.user.rawValue,
+                        content: Self.narratedToolRepairPrompt
+                    ))
+                    continue
+                }
+                yieldAll(capture.bufferedEvents, to: continuation)
+                return
+            }
+
+            try await handleToolTurn(capture: capture, messages: &messages, continuation: continuation)
+            hasAttemptedNarratedToolRepair = false
+        }
+    }
+
+    private func forwardDirectStream(
+        _ request: ChatCompletionRequest,
+        continuation: AsyncThrowingStream<ChatRuntimeEvent, Error>.Continuation
+    ) async throws {
+        for try await event in ProviderChatRuntime(provider: base).stream(request) {
+            if Task.isCancelled { break }
+            continuation.yield(event)
+        }
+    }
+
+    private func captureTurn(
+        request: ChatCompletionRequest,
+        messages: [ChatMessage],
+        tools: [ToolDefinition]
+    ) async throws -> AgentTurnCapture {
+        var updatedRequest = request
+        updatedRequest.messages = messages
+        updatedRequest.tools = tools
+
+        var capture = AgentTurnCapture()
+        for try await chunk in base.stream(updatedRequest) {
+            if Task.isCancelled { break }
+            for event in chunk.runtimeEvents {
+                capture.absorb(event)
+            }
+            if capture.errorMessage != nil { break }
+        }
+        return capture
+    }
+
+    private func handleToolTurn(
+        capture: AgentTurnCapture,
+        messages: inout [ChatMessage],
+        continuation: AsyncThrowingStream<ChatRuntimeEvent, Error>.Continuation
+    ) async throws {
+        for event in capture.bufferedEvents {
+            if case .usage = event {
+                continuation.yield(event)
+            }
+        }
+
+        messages.append(ChatMessage(
+            role: ChatMessageRole.assistant.rawValue,
+            content: capture.assistantContent,
+            reasoningContent: capture.assistantReasoning.isEmpty ? nil : capture.assistantReasoning,
+            toolCalls: capture.toolCalls
+        ))
+        continuation.yield(.toolCalls(capture.toolCalls))
+
+        for toolCall in capture.toolCalls {
+            if Task.isCancelled { break }
+            let result = try await toolExecutor.executeToolCall(toolCall)
+            continuation.yield(.toolResult(toolCall, result))
+            messages.append(ChatMessage(
+                role: ChatMessageRole.tool.rawValue,
+                content: result,
+                toolCallId: toolCall.id,
+                toolName: toolCall.name
+            ))
+        }
+    }
+
+    private func yieldAll(
+        _ events: [ChatRuntimeEvent],
+        to continuation: AsyncThrowingStream<ChatRuntimeEvent, Error>.Continuation
+    ) {
+        for event in events {
+            continuation.yield(event)
         }
     }
 

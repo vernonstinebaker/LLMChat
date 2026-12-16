@@ -576,4 +576,57 @@ final class AgentRuntimeTests: XCTestCase {
         await fulfillment(of: [cancelled], timeout: 1)
         _ = await consumer.result
     }
+
+    func testChatStreamChunkRuntimeEventsUnpacksInOrderAndSkipsEmptyFields() {
+        let toolCall = makeToolCall(id: "call_1", name: "get_weather")
+        let usage = ChatUsage(promptTokens: 3, completionTokens: 4, totalTokens: 7)
+
+        let fullChunk = ChatStreamChunk(
+            deltaReasoning: "think",
+            deltaContent: "say",
+            usage: usage,
+            errorMessage: "err",
+            toolCalls: [toolCall],
+            finishReason: "stop"
+        )
+        XCTAssertEqual(fullChunk.runtimeEvents, [
+            .reasoningDelta("think"),
+            .contentDelta("say"),
+            .toolCalls([toolCall]),
+            .usage(usage),
+            .error("err")
+        ])
+
+        let emptyChunk = ChatStreamChunk(
+            deltaReasoning: "",
+            deltaContent: "",
+            toolCalls: []
+        )
+        XCTAssertEqual(emptyChunk.runtimeEvents, [])
+    }
+
+    func testErrorChunkAfterBufferedContentFlushesBufferedEventsThenError() async throws {
+        let tool = makeTool(name: "get_weather")
+        let provider = MockProvider(steps: [
+            .chunks([
+                ChatStreamChunk(deltaReasoning: "step 1"),
+                ChatStreamChunk(deltaContent: "partial"),
+                ChatStreamChunk(errorMessage: "Rate limit")
+            ])
+        ])
+        let runtime = AgentRuntime(
+            base: provider,
+            toolCatalog: MockToolCatalog(tools: [tool]),
+            toolExecutor: MockToolExecutor(resultsByName: [:]),
+            maxIterations: 3
+        )
+
+        let events = try await collectEvents(from: runtime)
+
+        XCTAssertEqual(events, [
+            .reasoningDelta("step 1"),
+            .contentDelta("partial"),
+            .error("Rate limit")
+        ])
+    }
 }
