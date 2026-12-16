@@ -1,4 +1,4 @@
-IOS_SIM ?= $(shell xcrun simctl list devices available | grep -q "iPhone 18 Pro Max (" && echo "iPhone 18 Pro Max" || (xcrun simctl list devices available | grep -q "iPhone 17 Pro Max (" && echo "iPhone 17 Pro Max" || xcrun simctl list devices available | sed -n 's/^[[:space:]]*\(iPhone[^(]*\) (.*/\1/p' | head -n 1 | xargs))
+IOS_SIM ?= $(shell ./Scripts/select-ios-sim.sh)
 
 .PHONY: lint check test test-mac test-ios test-ui dead-code
 

@@ -4,16 +4,7 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT_DIR"
 
-IOS_SIM="${IOS_SIM:-}"
-if [[ -z "$IOS_SIM" ]]; then
-  if xcrun simctl list devices available | grep -q "iPhone 18 Pro Max ("; then
-    IOS_SIM="iPhone 18 Pro Max"
-  elif xcrun simctl list devices available | grep -q "iPhone 17 Pro Max ("; then
-    IOS_SIM="iPhone 17 Pro Max"
-  else
-    IOS_SIM="$(xcrun simctl list devices available | sed -n 's/^[[:space:]]*\(iPhone[^(]*\) (.*/\1/p' | head -n 1 | xargs)"
-  fi
-fi
+IOS_SIM="${IOS_SIM:-$("$ROOT_DIR/Scripts/select-ios-sim.sh")}"
 
 if [[ -z "$IOS_SIM" ]]; then
   echo "error: no available iPhone simulator found" >&2
